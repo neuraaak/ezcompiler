@@ -2,6 +2,10 @@
 
 Command-line interface for **EzCompiler** — project initialization, file generation, and build automation.
 
+Since 4.2.0, the CLI uses Typer with ezplog 2.4.0. Command names, option
+aliases, and publication confirmations are preserved; help and error formatting
+follow Typer. Tests invoking the CLI should use `typer.testing.CliRunner`.
+
 ## 💻 Usage
 
 ```bash
