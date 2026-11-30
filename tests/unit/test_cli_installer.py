@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from click.testing import CliRunner
+from typer.testing import CliRunner
 
 from ezcompiler.interfaces.cli_interface import main
 from ezcompiler.services import ConfigService

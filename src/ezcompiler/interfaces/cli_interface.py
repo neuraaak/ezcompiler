@@ -6,7 +6,7 @@
 """
 CLI interface - Command-line interface for EzCompiler.
 
-This module provides a Click-based CLI for generating configuration files,
+This module provides a Typer-based CLI for generating configuration files,
 build.py scripts, version files, and initializing new EzCompiler projects.
 
 Interfaces layer can use all log levels (DEBUG, INFO, WARNING, ERROR, CRITICAL).
@@ -22,9 +22,10 @@ import json
 import math
 import sys
 import tomllib
+import webbrowser
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 if TYPE_CHECKING:
     import logging
@@ -32,12 +33,11 @@ if TYPE_CHECKING:
     from ezplog.handlers.wizard.dynamic import StageConfig
     from ezplog.lib_mode import _LazyPrinter
 
-    from .._types import ReleaseDestination, RepoDestination
-    from ..shared import CompilerConfig
+    from ..shared import CompilerConfig, ReleasePreflight
 
 # Third-party imports
-import click
 import tomli_w
+import typer
 import yaml
 from ezplog.lib_mode import get_logger, get_printer
 
@@ -104,216 +104,342 @@ def _get_template_service() -> TemplateService:
 # ///////////////////////////////////////////////////////////////
 
 
-@click.group(context_settings={"help_option_names": ["-h", "--help"]})
-@click.version_option(version=__version__, prog_name="EzCompiler")
-def main() -> None:
-    """
-    EzCompiler - CLI for Python project compilation and distribution.
+_PROJECT_NAME_LABEL = "Project name"
+_PROJECT_DESCRIPTION_LABEL = "Project description"
+_COMPANY_NAME_LABEL = "Company name"
+_MAIN_FILE_LABEL = "Main file"
+_DEFAULT_MAIN_FILE = "main.py"
+_DEFAULT_VERSION_FILE = "version_info.txt"
+_YAML_CONFIG_FILENAME = "ezcompiler.yaml"
+_JSON_CONFIG_FILENAME = "ezcompiler.json"
+_CANCELLED_MESSAGE = "Cancelled."
 
-    Generates configuration files, build.py, and version files from templates
-    with support for multiple formats (YAML, JSON) and template types.
-    """
+
+def _generation_overrides(values: dict[str, Any]) -> dict[str, Any]:
+    """Keep provided scalar options and nonempty repeated options."""
+    repeated = {"include_files", "include_folders", "packages", "includes", "excludes"}
+    overrides = {
+        key: value
+        for key, value in values.items()
+        if key not in repeated and value is not None
+    }
+    for key in ("packages", "includes", "excludes"):
+        if values[key]:
+            overrides[key] = list(values[key])
+    include_files = {
+        target: list(values[key])
+        for key, target in (("include_files", "files"), ("include_folders", "folders"))
+        if values[key]
+    }
+    if include_files:
+        overrides["include_files"] = include_files
+    return overrides
+
+
+def _prompt_project_metadata(config_dict: dict[str, Any]) -> None:
+    """Prompt only for project metadata that has no value yet."""
+    for key, label, default in (
+        ("project_name", _PROJECT_NAME_LABEL, None),
+        ("version", "Version", "1.0.0"),
+        ("project_description", _PROJECT_DESCRIPTION_LABEL, ""),
+        ("company_name", _COMPANY_NAME_LABEL, ""),
+        ("author", "Author", ""),
+        ("main_file", _MAIN_FILE_LABEL, _DEFAULT_MAIN_FILE),
+    ):
+        if not config_dict.get(key):
+            config_dict[key] = typer.prompt(label, default=default)
+
+
+def _write_generated_config(
+    config_dict: dict[str, Any], output_path: Path, output_format: str
+) -> Path:
+    """Write configuration in the requested format, including installer options."""
+    template_service = _get_template_service()
+    if output_format == "pyproject":
+        generated = dict(config_dict)
+        generated.pop("installer")
+        compiler_name = generated["compilation"].get("compiler") or "PyInstaller"
+        generated["compilation"]["compiler"] = compiler_name
+        compiler_key = COMPILER_SECTION_KEYS[compiler_name]
+        compiler_options = dict(generated.get(compiler_key, {}))
+        for option in ("optimize", "strip"):
+            compiler_options.setdefault(option, generated.pop(option))
+        generated[compiler_key] = compiler_options
+        target = output_path / "pyproject.toml"
+        _create_or_update_pyproject(target, generated)
+        installer_block = tomli_w.dumps(
+            {"tool": {"ezcompiler": {"installer": config_dict["installer"]}}}
+        )
+        content = target.read_text(encoding="utf-8") + "\n" + installer_block
+        content += (
+            "# per_user = true                    # installs into %LOCALAPPDATA% "
+            "(required for tufup auto-update)\n"
+            '# iss_path = "installer/MyApp.iss"   # script produced by '
+            "`ezcompiler generate iss`\n"
+            "# Full option set: `ezcompiler generate iss --help` and "
+            "docs/guides/windows-installer.md\n"
+        )
+    else:
+        content = template_service.process_config_template(output_format, config_dict)
+        filename = (
+            _YAML_CONFIG_FILENAME if output_format == "yaml" else _JSON_CONFIG_FILENAME
+        )
+        target = output_path / filename
+        if output_format == "json":
+            # Extend the existing template without changing its other fields.
+            content = content.rstrip().removesuffix("}").rstrip()
+            content += ',\n  "installer": ' + json.dumps(config_dict["installer"])
+            content += "\n}\n"
+        else:
+            content += "\n" + yaml.safe_dump({"installer": config_dict["installer"]})
+    target.write_text(content, encoding="utf-8")
+    return target
+
+
+def _show_release_recap(
+    preflight: ReleasePreflight,
+    resolved_tag: str,
+    resolved_title: str,
+    is_pre: bool,
+    draft: bool,
+    body: str | None,
+) -> None:
+    """Display the checked release before asking for publication confirmation."""
+    printer = _get_printer()
+    assets = preflight.assets
+    printer.info("─" * 60)
+    printer.info(f"Release to publish via {preflight.publisher_name}")
+    printer.info(
+        f"   Repository : {preflight.repo or '(inferred from the current git remote)'}"
+    )
+    printer.info(f"   Tag        : {resolved_tag}")
+    printer.info(f"   Title      : {resolved_title}")
+    printer.info(f"   Pre-release: {'yes' if is_pre else 'no'}")
+    printer.info(f"   Draft      : {'yes' if draft else 'no'}")
+    printer.info(f"   Notes      : {'provided' if body else 'generated automatically'}")
+    printer.info("   Artifacts  :")
+    for asset in assets:
+        printer.info(f"     - {asset.name}   ({_format_size(asset.stat().st_size)})")
+    printer.info("─" * 60)
+
+
+main = typer.Typer(
+    name="ezcompiler",
+    invoke_without_command=True,
+    context_settings={"help_option_names": ["-h", "--help"]},
+    add_completion=False,
+    pretty_exceptions_enable=False,
+)
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        typer.echo(f"EzCompiler, version {__version__}")
+        raise typer.Exit()
+
+
+@main.callback()
+def _main(
+    ctx: typer.Context,
+    _version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            callback=_version_callback,
+            is_eager=True,
+            help="Show the version and exit.",
+        ),
+    ] = False,
+) -> None:
+    """EzCompiler - CLI for Python project compilation and distribution."""
+    if ctx.invoked_subcommand is None:
+        typer.echo(ctx.get_help())
+        return
+
     from ezplog import Ezpl
 
     Ezpl()
 
 
-@main.group()
-def generate() -> None:
-    """Generate files from templates."""
+@main.command("docs")
+def docs_command() -> None:
+    """Open the documentation in the default browser."""
+    url = "https://neuraaak.github.io/ezcompiler/"
+    try:
+        opened = webbrowser.open(url, new=2)
+    except (OSError, RuntimeError, webbrowser.Error) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(1) from e
+
+    typer.echo(f"Opened documentation: {url}" if opened else url)
+
+
+generate = typer.Typer(help="Generate files from templates.")
+main.add_typer(generate, name="generate")
 
 
 @generate.command()
-@click.option(
-    "--from-pyproject",
-    "-fp",
-    type=click.Path(exists=True, path_type=Path),
-    default=None,
-    help="Extract base values from a pyproject.toml file",
-)
-@click.option(
-    "--interactive",
-    "-I",
-    is_flag=True,
-    default=False,
-    help="Prompt interactively for missing values",
-)
-@click.option(
-    "--format",
-    "-fmt",
-    type=click.Choice(["yaml", "json", "pyproject"]),
-    default="yaml",
-    help="Output format (default: yaml)",
-)
-@click.option("--version", "-v", default=None, help="Project version")
-@click.option("--project-name", "-n", default=None, help="Project name")
-@click.option("--project-description", "-d", default=None, help="Project description")
-@click.option("--company-name", "-c", default=None, help="Company name")
-@click.option("--author", "-a", default=None, help="Project author")
-@click.option("--main-file", "-m", default=None, help="Main file")
-@click.option("--icon", "-i", default=None, help="Path to icon file")
-@click.option(
-    "--version-file",
-    "-vf",
-    "version_filename",
-    default=None,
-    help="Version file name",
-)
-@click.option(
-    "--output-folder",
-    "-o",
-    default=None,
-    help="Output folder for compilation",
-)
-@click.option(
-    "--include-files",
-    "-f",
-    multiple=True,
-    help="Files to include (can be specified multiple times)",
-)
-@click.option(
-    "--include-folders",
-    "-fd",
-    multiple=True,
-    help="Folders to include (can be specified multiple times)",
-)
-@click.option(
-    "--packages",
-    "-p",
-    multiple=True,
-    help="Packages to include (can be specified multiple times)",
-)
-@click.option(
-    "--includes",
-    "-inc",
-    multiple=True,
-    help="Modules to include (can be specified multiple times)",
-)
-@click.option(
-    "--excludes",
-    "-exc",
-    multiple=True,
-    help="Modules to exclude (can be specified multiple times)",
-)
-@click.option(
-    "--console",
-    "-con",
-    is_flag=True,
-    default=True,
-    help="Show console window (default: True)",
-)
-@click.option(
-    "--compiler",
-    "-comp",
-    type=click.Choice(["Cx_Freeze", "PyInstaller", "Nuitka"]),
-    default=None,
-    help="Compiler to use",
-)
-@click.option(
-    "--tuf-enabled",
-    "-te",
-    is_flag=True,
-    default=False,
-    help="Enable TUF secure release (default: False)",
-)
-@click.option(
-    "--installer-enabled",
-    "-ie",
-    is_flag=True,
-    default=False,
-    help="Enable Inno Setup installer build stage (default: False)",
-)
-@click.option(
-    "--repo-destination",
-    "-rd",
-    type=click.Choice(["disk", "server", "r2"]),
-    default=None,
-    help="TUF repo upload backend",
-)
-@click.option(
-    "--release-destination",
-    "-rld",
-    type=click.Choice(["disk", "server", "r2"]),
-    default=None,
-    help="Zip installer upload backend",
-)
-@click.option(
-    "--repo-endpoint",
-    "-re",
-    default=None,
-    help="Upload endpoint for TUF repo (path, URL, or bucket/prefix)",
-)
-@click.option(
-    "--release-endpoint",
-    "-rle",
-    default=None,
-    help="Upload endpoint for release zip (path or URL)",
-)
-@click.option(
-    "--repo-public-url",
-    "-rpu",
-    default=None,
-    help="Public base URL for the TUF repo (required for r2/tuf)",
-)
-@click.option(
-    "--optimize",
-    "-opt",
-    is_flag=True,
-    default=True,
-    help="Optimize compilation (default: True)",
-)
-@click.option(
-    "--strip",
-    "-s",
-    is_flag=True,
-    default=False,
-    help="Strip symbols (default: False)",
-)
-@click.option(
-    "--debug",
-    "-dbg",
-    is_flag=True,
-    default=False,
-    help="Debug mode (default: False)",
-)
-@click.option(
-    "--output",
-    "-out",
-    type=click.Path(),
-    default=".",
-    help="Output directory for generated files (default: .)",
-)
 def config(
-    from_pyproject: Path | None,
-    interactive: bool,
-    format: str,
-    version: str | None,
-    project_name: str | None,
-    project_description: str | None,
-    company_name: str | None,
-    author: str | None,
-    main_file: str | None,
-    icon: str | None,
-    version_filename: str | None,
-    output_folder: str | None,
-    include_files: tuple[str, ...],
-    include_folders: tuple[str, ...],
-    packages: tuple[str, ...],
-    includes: tuple[str, ...],
-    excludes: tuple[str, ...],
-    console: bool,
-    compiler: str | None,
-    tuf_enabled: bool,
-    installer_enabled: bool,
-    repo_destination: RepoDestination | None,
-    release_destination: ReleaseDestination | None,
-    repo_endpoint: str | None,
-    release_endpoint: str | None,
-    repo_public_url: str | None,
-    optimize: bool,
-    strip: bool,
-    debug: bool,
-    output: str,
+    from_pyproject: Annotated[  # NOSONAR(S107) Typer requires one parameter per CLI option.
+        Path | None,
+        typer.Option(
+            "--from-pyproject",
+            "-fp",
+            exists=True,
+            help="Extract base values from a pyproject.toml file",
+        ),
+    ] = None,
+    interactive: Annotated[
+        bool,
+        typer.Option(
+            "--interactive", "-I", help="Prompt interactively for missing values"
+        ),
+    ] = False,
+    format: Annotated[
+        Literal["yaml", "json", "pyproject"],
+        typer.Option("--format", "-fmt", help="Output format (default: yaml)"),
+    ] = "yaml",
+    version: Annotated[
+        str | None, typer.Option("--version", "-v", help="Project version")
+    ] = None,
+    project_name: Annotated[
+        str | None, typer.Option("--project-name", "-n", help=_PROJECT_NAME_LABEL)
+    ] = None,
+    project_description: Annotated[
+        str | None,
+        typer.Option("--project-description", "-d", help=_PROJECT_DESCRIPTION_LABEL),
+    ] = None,
+    company_name: Annotated[
+        str | None, typer.Option("--company-name", "-c", help=_COMPANY_NAME_LABEL)
+    ] = None,
+    author: Annotated[
+        str | None, typer.Option("--author", "-a", help="Project author")
+    ] = None,
+    main_file: Annotated[
+        str | None, typer.Option("--main-file", "-m", help=_MAIN_FILE_LABEL)
+    ] = None,
+    icon: Annotated[
+        str | None, typer.Option("--icon", "-i", help="Path to icon file")
+    ] = None,
+    version_filename: Annotated[
+        str | None, typer.Option("--version-file", "-vf", help="Version file name")
+    ] = None,
+    output_folder: Annotated[
+        str | None,
+        typer.Option("--output-folder", "-o", help="Output folder for compilation"),
+    ] = None,
+    include_files: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--include-files",
+            "-f",
+            help="Files to include (can be specified multiple times)",
+        ),
+    ] = None,
+    include_folders: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--include-folders",
+            "-fd",
+            help="Folders to include (can be specified multiple times)",
+        ),
+    ] = None,
+    packages: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--packages",
+            "-p",
+            help="Packages to include (can be specified multiple times)",
+        ),
+    ] = None,
+    includes: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--includes",
+            "-inc",
+            help="Modules to include (can be specified multiple times)",
+        ),
+    ] = None,
+    excludes: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--excludes",
+            "-exc",
+            help="Modules to exclude (can be specified multiple times)",
+        ),
+    ] = None,
+    console: Annotated[
+        bool,
+        typer.Option("--console", "-con", help="Show console window (default: True)"),
+    ] = True,
+    compiler: Annotated[
+        Literal["Cx_Freeze", "PyInstaller", "Nuitka"] | None,
+        typer.Option("--compiler", "-comp", help="Compiler to use"),
+    ] = None,
+    tuf_enabled: Annotated[
+        bool,
+        typer.Option(
+            "--tuf-enabled", "-te", help="Enable TUF secure release (default: False)"
+        ),
+    ] = False,
+    installer_enabled: Annotated[
+        bool,
+        typer.Option(
+            "--installer-enabled",
+            "-ie",
+            help="Enable Inno Setup installer build stage (default: False)",
+        ),
+    ] = False,
+    repo_destination: Annotated[
+        Literal["disk", "server", "r2"] | None,
+        typer.Option("--repo-destination", "-rd", help="TUF repo upload backend"),
+    ] = None,
+    release_destination: Annotated[
+        Literal["disk", "server", "r2"] | None,
+        typer.Option(
+            "--release-destination", "-rld", help="Zip installer upload backend"
+        ),
+    ] = None,
+    repo_endpoint: Annotated[
+        str | None,
+        typer.Option(
+            "--repo-endpoint",
+            "-re",
+            help="Upload endpoint for TUF repo (path, URL, or bucket/prefix)",
+        ),
+    ] = None,
+    release_endpoint: Annotated[
+        str | None,
+        typer.Option(
+            "--release-endpoint",
+            "-rle",
+            help="Upload endpoint for release zip (path or URL)",
+        ),
+    ] = None,
+    repo_public_url: Annotated[
+        str | None,
+        typer.Option(
+            "--repo-public-url",
+            "-rpu",
+            help="Public base URL for the TUF repo (required for r2/tuf)",
+        ),
+    ] = None,
+    optimize: Annotated[
+        bool,
+        typer.Option("--optimize", "-opt", help="Optimize compilation (default: True)"),
+    ] = True,
+    strip: Annotated[
+        bool, typer.Option("--strip", "-s", help="Strip symbols (default: False)")
+    ] = False,
+    debug: Annotated[
+        bool, typer.Option("--debug", "-dbg", help="Debug mode (default: False)")
+    ] = False,
+    output: Annotated[
+        str,
+        typer.Option(
+            "--output", "-out", help="Output directory for generated files (default: .)"
+        ),
+    ] = ".",
 ) -> None:
     """
     Generate a configuration file.
@@ -341,55 +467,39 @@ def config(
             logger.info(f"Loaded base configuration from {from_pyproject}")
 
         # 2. Override with explicitly provided CLI options
-        cli_overrides: dict[str, Any] = {}
-        if version is not None:
-            cli_overrides["version"] = version
-        if project_name is not None:
-            cli_overrides["project_name"] = project_name
-        if project_description is not None:
-            cli_overrides["project_description"] = project_description
-        if company_name is not None:
-            cli_overrides["company_name"] = company_name
-        if author is not None:
-            cli_overrides["author"] = author
-        if main_file is not None:
-            cli_overrides["main_file"] = main_file
-        if icon is not None:
-            cli_overrides["icon"] = icon
-        if version_filename is not None:
-            cli_overrides["version_filename"] = version_filename
-        if output_folder is not None:
-            cli_overrides["output_folder"] = output_folder
-        if include_files:
-            cli_overrides.setdefault("include_files", {})["files"] = list(include_files)
-        if include_folders:
-            cli_overrides.setdefault("include_files", {})["folders"] = list(
-                include_folders
-            )
-        if packages:
-            cli_overrides["packages"] = list(packages)
-        if includes:
-            cli_overrides["includes"] = list(includes)
-        if excludes:
-            cli_overrides["excludes"] = list(excludes)
+        cli_overrides = _generation_overrides(
+            {
+                "version": version,
+                "project_name": project_name,
+                "project_description": project_description,
+                "company_name": company_name,
+                "author": author,
+                "main_file": main_file,
+                "icon": icon,
+                "version_filename": version_filename,
+                "output_folder": output_folder,
+                "include_files": include_files,
+                "include_folders": include_folders,
+                "packages": packages,
+                "includes": includes,
+                "excludes": excludes,
+            }
+        )
         if compiler is not None:
             cli_overrides.setdefault("compilation", {})["compiler"] = compiler
-        if repo_destination is not None:
-            cli_overrides.setdefault("upload", {})["repo_destination"] = (
-                repo_destination
+        upload_overrides = {
+            key: value
+            for key, value in (
+                ("repo_destination", repo_destination),
+                ("release_destination", release_destination),
+                ("repo_endpoint", repo_endpoint),
+                ("release_endpoint", release_endpoint),
+                ("repo_public_url", repo_public_url),
             )
-        if release_destination is not None:
-            cli_overrides.setdefault("upload", {})["release_destination"] = (
-                release_destination
-            )
-        if repo_endpoint is not None:
-            cli_overrides.setdefault("upload", {})["repo_endpoint"] = repo_endpoint
-        if release_endpoint is not None:
-            cli_overrides.setdefault("upload", {})["release_endpoint"] = (
-                release_endpoint
-            )
-        if repo_public_url is not None:
-            cli_overrides.setdefault("upload", {})["repo_public_url"] = repo_public_url
+            if value is not None
+        }
+        if upload_overrides:
+            cli_overrides["upload"] = upload_overrides
 
         # Flags always have a value — include them
         cli_overrides.setdefault("compilation", {}).update({"console": console})
@@ -408,29 +518,16 @@ def config(
 
         # 3. Interactive prompts for missing required values
         if interactive:
-            if not config_dict.get("project_name"):
-                config_dict["project_name"] = click.prompt("Project name")
-            if not config_dict.get("version"):
-                config_dict["version"] = click.prompt("Version", default="1.0.0")
-            if not config_dict.get("project_description"):
-                config_dict["project_description"] = click.prompt(
-                    "Project description", default=""
-                )
-            if not config_dict.get("company_name"):
-                config_dict["company_name"] = click.prompt("Company name", default="")
-            if not config_dict.get("author"):
-                config_dict["author"] = click.prompt("Author", default="")
-            if not config_dict.get("main_file"):
-                config_dict["main_file"] = click.prompt("Main file", default="main.py")
+            _prompt_project_metadata(config_dict)
 
         # 4. Apply defaults for anything still missing
         config_dict.setdefault("version", "1.0.0")
         config_dict.setdefault("project_description", "")
         config_dict.setdefault("company_name", "")
         config_dict.setdefault("author", "")
-        config_dict.setdefault("main_file", "main.py")
+        config_dict.setdefault("main_file", _DEFAULT_MAIN_FILE)
         config_dict.setdefault("icon", "")
-        config_dict.setdefault("version_filename", "version_info.txt")
+        config_dict.setdefault("version_filename", _DEFAULT_VERSION_FILE)
         config_dict.setdefault("output_folder", "dist")
         config_dict.setdefault("include_files", {"files": [], "folders": []})
         config_dict.setdefault("packages", [])
@@ -460,7 +557,7 @@ def config(
 
         # Validate: project_name is required
         if not config_dict.get("project_name"):
-            raise click.UsageError(
+            raise typer.BadParameter(
                 "Project name is required. Provide it via --project-name, "
                 "--from-pyproject, or --interactive"
             )
@@ -469,152 +566,114 @@ def config(
         output_path = Path(output)
         output_path.mkdir(parents=True, exist_ok=True)
 
-        # Generate configuration file in chosen format
-        template_service = _get_template_service()
-        if format == "pyproject":
-            generated = dict(config_dict)
-            generated.pop("installer")
-            compiler_name = generated["compilation"].get("compiler") or "PyInstaller"
-            generated["compilation"]["compiler"] = compiler_name
-            compiler_key = COMPILER_SECTION_KEYS[compiler_name]
-            compiler_options = dict(generated.get(compiler_key, {}))
-            for option in ("optimize", "strip"):
-                compiler_options.setdefault(option, generated.pop(option))
-            generated[compiler_key] = compiler_options
-            target = output_path / "pyproject.toml"
-            _create_or_update_pyproject(target, generated)
-            installer_block = tomli_w.dumps(
-                {"tool": {"ezcompiler": {"installer": config_dict["installer"]}}}
-            )
-            content = target.read_text(encoding="utf-8") + "\n" + installer_block
-            content += (
-                "# per_user = true                    # installs into %LOCALAPPDATA% "
-                "(required for tufup auto-update)\n"
-                '# iss_path = "installer/MyApp.iss"   # script produced by '
-                "`ezcompiler generate iss`\n"
-                "# Full option set: `ezcompiler generate iss --help` and "
-                "docs/guides/windows-installer.md\n"
-            )
-        else:
-            content = template_service.process_config_template(format, config_dict)
-            filename = "ezcompiler.yaml" if format == "yaml" else "ezcompiler.json"
-            target = output_path / filename
-            if format == "json":
-                # Extend the existing template without changing its other fields.
-                content = content.rstrip().removesuffix("}").rstrip()
-                content += ',\n  "installer": ' + json.dumps(config_dict["installer"])
-                content += "\n}\n"
-            else:
-                content += "\n" + yaml.safe_dump(
-                    {"installer": config_dict["installer"]}
-                )
-        target.write_text(content, encoding="utf-8")
+        target = _write_generated_config(config_dict, output_path, format)
         printer.success(f"Configuration file generated: {target}")
         logger.info(f"Configuration file generated: {target}")
 
     except (TemplateError, ConfigError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
 @generate.command()
-@click.option(
-    "--config",
-    "-c",
-    type=click.Path(exists=True),
-    help="Configuration file (YAML or JSON)",
-)
-@click.option(
-    "--from-pyproject",
-    "-fp",
-    type=click.Path(exists=True, path_type=Path),
-    default=None,
-    help="Extract base values from a pyproject.toml file",
-)
-@click.option(
-    "--interactive",
-    "-I",
-    is_flag=True,
-    default=False,
-    help="Prompt interactively for missing values",
-)
-@click.option("--version", "-v", default=None, help="Project version")
-@click.option("--project-name", "-n", default=None, help="Project name")
-@click.option("--project-description", "-d", default=None, help="Project description")
-@click.option("--company-name", "-cn", default=None, help="Company name")
-@click.option("--author", "-a", default=None, help="Project author")
-@click.option("--main-file", "-m", default=None, help="Main file")
-@click.option("--icon", "-i", default=None, help="Path to icon file")
-@click.option(
-    "--version-file",
-    "-vf",
-    "version_filename",
-    default=None,
-    help="Version file name",
-)
-@click.option(
-    "--output-folder",
-    "-o",
-    default=None,
-    help="Output folder for compilation",
-)
-@click.option(
-    "--include-files",
-    "-f",
-    multiple=True,
-    help="Files to include (can be specified multiple times)",
-)
-@click.option(
-    "--include-folders",
-    "-fd",
-    multiple=True,
-    help="Folders to include (can be specified multiple times)",
-)
-@click.option(
-    "--packages",
-    "-p",
-    multiple=True,
-    help="Packages to include (can be specified multiple times)",
-)
-@click.option(
-    "--includes",
-    "-inc",
-    multiple=True,
-    help="Modules to include (can be specified multiple times)",
-)
-@click.option(
-    "--excludes",
-    "-exc",
-    multiple=True,
-    help="Modules to exclude (can be specified multiple times)",
-)
-@click.option(
-    "--output",
-    "-out",
-    type=click.Path(),
-    default=".",
-    help="Output directory for generated files (default: .)",
-)
 def build(
-    config: str | None,
-    from_pyproject: Path | None,
-    interactive: bool,
-    version: str | None,
-    project_name: str | None,
-    project_description: str | None,
-    company_name: str | None,
-    author: str | None,
-    main_file: str | None,
-    icon: str | None,
-    version_filename: str | None,
-    output_folder: str | None,
-    include_files: tuple[str, ...],
-    include_folders: tuple[str, ...],
-    packages: tuple[str, ...],
-    includes: tuple[str, ...],
-    excludes: tuple[str, ...],
-    output: str,
+    config: Annotated[  # NOSONAR(S107) Typer requires one parameter per CLI option.
+        Path | None,
+        typer.Option(
+            "--config", "-c", exists=True, help="Configuration file (YAML or JSON)"
+        ),
+    ] = None,
+    from_pyproject: Annotated[
+        Path | None,
+        typer.Option(
+            "--from-pyproject",
+            "-fp",
+            exists=True,
+            help="Extract base values from a pyproject.toml file",
+        ),
+    ] = None,
+    interactive: Annotated[
+        bool,
+        typer.Option(
+            "--interactive", "-I", help="Prompt interactively for missing values"
+        ),
+    ] = False,
+    version: Annotated[
+        str | None, typer.Option("--version", "-v", help="Project version")
+    ] = None,
+    project_name: Annotated[
+        str | None, typer.Option("--project-name", "-n", help=_PROJECT_NAME_LABEL)
+    ] = None,
+    project_description: Annotated[
+        str | None,
+        typer.Option("--project-description", "-d", help=_PROJECT_DESCRIPTION_LABEL),
+    ] = None,
+    company_name: Annotated[
+        str | None, typer.Option("--company-name", "-cn", help=_COMPANY_NAME_LABEL)
+    ] = None,
+    author: Annotated[
+        str | None, typer.Option("--author", "-a", help="Project author")
+    ] = None,
+    main_file: Annotated[
+        str | None, typer.Option("--main-file", "-m", help=_MAIN_FILE_LABEL)
+    ] = None,
+    icon: Annotated[
+        str | None, typer.Option("--icon", "-i", help="Path to icon file")
+    ] = None,
+    version_filename: Annotated[
+        str | None, typer.Option("--version-file", "-vf", help="Version file name")
+    ] = None,
+    output_folder: Annotated[
+        str | None,
+        typer.Option("--output-folder", "-o", help="Output folder for compilation"),
+    ] = None,
+    include_files: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--include-files",
+            "-f",
+            help="Files to include (can be specified multiple times)",
+        ),
+    ] = None,
+    include_folders: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--include-folders",
+            "-fd",
+            help="Folders to include (can be specified multiple times)",
+        ),
+    ] = None,
+    packages: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--packages",
+            "-p",
+            help="Packages to include (can be specified multiple times)",
+        ),
+    ] = None,
+    includes: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--includes",
+            "-inc",
+            help="Modules to include (can be specified multiple times)",
+        ),
+    ] = None,
+    excludes: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--excludes",
+            "-exc",
+            help="Modules to exclude (can be specified multiple times)",
+        ),
+    ] = None,
+    output: Annotated[
+        str,
+        typer.Option(
+            "--output", "-out", help="Output directory for generated files (default: .)"
+        ),
+    ] = ".",
 ) -> None:
     """
     Generate a build.py script.
@@ -653,70 +712,44 @@ def build(
                 with open(config_path, encoding="utf-8") as f:
                     file_config = json.load(f)
             else:
-                raise click.BadParameter("Configuration file must be YAML or JSON")
+                raise typer.BadParameter("Configuration file must be YAML or JSON")
             config_dict = ConfigService.merge_configs(config_dict, file_config)
 
         # 3. Override with explicitly provided CLI options
-        cli_overrides: dict[str, Any] = {}
-        if version is not None:
-            cli_overrides["version"] = version
-        if project_name is not None:
-            cli_overrides["project_name"] = project_name
-        if project_description is not None:
-            cli_overrides["project_description"] = project_description
-        if company_name is not None:
-            cli_overrides["company_name"] = company_name
-        if author is not None:
-            cli_overrides["author"] = author
-        if main_file is not None:
-            cli_overrides["main_file"] = main_file
-        if icon is not None:
-            cli_overrides["icon"] = icon
-        if version_filename is not None:
-            cli_overrides["version_filename"] = version_filename
-        if output_folder is not None:
-            cli_overrides["output_folder"] = output_folder
-        if include_files:
-            cli_overrides.setdefault("include_files", {})["files"] = list(include_files)
-        if include_folders:
-            cli_overrides.setdefault("include_files", {})["folders"] = list(
-                include_folders
-            )
-        if packages:
-            cli_overrides["packages"] = list(packages)
-        if includes:
-            cli_overrides["includes"] = list(includes)
-        if excludes:
-            cli_overrides["excludes"] = list(excludes)
+        cli_overrides = _generation_overrides(
+            {
+                "version": version,
+                "project_name": project_name,
+                "project_description": project_description,
+                "company_name": company_name,
+                "author": author,
+                "main_file": main_file,
+                "icon": icon,
+                "version_filename": version_filename,
+                "output_folder": output_folder,
+                "include_files": include_files,
+                "include_folders": include_folders,
+                "packages": packages,
+                "includes": includes,
+                "excludes": excludes,
+            }
+        )
 
         if cli_overrides:
             config_dict = ConfigService.merge_configs(config_dict, cli_overrides)
 
         # 4. Interactive prompts for missing required values
         if interactive:
-            if not config_dict.get("project_name"):
-                config_dict["project_name"] = click.prompt("Project name")
-            if not config_dict.get("version"):
-                config_dict["version"] = click.prompt("Version", default="1.0.0")
-            if not config_dict.get("project_description"):
-                config_dict["project_description"] = click.prompt(
-                    "Project description", default=""
-                )
-            if not config_dict.get("company_name"):
-                config_dict["company_name"] = click.prompt("Company name", default="")
-            if not config_dict.get("author"):
-                config_dict["author"] = click.prompt("Author", default="")
-            if not config_dict.get("main_file"):
-                config_dict["main_file"] = click.prompt("Main file", default="main.py")
+            _prompt_project_metadata(config_dict)
 
         # 5. Apply defaults for anything still missing
         config_dict.setdefault("version", "1.0.0")
         config_dict.setdefault("project_description", "")
         config_dict.setdefault("company_name", "")
         config_dict.setdefault("author", "")
-        config_dict.setdefault("main_file", "main.py")
+        config_dict.setdefault("main_file", _DEFAULT_MAIN_FILE)
         config_dict.setdefault("icon", "")
-        config_dict.setdefault("version_filename", "version_info.txt")
+        config_dict.setdefault("version_filename", _DEFAULT_VERSION_FILE)
         config_dict.setdefault("output_folder", "dist")
         config_dict.setdefault("include_files", {"files": [], "folders": []})
         config_dict.setdefault("packages", [])
@@ -725,7 +758,7 @@ def build(
 
         # Validate: project_name is required
         if not config_dict.get("project_name"):
-            raise click.UsageError(
+            raise typer.BadParameter(
                 "Project name is required. Provide it via --project-name, "
                 "--config, --from-pyproject, or --interactive"
             )
@@ -744,26 +777,25 @@ def build(
 
     except (TemplateError, ConfigError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
 @generate.command(name="iss")
-@click.option(
-    "--output",
-    "-o",
-    type=click.Path(dir_okay=False, path_type=Path),
-    default=None,
-    help="Script path (default: installer/<project_name>.iss).",
-)
-@click.option(
-    "--force",
-    "-f",
-    is_flag=True,
-    default=False,
-    help="Overwrite an existing script.",
-)
-def generate_iss(output: Path | None, force: bool) -> None:
+def generate_iss(
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            "-o",
+            dir_okay=False,
+            help="Script path (default: installer/<project_name>.iss).",
+        ),
+    ] = None,
+    force: Annotated[
+        bool, typer.Option("--force", "-f", help="Overwrite an existing script.")
+    ] = False,
+) -> None:
     """Generate an editable Inno Setup script from the project configuration.
 
     Auto-discovers pyproject.toml, ezcompiler.yaml, or ezcompiler.json.
@@ -788,46 +820,41 @@ def generate_iss(output: Path | None, force: bool) -> None:
         logger.info("Inno Setup script generated: %s", target)
     except (InstallerError, ConfigError, ConfigurationError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
 @generate.command(name="template")
-@click.option(
-    "--type",
-    "-t",
-    type=click.Choice(["config", "build", "version"]),
-    required=True,
-    help="Template type to generate",
-)
-@click.option(
-    "--format",
-    "-f",
-    type=str,
-    help="Template format (yaml/json for config, py for build, txt for version)",
-)
-@click.option(
-    "--output",
-    "-o",
-    type=click.Path(),
-    default=".",
-    help="Output directory (default: .)",
-)
-@click.option(
-    "--filename",
-    "-N",
-    type=str,
-    default="",
-    help="Filename to write (default derived from type/format)",
-)
-@click.option(
-    "--mockup",
-    "-m",
-    is_flag=True,
-    help="Generate with mockup values instead of placeholders",
-)
 def template_raw(
-    type: str, format: str | None, output: str, filename: str, mockup: bool
+    template_type: Annotated[
+        Literal["config", "build", "version"],
+        typer.Option("--type", "-t", help="Template type to generate"),
+    ],
+    output_format: Annotated[
+        str | None,
+        typer.Option(
+            "--format",
+            "-f",
+            help="Template format (yaml/json for config, py for build, txt for version)",
+        ),
+    ] = None,
+    output: Annotated[
+        str, typer.Option("--output", "-o", help="Output directory (default: .)")
+    ] = ".",
+    filename: Annotated[
+        str,
+        typer.Option(
+            "--filename",
+            "-N",
+            help="Filename to write (default derived from type/format)",
+        ),
+    ] = "",
+    mockup: Annotated[
+        bool,
+        typer.Option(
+            "--mockup", "-m", help="Generate with mockup values instead of placeholders"
+        ),
+    ] = False,
 ) -> None:
     """
     Generate a raw template file.
@@ -846,30 +873,30 @@ def template_raw(
             "version": ["txt"],
         }
         default_filenames = {
-            ("config", "yaml"): "ezcompiler.yaml",
-            ("config", "json"): "ezcompiler.json",
+            ("config", "yaml"): _YAML_CONFIG_FILENAME,
+            ("config", "json"): _JSON_CONFIG_FILENAME,
             ("build", "py"): "build.py",
-            ("version", "txt"): "version_info.txt",
+            ("version", "txt"): _DEFAULT_VERSION_FILE,
         }
 
         # Determine default format when missing
-        if not format:
-            format = {
+        if not output_format:
+            output_format = {
                 "config": "yaml",
                 "build": "py",
                 "version": "txt",
-            }[type]
+            }[template_type]
 
         # Validate format value
-        if format not in allowed_formats[type]:
-            raise click.BadParameter(
-                f"Invalid format '{format}' for type '{type}'. "
-                f"Valid formats: {allowed_formats[type]}"
+        if output_format not in allowed_formats[template_type]:
+            raise typer.BadParameter(
+                f"Invalid format '{output_format}' for type '{template_type}'. "
+                f"Valid formats: {allowed_formats[template_type]}"
             )
 
         # Determine default filename when missing
         if not filename:
-            filename = default_filenames[(type, format)]
+            filename = default_filenames[(template_type, output_format)]
 
         # Initialize template service
         template_service = _get_template_service()
@@ -880,103 +907,82 @@ def template_raw(
         target = output_path / filename
 
         if mockup:
-            template_service.generate_mockup_template(type, format, target)
+            template_service.generate_mockup_template(
+                template_type, output_format, target
+            )
             printer.success(f"Template with mockup values generated: {target}")
             logger.info(f"Template with mockup values generated: {target}")
         else:
-            template_service.generate_raw_template(type, format, target)
+            template_service.generate_raw_template(template_type, output_format, target)
             printer.success(f"Raw template generated: {target}")
             logger.info(f"Raw template generated: {target}")
 
     except TemplateError as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
 @main.command(name="compile")
-@click.option(
-    "--config",
-    "-c",
-    type=click.Path(exists=True),
-    help="Config file path (YAML, JSON)",
-)
-@click.option(
-    "--pyproject",
-    "-p",
-    type=click.Path(exists=True),
-    help="Explicit pyproject.toml path",
-)
-@click.option(
-    "--compiler",
-    type=click.Choice(["Cx_Freeze", "PyInstaller", "Nuitka"]),
-    default=None,
-    help="Compiler to use (overrides config)",
-)
-@click.option(
-    "--console/--no-console",
-    default=None,
-    help="Show console window (overrides config)",
-)
-@click.option(
-    "--output-folder",
-    "-o",
-    type=click.Path(),
-    default=None,
-    help="Output folder (overrides config)",
-)
-@click.option(
-    "--debug",
-    "-dbg",
-    is_flag=True,
-    default=False,
-    help="Enable debug mode",
-)
-@click.option(
-    "--no-zip",
-    is_flag=True,
-    default=False,
-    help="Skip ZIP archive creation",
-)
-@click.option(
-    "--skip-installer",
-    is_flag=True,
-    default=False,
-    help="Skip the Inno Setup installer stage even if installer_enabled=True",
-)
-@click.option(
-    "--skip-release",
-    is_flag=True,
-    default=False,
-    help="Skip the TUF release stage even if tuf_enabled=True",
-)
-@click.option(
-    "--skip-build",
-    is_flag=True,
-    default=False,
-    help=(
-        "Skip version generation and compilation; resume from the existing "
-        "build in output_folder (zip, installer, release)"
-    ),
-)
-@click.option(
-    "--required",
-    is_flag=True,
-    default=False,
-    help="Mark the produced version as mandatory for TUF clients",
-)
 def compile_project(
-    config: str | None,
-    pyproject: str | None,
-    compiler: str | None,
-    console: bool | None,
-    output_folder: str | None,
-    debug: bool,
-    no_zip: bool,
-    skip_installer: bool,
-    skip_release: bool,
-    skip_build: bool,
-    required: bool,
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            "--config", "-c", exists=True, help="Config file path (YAML, JSON)"
+        ),
+    ] = None,
+    pyproject: Annotated[
+        Path | None,
+        typer.Option(
+            "--pyproject", "-p", exists=True, help="Explicit pyproject.toml path"
+        ),
+    ] = None,
+    compiler: Annotated[
+        Literal["Cx_Freeze", "PyInstaller", "Nuitka"] | None,
+        typer.Option("--compiler", help="Compiler to use (overrides config)"),
+    ] = None,
+    console: Annotated[
+        bool | None,
+        typer.Option(
+            "--console/--no-console", help="Show console window (overrides config)"
+        ),
+    ] = None,
+    output_folder: Annotated[
+        str | None,
+        typer.Option("--output-folder", "-o", help="Output folder (overrides config)"),
+    ] = None,
+    debug: Annotated[
+        bool, typer.Option("--debug", "-dbg", help="Enable debug mode")
+    ] = False,
+    no_zip: Annotated[
+        bool, typer.Option("--no-zip", help="Skip ZIP archive creation")
+    ] = False,
+    skip_installer: Annotated[
+        bool,
+        typer.Option(
+            "--skip-installer",
+            help="Skip the Inno Setup installer stage even if installer_enabled=True",
+        ),
+    ] = False,
+    skip_release: Annotated[
+        bool,
+        typer.Option(
+            "--skip-release", help="Skip the TUF release stage even if tuf_enabled=True"
+        ),
+    ] = False,
+    skip_build: Annotated[
+        bool,
+        typer.Option(
+            "--skip-build",
+            help="Skip version generation and compilation; resume from the existing build in output_folder (zip, installer, release)",
+        ),
+    ] = False,
+    required: Annotated[
+        bool,
+        typer.Option(
+            "--required", help="Mark the produced version as mandatory for TUF clients"
+        ),
+    ] = False,
 ) -> None:
     """
     Compile the project (full build pipeline).
@@ -1030,12 +1036,12 @@ def compile_project(
         )
     except ConfigurationError as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
     # Validate --required flag
     if required and (skip_release or not config_obj.tuf_enabled):
-        raise click.UsageError(
+        raise typer.BadParameter(
             "--required only has an effect when the TUF release step runs "
             "(tuf_enabled, without --skip-release)."
         )
@@ -1066,52 +1072,48 @@ def compile_project(
         InstallerError,
     ) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
 @main.command(name="upload")
-@click.option(
-    "--config",
-    "-c",
-    type=click.Path(exists=True),
-    help="Config file path (YAML, JSON)",
-)
-@click.option(
-    "--pyproject",
-    "-p",
-    type=click.Path(exists=True),
-    help="Explicit pyproject.toml path",
-)
-@click.option(
-    "--repo-destination",
-    "-rd",
-    "repo_destination",
-    type=click.Choice(["disk", "server", "r2"]),
-    default=None,
-    help="Backend for the TUF tree (overrides config)",
-)
-@click.option(
-    "--release-destination",
-    "-rld",
-    "release_destination",
-    type=click.Choice(["disk", "server", "r2"]),
-    default=None,
-    help="Backend for the installer zip (overrides config)",
-)
-@click.option(
-    "--destination",
-    "-d",
-    "destination",
-    default=None,
-    help="Shared destination (override for repo and release)",
-)
 def upload_command(
-    config: str | None,
-    pyproject: str | None,
-    repo_destination: RepoDestination | None,
-    release_destination: ReleaseDestination | None,
-    destination: str | None,
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            "--config", "-c", exists=True, help="Config file path (YAML, JSON)"
+        ),
+    ] = None,
+    pyproject: Annotated[
+        Path | None,
+        typer.Option(
+            "--pyproject", "-p", exists=True, help="Explicit pyproject.toml path"
+        ),
+    ] = None,
+    repo_destination: Annotated[
+        Literal["disk", "server", "r2"] | None,
+        typer.Option(
+            "--repo-destination",
+            "-rd",
+            help="Backend for the TUF tree (overrides config)",
+        ),
+    ] = None,
+    release_destination: Annotated[
+        Literal["disk", "server", "r2"] | None,
+        typer.Option(
+            "--release-destination",
+            "-rld",
+            help="Backend for the installer zip (overrides config)",
+        ),
+    ] = None,
+    destination: Annotated[
+        str | None,
+        typer.Option(
+            "--destination",
+            "-d",
+            help="Shared destination (override for repo and release)",
+        ),
+    ] = None,
 ) -> None:
     """[Deprecated] Use `ezcompiler publish update` / `publish release`.
 
@@ -1139,7 +1141,7 @@ def upload_command(
         )
     except ConfigurationError as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
     rel_dest = release_destination or cfg.release_destination
@@ -1154,20 +1156,20 @@ def upload_command(
     # Delegates to the publish commands with an implicit --yes (spec §8):
     # upload stays non-interactive. A TUF tree failure exits before the
     # release.
-    ctx = click.get_current_context()
-    common = {"config": config, "pyproject": pyproject, "destination": destination}
     if cfg.tuf_enabled:
-        ctx.invoke(
-            publish_update_command,
+        publish_update_command(
             repo_destination=repo_destination,
             yes=True,
-            **common,
+            config=config,
+            pyproject=pyproject,
+            destination=destination,
         )
-    ctx.invoke(
-        publish_release_command,
+    publish_release_command(
         release_destination=release_destination,
         yes=True,
-        **common,
+        config=config,
+        pyproject=pyproject,
+        destination=destination,
     )
 
 
@@ -1189,7 +1191,7 @@ def _read_notes_file(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8")
     except UnicodeDecodeError as e:
-        raise click.BadParameter(
+        raise typer.BadParameter(
             f"{path} is not UTF-8 encoded ({e.reason}).",
             param_hint="--notes-file",
         ) from None
@@ -1217,64 +1219,70 @@ def _describe_update_target(
     return str(Path(base or ".") / "update")
 
 
-@main.group()
-def publish() -> None:
-    """Publish the TUF update tree or a release.
-
-    Kept apart from the build pipeline: publication is a deliberate,
-    irreversible act, and asks for confirmation (unless --yes).
-    """
+publish = typer.Typer(
+    help="Publish the TUF update tree or a release.\n\n    Kept apart from the build pipeline: publication is a deliberate,\n    irreversible act, and asks for confirmation (unless --yes).\n    "
+)
+main.add_typer(publish, name="publish")
 
 
 @publish.command("release")
-@click.option(
-    "--config", "-c", type=click.Path(exists=True), help="Config file path (YAML, JSON)"
-)
-@click.option(
-    "--pyproject",
-    "-p",
-    type=click.Path(exists=True),
-    help="Explicit pyproject.toml path",
-)
-@click.option(
-    "--release-destination",
-    "-rld",
-    "release_destination",
-    type=click.Choice(["disk", "server", "r2", "github", "gitlab"]),
-    default=None,
-    help="Publication backend (overrides config)",
-)
-@click.option("--destination", "-d", default=None, help="Destination (override config)")
-@click.option("--tag", default=None, help="Release tag (default: v<version>)")
-@click.option("--title", default=None, help="Title (default: <project> v<version>)")
-@click.option("--notes", default=None, help="Release body (literal)")
-@click.option(
-    "--notes-file",
-    "notes_file",
-    type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    default=None,
-    help="File holding the release body",
-)
-@click.option(
-    "--prerelease/--no-prerelease",
-    "prerelease",
-    default=None,
-    help="Force the pre-release label (default: inferred from the version)",
-)
-@click.option("--draft", is_flag=True, help="Create the release unpublished")
-@click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation")
 def publish_release_command(
-    config: str | None,
-    pyproject: str | None,
-    release_destination: str | None,
-    destination: str | None,
-    tag: str | None,
-    title: str | None,
-    notes: str | None,
-    notes_file: Path | None,
-    prerelease: bool | None,
-    draft: bool,
-    yes: bool,
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            "--config", "-c", exists=True, help="Config file path (YAML, JSON)"
+        ),
+    ] = None,
+    pyproject: Annotated[
+        Path | None,
+        typer.Option(
+            "--pyproject", "-p", exists=True, help="Explicit pyproject.toml path"
+        ),
+    ] = None,
+    release_destination: Annotated[
+        Literal["disk", "server", "r2", "github", "gitlab"] | None,
+        typer.Option(
+            "--release-destination",
+            "-rld",
+            help="Publication backend (overrides config)",
+        ),
+    ] = None,
+    destination: Annotated[
+        str | None,
+        typer.Option("--destination", "-d", help="Destination (override config)"),
+    ] = None,
+    tag: Annotated[
+        str | None, typer.Option("--tag", help="Release tag (default: v<version>)")
+    ] = None,
+    title: Annotated[
+        str | None,
+        typer.Option("--title", help="Title (default: <project> v<version>)"),
+    ] = None,
+    notes: Annotated[
+        str | None, typer.Option("--notes", help="Release body (literal)")
+    ] = None,
+    notes_file: Annotated[
+        Path | None,
+        typer.Option(
+            "--notes-file",
+            exists=True,
+            dir_okay=False,
+            help="File holding the release body",
+        ),
+    ] = None,
+    prerelease: Annotated[
+        bool | None,
+        typer.Option(
+            "--prerelease/--no-prerelease",
+            help="Force the pre-release label (default: inferred from the version)",
+        ),
+    ] = None,
+    draft: Annotated[
+        bool, typer.Option("--draft", help="Create the release unpublished")
+    ] = False,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="Do not ask for confirmation")
+    ] = False,
 ) -> None:
     """Publish the installer and the zip as a release.
 
@@ -1292,7 +1300,7 @@ def publish_release_command(
     logger = _get_logger()
 
     if notes and notes_file:
-        raise click.UsageError("--notes et --notes-file sont mutuellement exclusives.")
+        raise typer.BadParameter("--notes and --notes-file are mutually exclusive.")
 
     try:
         cfg = ConfigService.build_compiler_config(
@@ -1343,7 +1351,7 @@ def publish_release_command(
             return
 
         if destination:
-            raise click.UsageError(
+            raise typer.BadParameter(
                 "--destination does not apply to a platform publication: "
                 "the repository comes from release_endpoint (owner/repo)."
             )
@@ -1353,27 +1361,12 @@ def publish_release_command(
         body = _read_notes_file(notes_file) if notes_file else notes
         assets = list(preflight.assets)
 
-        printer.info("─" * 60)
-        printer.info(f"Release to publish via {preflight.publisher_name}")
-        printer.info(
-            f"   Repository : {preflight.repo or '(inferred from the current git remote)'}"
+        _show_release_recap(
+            preflight, resolved_tag, resolved_title, is_pre, draft, body
         )
-        printer.info(f"   Tag        : {resolved_tag}")
-        printer.info(f"   Title      : {resolved_title}")
-        printer.info(f"   Pre-release: {'yes' if is_pre else 'no'}")
-        printer.info(f"   Draft      : {'yes' if draft else 'no'}")
-        printer.info(
-            f"   Notes      : {'provided' if body else 'generated automatically'}"
-        )
-        printer.info("   Artifacts  :")
-        for asset in assets:
-            printer.info(
-                f"     - {asset.name}   ({_format_size(asset.stat().st_size)})"
-            )
-        printer.info("─" * 60)
 
-        if not yes and not click.confirm("Publish this release?", default=False):
-            printer.info("Cancelled.")
+        if not yes and not typer.confirm("Publish this release?", default=False):
+            printer.info(_CANCELLED_MESSAGE)
             sys.exit(1)
 
         url = PublishService.publish_release(
@@ -1391,36 +1384,39 @@ def publish_release_command(
 
     except (ConfigurationError, PublishError, UploadError, ReleaseError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
 @publish.command("update")
-@click.option(
-    "--config", "-c", type=click.Path(exists=True), help="Config file path (YAML, JSON)"
-)
-@click.option(
-    "--pyproject",
-    "-p",
-    type=click.Path(exists=True),
-    help="Explicit pyproject.toml path",
-)
-@click.option(
-    "--repo-destination",
-    "-rd",
-    "repo_destination",
-    type=click.Choice(["disk", "server", "r2"]),
-    default=None,
-    help="Backend for the TUF tree (overrides config)",
-)
-@click.option("--destination", "-d", default=None, help="Destination (override config)")
-@click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation")
 def publish_update_command(
-    config: str | None,
-    pyproject: str | None,
-    repo_destination: str | None,
-    destination: str | None,
-    yes: bool,
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            "--config", "-c", exists=True, help="Config file path (YAML, JSON)"
+        ),
+    ] = None,
+    pyproject: Annotated[
+        Path | None,
+        typer.Option(
+            "--pyproject", "-p", exists=True, help="Explicit pyproject.toml path"
+        ),
+    ] = None,
+    repo_destination: Annotated[
+        Literal["disk", "server", "r2"] | None,
+        typer.Option(
+            "--repo-destination",
+            "-rd",
+            help="Backend for the TUF tree (overrides config)",
+        ),
+    ] = None,
+    destination: Annotated[
+        str | None,
+        typer.Option("--destination", "-d", help="Destination (override config)"),
+    ] = None,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="Do not ask for confirmation")
+    ] = False,
 ) -> None:
     """Publish the TUF update tree.
 
@@ -1477,29 +1473,26 @@ def publish_update_command(
                 f"clients. Clients already on {cfg.version} stay there until "
                 "a higher version."
             )
+        elif tree_version is None:
+            printer.warning(
+                "The republished tree no longer offers any version: "
+                "installed clients stay on their current version."
+            )
         else:
-            if tree_version is not None and not TufService.same_version(
-                tree_version, cfg.version
-            ):
+            if not TufService.same_version(tree_version, cfg.version):
                 printer.warning(
                     f"The config announces {cfg.version}, but the signed tree "
                     f"carries {tree_version}: {tree_version} is what will be "
                     "published. Run the pipeline again if that is not intended."
                 )
-            if tree_version is None:
-                printer.warning(
-                    "The republished tree no longer offers any version: "
-                    "installed clients stay on their current version."
-                )
-            else:
-                printer.warning(
-                    f"Installed clients will move to {shown} automatically. "
-                    "This publication cannot be undone, only replaced by a "
-                    "higher version."
-                )
+            printer.warning(
+                f"Installed clients will move to {shown} automatically. "
+                "This publication cannot be undone, only replaced by a "
+                "higher version."
+            )
 
-        if not yes and not click.confirm("Publish this tree?", default=False):
-            printer.info("Cancelled.")
+        if not yes and not typer.confirm("Publish this tree?", default=False):
+            printer.info(_CANCELLED_MESSAGE)
             sys.exit(1)
 
         PublishService.publish_update(
@@ -1510,26 +1503,25 @@ def publish_update_command(
 
     except (ConfigurationError, UploadError, ReleaseError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
 @main.command()
-@click.argument(
-    "format_type",
-    type=click.Choice(["yaml", "json", "pyproject"], case_sensitive=False),
-)
-@click.option(
-    "--output",
-    "-o",
-    "output_dir",
-    type=click.Path(file_okay=False, dir_okay=True, path_type=Path),
-    default=None,
-    help="Output directory (defaults to current working directory)",
-)
 def init(
-    format_type: str,
-    output_dir: Path | None,
+    format_type: Annotated[
+        Literal["yaml", "json", "pyproject"], typer.Argument(case_sensitive=False)
+    ],
+    output_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            "-o",
+            file_okay=False,
+            dir_okay=True,
+            help="Output directory (defaults to current working directory)",
+        ),
+    ] = None,
 ) -> None:
     """
     Initialize a new EzCompiler project with FORMAT_TYPE configuration.
@@ -1553,12 +1545,12 @@ def init(
         printer.info(f"Initializing EzCompiler project in {output_dir}...")
 
         # Collect basic project information via prompts (outside progress bar)
-        project_name = click.prompt("Project name")
-        version = click.prompt("Version", default="1.0.0")
-        project_description = click.prompt("Project description", default="")
-        company_name = click.prompt("Company name", default="")
-        author = click.prompt("Author", default="")
-        main_file = click.prompt("Main file", default="main.py")
+        project_name = typer.prompt(_PROJECT_NAME_LABEL)
+        version = typer.prompt("Version", default="1.0.0")
+        project_description = typer.prompt(_PROJECT_DESCRIPTION_LABEL, default="")
+        company_name = typer.prompt(_COMPANY_NAME_LABEL, default="")
+        author = typer.prompt("Author", default="")
+        main_file = typer.prompt(_MAIN_FILE_LABEL, default=_DEFAULT_MAIN_FILE)
 
         # Build configuration dictionary with sensible defaults
         config_dict: dict[str, Any] = {
@@ -1569,7 +1561,7 @@ def init(
             "author": author,
             "main_file": main_file,
             "icon": "",
-            "version_filename": "version_info.txt",
+            "version_filename": _DEFAULT_VERSION_FILE,
             "output_folder": "dist",
             "include_files": {"files": [], "folders": []},
             "packages": [],
@@ -1614,7 +1606,7 @@ def init(
                     yaml_content = template_service.process_config_template(
                         "yaml", config_dict
                     )
-                    target = output_dir / "ezcompiler.yaml"
+                    target = output_dir / _YAML_CONFIG_FILENAME
                     target.write_text(yaml_content, encoding="utf-8")
                     logger.info(f"ezcompiler.yaml generated: {target}")
 
@@ -1622,7 +1614,7 @@ def init(
                     json_content = template_service.process_config_template(
                         "json", config_dict
                     )
-                    target = output_dir / "ezcompiler.json"
+                    target = output_dir / _JSON_CONFIG_FILENAME
                     target.write_text(json_content, encoding="utf-8")
                     logger.info(f"ezcompiler.json generated: {target}")
 
@@ -1651,7 +1643,7 @@ def init(
 
         if pipeline_error:
             printer.error(str(pipeline_error))
-            logger.error(str(pipeline_error))
+            logger.error("%s", pipeline_error, exc_info=pipeline_error)
             sys.exit(1)
 
         printer.success("EzCompiler project initialized successfully")
@@ -1659,30 +1651,31 @@ def init(
 
     except (TemplateError, ConfigError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
-@main.group()
-def tuf() -> None:
-    """Local TUF update tree: keys, status, version withdrawal.
-
-    These commands only change the local tree; `ezcompiler publish
-    update` publishes it.
-    """
+tuf = typer.Typer(
+    help="Local TUF update tree: keys, status, version withdrawal.\n\n    These commands only change the local tree; `ezcompiler publish\n    update` publishes it.\n    "
+)
+main.add_typer(tuf, name="tuf")
 
 
 @tuf.command("init")
-@click.option(
-    "--config", "-c", type=click.Path(exists=True), help="Config file path (YAML, JSON)"
-)
-@click.option(
-    "--pyproject",
-    "-p",
-    type=click.Path(exists=True),
-    help="Explicit pyproject.toml path",
-)
-def tuf_init(config: str | None, pyproject: str | None) -> None:
+def tuf_init(
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            "--config", "-c", exists=True, help="Config file path (YAML, JSON)"
+        ),
+    ] = None,
+    pyproject: Annotated[
+        Path | None,
+        typer.Option(
+            "--pyproject", "-p", exists=True, help="Explicit pyproject.toml path"
+        ),
+    ] = None,
+) -> None:
     """Initialise TUF signing keys and repository skeleton.
 
     Run once per project, before the first `ezcompiler compile` with
@@ -1715,39 +1708,38 @@ def tuf_init(config: str | None, pyproject: str | None) -> None:
             logger.info("TUF keys already present, skipped.")
     except (ReleaseError, SigningKeyError, ConfigError, ConfigurationError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
 @tuf.command("refresh")
-@click.option(
-    "--config", "-c", type=click.Path(exists=True), help="Config file path (YAML, JSON)"
-)
-@click.option(
-    "--pyproject",
-    "-p",
-    type=click.Path(exists=True),
-    help="Explicit pyproject.toml path",
-)
-@click.option(
-    "--role",
-    "roles",
-    multiple=True,
-    default=("targets", "snapshot", "timestamp"),
-    help="TUF role(s) to refresh (repeatable). Default: targets/snapshot/timestamp.",
-)
-@click.option(
-    "--days",
-    "days",
-    type=int,
-    default=None,
-    help="Expiration in days from now (default: config tuf_expiration_days).",
-)
 def tuf_refresh(
-    config: str | None,
-    pyproject: str | None,
-    roles: tuple[str, ...],
-    days: int | None,
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            "--config", "-c", exists=True, help="Config file path (YAML, JSON)"
+        ),
+    ] = None,
+    pyproject: Annotated[
+        Path | None,
+        typer.Option(
+            "--pyproject", "-p", exists=True, help="Explicit pyproject.toml path"
+        ),
+    ] = None,
+    roles: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--role",
+            help="TUF role(s) to refresh (repeatable). Default: targets/snapshot/timestamp.",
+        ),
+    ] = None,
+    days: Annotated[
+        int | None,
+        typer.Option(
+            "--days",
+            help="Expiration in days from now (default: config tuf_expiration_days).",
+        ),
+    ] = None,
 ) -> None:
     """Re-sign TUF metadata to extend expiration without a new release.
 
@@ -1765,14 +1757,14 @@ def tuf_refresh(
         from .python_api import EzCompiler  # noqa: PLC0415
 
         repo = EzCompiler(config=compiler_config).refresh_release_expiration(
-            roles=roles,
+            roles=tuple(roles) if roles else ("targets", "snapshot", "timestamp"),
             days=days,
         )
         printer.success(f"TUF metadata expiration refreshed in {repo}")
         logger.info("TUF metadata expiration refreshed: %s", repo)
     except (ReleaseError, SigningKeyError, ConfigError, ConfigurationError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
@@ -1780,16 +1772,20 @@ _EXPIRY_WARN_DAYS = 7
 
 
 @tuf.command("status")
-@click.option(
-    "--config", "-c", type=click.Path(exists=True), help="Config file path (YAML, JSON)"
-)
-@click.option(
-    "--pyproject",
-    "-p",
-    type=click.Path(exists=True),
-    help="Explicit pyproject.toml path",
-)
-def tuf_status(config: str | None, pyproject: str | None) -> None:
+def tuf_status(
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            "--config", "-c", exists=True, help="Config file path (YAML, JSON)"
+        ),
+    ] = None,
+    pyproject: Annotated[
+        Path | None,
+        typer.Option(
+            "--pyproject", "-p", exists=True, help="Explicit pyproject.toml path"
+        ),
+    ] = None,
+) -> None:
     """Show the state of the local TUF tree (read-only).
 
     Signed versions, flags, role expirations and withdrawn versions.
@@ -1809,7 +1805,7 @@ def tuf_status(config: str | None, pyproject: str | None) -> None:
         status = TufService.status(cfg)
     except (ConfigurationError, ReleaseError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
     printer.info(f"TUF tree: {status.repo_dir}")
@@ -1841,17 +1837,23 @@ def tuf_status(config: str | None, pyproject: str | None) -> None:
 
 
 @tuf.command("remove-latest")
-@click.option(
-    "--config", "-c", type=click.Path(exists=True), help="Config file path (YAML, JSON)"
-)
-@click.option(
-    "--pyproject",
-    "-p",
-    type=click.Path(exists=True),
-    help="Explicit pyproject.toml path",
-)
-@click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation")
-def tuf_remove_latest(config: str | None, pyproject: str | None, yes: bool) -> None:
+def tuf_remove_latest(
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            "--config", "-c", exists=True, help="Config file path (YAML, JSON)"
+        ),
+    ] = None,
+    pyproject: Annotated[
+        Path | None,
+        typer.Option(
+            "--pyproject", "-p", exists=True, help="Explicit pyproject.toml path"
+        ),
+    ] = None,
+    yes: Annotated[
+        bool, typer.Option("--yes", "-y", help="Do not ask for confirmation")
+    ] = False,
+) -> None:
     """Withdraw the latest version from the local TUF tree and re-sign it.
 
     Clients that do not have this version yet will no longer receive it
@@ -1903,8 +1905,8 @@ def tuf_remove_latest(config: str | None, pyproject: str | None, yes: bool) -> N
             "only a higher version will move them off it."
         )
 
-        if not yes and not click.confirm("Withdraw this version?", default=False):
-            printer.info("Cancelled.")
+        if not yes and not typer.confirm("Withdraw this version?", default=False):
+            printer.info(_CANCELLED_MESSAGE)
             sys.exit(1)
 
         removed = TufService.remove_latest(cfg)
@@ -1917,72 +1919,73 @@ def tuf_remove_latest(config: str | None, pyproject: str | None, yes: bool) -> N
 
     except (ConfigurationError, ReleaseError, SigningKeyError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
-def _deprecated_alias(target: click.Command, old: str, new: str) -> click.Command:
-    """Build a hidden-group alias of ``target`` that warns before delegating.
+release = typer.Typer(help="[Deprecated] Use `ezcompiler tuf` instead.")
+main.add_typer(release, name="release", hidden=True)
 
-    The alias copies the target's parameters, so every option given to the
-    old spelling reaches the new command unchanged.
-    """
 
-    def callback(**kwargs: Any) -> None:
-        _get_printer().warning(
-            f"`ezcompiler {old}` is deprecated and will be removed in v5. "
-            f"Use `ezcompiler {new}`."
-        )
-        click.get_current_context().invoke(target, **kwargs)
-
-    return click.Command(
-        name=target.name,
-        params=list(target.params),
-        callback=callback,
-        help=f"[Deprecated] Alias of `ezcompiler {new}`.",
+@release.command("init")
+def _release_init(
+    config: Annotated[Path | None, typer.Option("--config", "-c", exists=True)] = None,
+    pyproject: Annotated[
+        Path | None, typer.Option("--pyproject", "-p", exists=True)
+    ] = None,
+) -> None:
+    """[Deprecated] Alias of `ezcompiler tuf init`."""
+    _get_printer().warning(
+        "`ezcompiler release init` is deprecated and will be removed in v5. "
+        "Use `ezcompiler tuf init`."
     )
+    tuf_init(config, pyproject)
 
 
-@main.group(hidden=True)
-def release() -> None:
-    """[Deprecated] Use `ezcompiler tuf` instead."""
+@release.command("refresh")
+def _release_refresh(
+    config: Annotated[Path | None, typer.Option("--config", "-c", exists=True)] = None,
+    pyproject: Annotated[
+        Path | None, typer.Option("--pyproject", "-p", exists=True)
+    ] = None,
+    roles: Annotated[list[str] | None, typer.Option("--role")] = None,
+    days: Annotated[int | None, typer.Option("--days")] = None,
+) -> None:
+    """[Deprecated] Alias of `ezcompiler tuf refresh`."""
+    _get_printer().warning(
+        "`ezcompiler release refresh` is deprecated and will be removed in v5. "
+        "Use `ezcompiler tuf refresh`."
+    )
+    tuf_refresh(config, pyproject, roles, days)
 
 
-release.add_command(_deprecated_alias(tuf_init, "release init", "tuf init"))
-release.add_command(_deprecated_alias(tuf_refresh, "release refresh", "tuf refresh"))
-
-
-@main.group()
-def updater() -> None:
-    """Updater client generation (tufup)."""
+updater = typer.Typer(help="Updater client generation (tufup).")
+main.add_typer(updater, name="updater")
 
 
 @updater.command("generate")
-@click.option(
-    "--config",
-    "config_path",
-    default=None,
-    type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    help="Path to ezcompiler config file (auto-detected if omitted).",
-)
-@click.option(
-    "--output-dir",
-    "output_dir",
-    default=None,
-    type=click.Path(file_okay=False, path_type=Path),
-    help="Directory where updater files are written (default: main_file directory).",
-)
-@click.option(
-    "--no-patch",
-    "no_patch",
-    is_flag=True,
-    default=False,
-    help="Do not add generated files to include_files.",
-)
 def updater_generate(
-    config_path: Path | None,
-    output_dir: Path | None,
-    no_patch: bool,
+    config_path: Annotated[
+        Path | None,
+        typer.Option(
+            "--config",
+            exists=True,
+            dir_okay=False,
+            help="Path to ezcompiler config file (auto-detected if omitted).",
+        ),
+    ] = None,
+    output_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--output-dir",
+            file_okay=False,
+            help="Directory where updater files are written (default: main_file directory).",
+        ),
+    ] = None,
+    no_patch: Annotated[
+        bool,
+        typer.Option("--no-patch", help="Do not add generated files to include_files."),
+    ] = False,
 ) -> None:
     """Generate update.py, settings.py, and copy root.json for the compiled app.
 
@@ -2010,7 +2013,7 @@ def updater_generate(
 
     except Exception as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 

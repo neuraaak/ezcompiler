@@ -3,7 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from click.testing import CliRunner
+from rich.text import Text
+from typer.testing import CliRunner
 
 from ezcompiler.interfaces.cli_interface import main
 from ezcompiler.shared import CompilerConfig
@@ -145,9 +146,13 @@ def test_compile_should_default_required_to_false(monkeypatch, tmp_path: Path) -
 
 
 @pytest.mark.parametrize(("args", "tuf"), [(["--skip-release"], True), ([], False)])
+@pytest.mark.parametrize("color", [False, True])
 def test_compile_should_refuse_required_without_release_stage(
-    monkeypatch, tmp_path: Path, args: list[str], tuf: bool
+    monkeypatch, tmp_path: Path, args: list[str], tuf: bool, color: bool
 ) -> None:
+    monkeypatch.setattr("typer.rich_utils.FORCE_TERMINAL", color)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm-256color")
     calls: list[dict] = []
     cfg = _tuf_cfg(tmp_path) if tuf else _cfg(tmp_path)
     monkeypatch.setattr(
@@ -159,8 +164,9 @@ def test_compile_should_refuse_required_without_release_stage(
         lambda _self, **kw: calls.append(kw),
     )
 
-    result = CliRunner().invoke(main, ["compile", "--required", *args])
+    result = CliRunner().invoke(main, ["compile", "--required", *args], color=color)
 
     assert result.exit_code == 2
-    assert "--required" in result.output
+    assert ("\x1b[" in result.output) == color
+    assert "--required" in Text.from_ansi(result.output).plain
     assert calls == []

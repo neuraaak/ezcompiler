@@ -162,8 +162,8 @@ PYTHONPATH=src lint-imports
 | **InquirerPy**  | 0.3.4+  | Interactive CLI interface     |
 | **requests**    | 2.32.3+ | HTTP library for uploads      |
 | **PyYAML**      | 6.0+    | YAML file processing          |
-| **click**       | 8.0.0+  | CLI framework                 |
-| **ezplog**      | 1.0.0+  | Structured logging framework  |
+| **typer**       | 0.29.3+ | CLI framework                 |
+| **ezplog**      | 2.4.0+  | Structured logging framework  |
 
 ## 🔧 Quick API Reference
 

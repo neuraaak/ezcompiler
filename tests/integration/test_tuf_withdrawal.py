@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from click.testing import CliRunner
+from typer.testing import CliRunner
 
 from ezcompiler import CompilerConfig
 from ezcompiler.interfaces.cli_interface import main
