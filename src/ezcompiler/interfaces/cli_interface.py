@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     from ezplog.handlers.wizard.dynamic import StageConfig
     from ezplog.lib_mode import _LazyPrinter
 
-    from ..shared import CompilerConfig
+    from ..shared import CompilerConfig, ReleasePreflight
 
 # Third-party imports
 import tomli_w
@@ -104,6 +104,125 @@ def _get_template_service() -> TemplateService:
 # ///////////////////////////////////////////////////////////////
 
 
+_PROJECT_NAME_LABEL = "Project name"
+_PROJECT_DESCRIPTION_LABEL = "Project description"
+_COMPANY_NAME_LABEL = "Company name"
+_MAIN_FILE_LABEL = "Main file"
+_DEFAULT_MAIN_FILE = "main.py"
+_DEFAULT_VERSION_FILE = "version_info.txt"
+_YAML_CONFIG_FILENAME = "ezcompiler.yaml"
+_JSON_CONFIG_FILENAME = "ezcompiler.json"
+_CANCELLED_MESSAGE = "Cancelled."
+
+
+def _generation_overrides(values: dict[str, Any]) -> dict[str, Any]:
+    """Keep provided scalar options and nonempty repeated options."""
+    repeated = {"include_files", "include_folders", "packages", "includes", "excludes"}
+    overrides = {
+        key: value
+        for key, value in values.items()
+        if key not in repeated and value is not None
+    }
+    for key in ("packages", "includes", "excludes"):
+        if values[key]:
+            overrides[key] = list(values[key])
+    include_files = {
+        target: list(values[key])
+        for key, target in (("include_files", "files"), ("include_folders", "folders"))
+        if values[key]
+    }
+    if include_files:
+        overrides["include_files"] = include_files
+    return overrides
+
+
+def _prompt_project_metadata(config_dict: dict[str, Any]) -> None:
+    """Prompt only for project metadata that has no value yet."""
+    for key, label, default in (
+        ("project_name", _PROJECT_NAME_LABEL, None),
+        ("version", "Version", "1.0.0"),
+        ("project_description", _PROJECT_DESCRIPTION_LABEL, ""),
+        ("company_name", _COMPANY_NAME_LABEL, ""),
+        ("author", "Author", ""),
+        ("main_file", _MAIN_FILE_LABEL, _DEFAULT_MAIN_FILE),
+    ):
+        if not config_dict.get(key):
+            config_dict[key] = typer.prompt(label, default=default)
+
+
+def _write_generated_config(
+    config_dict: dict[str, Any], output_path: Path, output_format: str
+) -> Path:
+    """Write configuration in the requested format, including installer options."""
+    template_service = _get_template_service()
+    if output_format == "pyproject":
+        generated = dict(config_dict)
+        generated.pop("installer")
+        compiler_name = generated["compilation"].get("compiler") or "PyInstaller"
+        generated["compilation"]["compiler"] = compiler_name
+        compiler_key = COMPILER_SECTION_KEYS[compiler_name]
+        compiler_options = dict(generated.get(compiler_key, {}))
+        for option in ("optimize", "strip"):
+            compiler_options.setdefault(option, generated.pop(option))
+        generated[compiler_key] = compiler_options
+        target = output_path / "pyproject.toml"
+        _create_or_update_pyproject(target, generated)
+        installer_block = tomli_w.dumps(
+            {"tool": {"ezcompiler": {"installer": config_dict["installer"]}}}
+        )
+        content = target.read_text(encoding="utf-8") + "\n" + installer_block
+        content += (
+            "# per_user = true                    # installs into %LOCALAPPDATA% "
+            "(required for tufup auto-update)\n"
+            '# iss_path = "installer/MyApp.iss"   # script produced by '
+            "`ezcompiler generate iss`\n"
+            "# Full option set: `ezcompiler generate iss --help` and "
+            "docs/guides/windows-installer.md\n"
+        )
+    else:
+        content = template_service.process_config_template(output_format, config_dict)
+        filename = (
+            _YAML_CONFIG_FILENAME if output_format == "yaml" else _JSON_CONFIG_FILENAME
+        )
+        target = output_path / filename
+        if output_format == "json":
+            # Extend the existing template without changing its other fields.
+            content = content.rstrip().removesuffix("}").rstrip()
+            content += ',\n  "installer": ' + json.dumps(config_dict["installer"])
+            content += "\n}\n"
+        else:
+            content += "\n" + yaml.safe_dump({"installer": config_dict["installer"]})
+    target.write_text(content, encoding="utf-8")
+    return target
+
+
+def _show_release_recap(
+    preflight: ReleasePreflight,
+    resolved_tag: str,
+    resolved_title: str,
+    is_pre: bool,
+    draft: bool,
+    body: str | None,
+) -> None:
+    """Display the checked release before asking for publication confirmation."""
+    printer = _get_printer()
+    assets = preflight.assets
+    printer.info("─" * 60)
+    printer.info(f"Release to publish via {preflight.publisher_name}")
+    printer.info(
+        f"   Repository : {preflight.repo or '(inferred from the current git remote)'}"
+    )
+    printer.info(f"   Tag        : {resolved_tag}")
+    printer.info(f"   Title      : {resolved_title}")
+    printer.info(f"   Pre-release: {'yes' if is_pre else 'no'}")
+    printer.info(f"   Draft      : {'yes' if draft else 'no'}")
+    printer.info(f"   Notes      : {'provided' if body else 'generated automatically'}")
+    printer.info("   Artifacts  :")
+    for asset in assets:
+        printer.info(f"     - {asset.name}   ({_format_size(asset.stat().st_size)})")
+    printer.info("─" * 60)
+
+
 main = typer.Typer(
     name="ezcompiler",
     invoke_without_command=True,
@@ -161,7 +280,7 @@ main.add_typer(generate, name="generate")
 
 @generate.command()
 def config(
-    from_pyproject: Annotated[
+    from_pyproject: Annotated[  # NOSONAR(S107) Typer requires one parameter per CLI option.
         Path | None,
         typer.Option(
             "--from-pyproject",
@@ -184,20 +303,20 @@ def config(
         str | None, typer.Option("--version", "-v", help="Project version")
     ] = None,
     project_name: Annotated[
-        str | None, typer.Option("--project-name", "-n", help="Project name")
+        str | None, typer.Option("--project-name", "-n", help=_PROJECT_NAME_LABEL)
     ] = None,
     project_description: Annotated[
         str | None,
-        typer.Option("--project-description", "-d", help="Project description"),
+        typer.Option("--project-description", "-d", help=_PROJECT_DESCRIPTION_LABEL),
     ] = None,
     company_name: Annotated[
-        str | None, typer.Option("--company-name", "-c", help="Company name")
+        str | None, typer.Option("--company-name", "-c", help=_COMPANY_NAME_LABEL)
     ] = None,
     author: Annotated[
         str | None, typer.Option("--author", "-a", help="Project author")
     ] = None,
     main_file: Annotated[
-        str | None, typer.Option("--main-file", "-m", help="Main file")
+        str | None, typer.Option("--main-file", "-m", help=_MAIN_FILE_LABEL)
     ] = None,
     icon: Annotated[
         str | None, typer.Option("--icon", "-i", help="Path to icon file")
@@ -348,55 +467,39 @@ def config(
             logger.info(f"Loaded base configuration from {from_pyproject}")
 
         # 2. Override with explicitly provided CLI options
-        cli_overrides: dict[str, Any] = {}
-        if version is not None:
-            cli_overrides["version"] = version
-        if project_name is not None:
-            cli_overrides["project_name"] = project_name
-        if project_description is not None:
-            cli_overrides["project_description"] = project_description
-        if company_name is not None:
-            cli_overrides["company_name"] = company_name
-        if author is not None:
-            cli_overrides["author"] = author
-        if main_file is not None:
-            cli_overrides["main_file"] = main_file
-        if icon is not None:
-            cli_overrides["icon"] = icon
-        if version_filename is not None:
-            cli_overrides["version_filename"] = version_filename
-        if output_folder is not None:
-            cli_overrides["output_folder"] = output_folder
-        if include_files:
-            cli_overrides.setdefault("include_files", {})["files"] = list(include_files)
-        if include_folders:
-            cli_overrides.setdefault("include_files", {})["folders"] = list(
-                include_folders
-            )
-        if packages:
-            cli_overrides["packages"] = list(packages)
-        if includes:
-            cli_overrides["includes"] = list(includes)
-        if excludes:
-            cli_overrides["excludes"] = list(excludes)
+        cli_overrides = _generation_overrides(
+            {
+                "version": version,
+                "project_name": project_name,
+                "project_description": project_description,
+                "company_name": company_name,
+                "author": author,
+                "main_file": main_file,
+                "icon": icon,
+                "version_filename": version_filename,
+                "output_folder": output_folder,
+                "include_files": include_files,
+                "include_folders": include_folders,
+                "packages": packages,
+                "includes": includes,
+                "excludes": excludes,
+            }
+        )
         if compiler is not None:
             cli_overrides.setdefault("compilation", {})["compiler"] = compiler
-        if repo_destination is not None:
-            cli_overrides.setdefault("upload", {})["repo_destination"] = (
-                repo_destination
+        upload_overrides = {
+            key: value
+            for key, value in (
+                ("repo_destination", repo_destination),
+                ("release_destination", release_destination),
+                ("repo_endpoint", repo_endpoint),
+                ("release_endpoint", release_endpoint),
+                ("repo_public_url", repo_public_url),
             )
-        if release_destination is not None:
-            cli_overrides.setdefault("upload", {})["release_destination"] = (
-                release_destination
-            )
-        if repo_endpoint is not None:
-            cli_overrides.setdefault("upload", {})["repo_endpoint"] = repo_endpoint
-        if release_endpoint is not None:
-            cli_overrides.setdefault("upload", {})["release_endpoint"] = (
-                release_endpoint
-            )
-        if repo_public_url is not None:
-            cli_overrides.setdefault("upload", {})["repo_public_url"] = repo_public_url
+            if value is not None
+        }
+        if upload_overrides:
+            cli_overrides["upload"] = upload_overrides
 
         # Flags always have a value — include them
         cli_overrides.setdefault("compilation", {}).update({"console": console})
@@ -415,29 +518,16 @@ def config(
 
         # 3. Interactive prompts for missing required values
         if interactive:
-            if not config_dict.get("project_name"):
-                config_dict["project_name"] = typer.prompt("Project name")
-            if not config_dict.get("version"):
-                config_dict["version"] = typer.prompt("Version", default="1.0.0")
-            if not config_dict.get("project_description"):
-                config_dict["project_description"] = typer.prompt(
-                    "Project description", default=""
-                )
-            if not config_dict.get("company_name"):
-                config_dict["company_name"] = typer.prompt("Company name", default="")
-            if not config_dict.get("author"):
-                config_dict["author"] = typer.prompt("Author", default="")
-            if not config_dict.get("main_file"):
-                config_dict["main_file"] = typer.prompt("Main file", default="main.py")
+            _prompt_project_metadata(config_dict)
 
         # 4. Apply defaults for anything still missing
         config_dict.setdefault("version", "1.0.0")
         config_dict.setdefault("project_description", "")
         config_dict.setdefault("company_name", "")
         config_dict.setdefault("author", "")
-        config_dict.setdefault("main_file", "main.py")
+        config_dict.setdefault("main_file", _DEFAULT_MAIN_FILE)
         config_dict.setdefault("icon", "")
-        config_dict.setdefault("version_filename", "version_info.txt")
+        config_dict.setdefault("version_filename", _DEFAULT_VERSION_FILE)
         config_dict.setdefault("output_folder", "dist")
         config_dict.setdefault("include_files", {"files": [], "folders": []})
         config_dict.setdefault("packages", [])
@@ -476,58 +566,19 @@ def config(
         output_path = Path(output)
         output_path.mkdir(parents=True, exist_ok=True)
 
-        # Generate configuration file in chosen format
-        template_service = _get_template_service()
-        if format == "pyproject":
-            generated = dict(config_dict)
-            generated.pop("installer")
-            compiler_name = generated["compilation"].get("compiler") or "PyInstaller"
-            generated["compilation"]["compiler"] = compiler_name
-            compiler_key = COMPILER_SECTION_KEYS[compiler_name]
-            compiler_options = dict(generated.get(compiler_key, {}))
-            for option in ("optimize", "strip"):
-                compiler_options.setdefault(option, generated.pop(option))
-            generated[compiler_key] = compiler_options
-            target = output_path / "pyproject.toml"
-            _create_or_update_pyproject(target, generated)
-            installer_block = tomli_w.dumps(
-                {"tool": {"ezcompiler": {"installer": config_dict["installer"]}}}
-            )
-            content = target.read_text(encoding="utf-8") + "\n" + installer_block
-            content += (
-                "# per_user = true                    # installs into %LOCALAPPDATA% "
-                "(required for tufup auto-update)\n"
-                '# iss_path = "installer/MyApp.iss"   # script produced by '
-                "`ezcompiler generate iss`\n"
-                "# Full option set: `ezcompiler generate iss --help` and "
-                "docs/guides/windows-installer.md\n"
-            )
-        else:
-            content = template_service.process_config_template(format, config_dict)
-            filename = "ezcompiler.yaml" if format == "yaml" else "ezcompiler.json"
-            target = output_path / filename
-            if format == "json":
-                # Extend the existing template without changing its other fields.
-                content = content.rstrip().removesuffix("}").rstrip()
-                content += ',\n  "installer": ' + json.dumps(config_dict["installer"])
-                content += "\n}\n"
-            else:
-                content += "\n" + yaml.safe_dump(
-                    {"installer": config_dict["installer"]}
-                )
-        target.write_text(content, encoding="utf-8")
+        target = _write_generated_config(config_dict, output_path, format)
         printer.success(f"Configuration file generated: {target}")
         logger.info(f"Configuration file generated: {target}")
 
     except (TemplateError, ConfigError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
 @generate.command()
 def build(
-    config: Annotated[
+    config: Annotated[  # NOSONAR(S107) Typer requires one parameter per CLI option.
         Path | None,
         typer.Option(
             "--config", "-c", exists=True, help="Configuration file (YAML or JSON)"
@@ -552,20 +603,20 @@ def build(
         str | None, typer.Option("--version", "-v", help="Project version")
     ] = None,
     project_name: Annotated[
-        str | None, typer.Option("--project-name", "-n", help="Project name")
+        str | None, typer.Option("--project-name", "-n", help=_PROJECT_NAME_LABEL)
     ] = None,
     project_description: Annotated[
         str | None,
-        typer.Option("--project-description", "-d", help="Project description"),
+        typer.Option("--project-description", "-d", help=_PROJECT_DESCRIPTION_LABEL),
     ] = None,
     company_name: Annotated[
-        str | None, typer.Option("--company-name", "-cn", help="Company name")
+        str | None, typer.Option("--company-name", "-cn", help=_COMPANY_NAME_LABEL)
     ] = None,
     author: Annotated[
         str | None, typer.Option("--author", "-a", help="Project author")
     ] = None,
     main_file: Annotated[
-        str | None, typer.Option("--main-file", "-m", help="Main file")
+        str | None, typer.Option("--main-file", "-m", help=_MAIN_FILE_LABEL)
     ] = None,
     icon: Annotated[
         str | None, typer.Option("--icon", "-i", help="Path to icon file")
@@ -665,66 +716,40 @@ def build(
             config_dict = ConfigService.merge_configs(config_dict, file_config)
 
         # 3. Override with explicitly provided CLI options
-        cli_overrides: dict[str, Any] = {}
-        if version is not None:
-            cli_overrides["version"] = version
-        if project_name is not None:
-            cli_overrides["project_name"] = project_name
-        if project_description is not None:
-            cli_overrides["project_description"] = project_description
-        if company_name is not None:
-            cli_overrides["company_name"] = company_name
-        if author is not None:
-            cli_overrides["author"] = author
-        if main_file is not None:
-            cli_overrides["main_file"] = main_file
-        if icon is not None:
-            cli_overrides["icon"] = icon
-        if version_filename is not None:
-            cli_overrides["version_filename"] = version_filename
-        if output_folder is not None:
-            cli_overrides["output_folder"] = output_folder
-        if include_files:
-            cli_overrides.setdefault("include_files", {})["files"] = list(include_files)
-        if include_folders:
-            cli_overrides.setdefault("include_files", {})["folders"] = list(
-                include_folders
-            )
-        if packages:
-            cli_overrides["packages"] = list(packages)
-        if includes:
-            cli_overrides["includes"] = list(includes)
-        if excludes:
-            cli_overrides["excludes"] = list(excludes)
+        cli_overrides = _generation_overrides(
+            {
+                "version": version,
+                "project_name": project_name,
+                "project_description": project_description,
+                "company_name": company_name,
+                "author": author,
+                "main_file": main_file,
+                "icon": icon,
+                "version_filename": version_filename,
+                "output_folder": output_folder,
+                "include_files": include_files,
+                "include_folders": include_folders,
+                "packages": packages,
+                "includes": includes,
+                "excludes": excludes,
+            }
+        )
 
         if cli_overrides:
             config_dict = ConfigService.merge_configs(config_dict, cli_overrides)
 
         # 4. Interactive prompts for missing required values
         if interactive:
-            if not config_dict.get("project_name"):
-                config_dict["project_name"] = typer.prompt("Project name")
-            if not config_dict.get("version"):
-                config_dict["version"] = typer.prompt("Version", default="1.0.0")
-            if not config_dict.get("project_description"):
-                config_dict["project_description"] = typer.prompt(
-                    "Project description", default=""
-                )
-            if not config_dict.get("company_name"):
-                config_dict["company_name"] = typer.prompt("Company name", default="")
-            if not config_dict.get("author"):
-                config_dict["author"] = typer.prompt("Author", default="")
-            if not config_dict.get("main_file"):
-                config_dict["main_file"] = typer.prompt("Main file", default="main.py")
+            _prompt_project_metadata(config_dict)
 
         # 5. Apply defaults for anything still missing
         config_dict.setdefault("version", "1.0.0")
         config_dict.setdefault("project_description", "")
         config_dict.setdefault("company_name", "")
         config_dict.setdefault("author", "")
-        config_dict.setdefault("main_file", "main.py")
+        config_dict.setdefault("main_file", _DEFAULT_MAIN_FILE)
         config_dict.setdefault("icon", "")
-        config_dict.setdefault("version_filename", "version_info.txt")
+        config_dict.setdefault("version_filename", _DEFAULT_VERSION_FILE)
         config_dict.setdefault("output_folder", "dist")
         config_dict.setdefault("include_files", {"files": [], "folders": []})
         config_dict.setdefault("packages", [])
@@ -752,7 +777,7 @@ def build(
 
     except (TemplateError, ConfigError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
@@ -795,17 +820,17 @@ def generate_iss(
         logger.info("Inno Setup script generated: %s", target)
     except (InstallerError, ConfigError, ConfigurationError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
 @generate.command(name="template")
 def template_raw(
-    type: Annotated[
+    template_type: Annotated[
         Literal["config", "build", "version"],
         typer.Option("--type", "-t", help="Template type to generate"),
     ],
-    format: Annotated[
+    output_format: Annotated[
         str | None,
         typer.Option(
             "--format",
@@ -848,30 +873,30 @@ def template_raw(
             "version": ["txt"],
         }
         default_filenames = {
-            ("config", "yaml"): "ezcompiler.yaml",
-            ("config", "json"): "ezcompiler.json",
+            ("config", "yaml"): _YAML_CONFIG_FILENAME,
+            ("config", "json"): _JSON_CONFIG_FILENAME,
             ("build", "py"): "build.py",
-            ("version", "txt"): "version_info.txt",
+            ("version", "txt"): _DEFAULT_VERSION_FILE,
         }
 
         # Determine default format when missing
-        if not format:
-            format = {
+        if not output_format:
+            output_format = {
                 "config": "yaml",
                 "build": "py",
                 "version": "txt",
-            }[type]
+            }[template_type]
 
         # Validate format value
-        if format not in allowed_formats[type]:
+        if output_format not in allowed_formats[template_type]:
             raise typer.BadParameter(
-                f"Invalid format '{format}' for type '{type}'. "
-                f"Valid formats: {allowed_formats[type]}"
+                f"Invalid format '{output_format}' for type '{template_type}'. "
+                f"Valid formats: {allowed_formats[template_type]}"
             )
 
         # Determine default filename when missing
         if not filename:
-            filename = default_filenames[(type, format)]
+            filename = default_filenames[(template_type, output_format)]
 
         # Initialize template service
         template_service = _get_template_service()
@@ -882,17 +907,19 @@ def template_raw(
         target = output_path / filename
 
         if mockup:
-            template_service.generate_mockup_template(type, format, target)
+            template_service.generate_mockup_template(
+                template_type, output_format, target
+            )
             printer.success(f"Template with mockup values generated: {target}")
             logger.info(f"Template with mockup values generated: {target}")
         else:
-            template_service.generate_raw_template(type, format, target)
+            template_service.generate_raw_template(template_type, output_format, target)
             printer.success(f"Raw template generated: {target}")
             logger.info(f"Raw template generated: {target}")
 
     except TemplateError as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
@@ -1009,7 +1036,7 @@ def compile_project(
         )
     except ConfigurationError as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
     # Validate --required flag
@@ -1045,7 +1072,7 @@ def compile_project(
         InstallerError,
     ) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
@@ -1114,7 +1141,7 @@ def upload_command(
         )
     except ConfigurationError as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
     rel_dest = release_destination or cfg.release_destination
@@ -1334,27 +1361,12 @@ def publish_release_command(
         body = _read_notes_file(notes_file) if notes_file else notes
         assets = list(preflight.assets)
 
-        printer.info("─" * 60)
-        printer.info(f"Release to publish via {preflight.publisher_name}")
-        printer.info(
-            f"   Repository : {preflight.repo or '(inferred from the current git remote)'}"
+        _show_release_recap(
+            preflight, resolved_tag, resolved_title, is_pre, draft, body
         )
-        printer.info(f"   Tag        : {resolved_tag}")
-        printer.info(f"   Title      : {resolved_title}")
-        printer.info(f"   Pre-release: {'yes' if is_pre else 'no'}")
-        printer.info(f"   Draft      : {'yes' if draft else 'no'}")
-        printer.info(
-            f"   Notes      : {'provided' if body else 'generated automatically'}"
-        )
-        printer.info("   Artifacts  :")
-        for asset in assets:
-            printer.info(
-                f"     - {asset.name}   ({_format_size(asset.stat().st_size)})"
-            )
-        printer.info("─" * 60)
 
         if not yes and not typer.confirm("Publish this release?", default=False):
-            printer.info("Cancelled.")
+            printer.info(_CANCELLED_MESSAGE)
             sys.exit(1)
 
         url = PublishService.publish_release(
@@ -1372,7 +1384,7 @@ def publish_release_command(
 
     except (ConfigurationError, PublishError, UploadError, ReleaseError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
@@ -1461,29 +1473,26 @@ def publish_update_command(
                 f"clients. Clients already on {cfg.version} stay there until "
                 "a higher version."
             )
+        elif tree_version is None:
+            printer.warning(
+                "The republished tree no longer offers any version: "
+                "installed clients stay on their current version."
+            )
         else:
-            if tree_version is not None and not TufService.same_version(
-                tree_version, cfg.version
-            ):
+            if not TufService.same_version(tree_version, cfg.version):
                 printer.warning(
                     f"The config announces {cfg.version}, but the signed tree "
                     f"carries {tree_version}: {tree_version} is what will be "
                     "published. Run the pipeline again if that is not intended."
                 )
-            if tree_version is None:
-                printer.warning(
-                    "The republished tree no longer offers any version: "
-                    "installed clients stay on their current version."
-                )
-            else:
-                printer.warning(
-                    f"Installed clients will move to {shown} automatically. "
-                    "This publication cannot be undone, only replaced by a "
-                    "higher version."
-                )
+            printer.warning(
+                f"Installed clients will move to {shown} automatically. "
+                "This publication cannot be undone, only replaced by a "
+                "higher version."
+            )
 
         if not yes and not typer.confirm("Publish this tree?", default=False):
-            printer.info("Cancelled.")
+            printer.info(_CANCELLED_MESSAGE)
             sys.exit(1)
 
         PublishService.publish_update(
@@ -1494,7 +1503,7 @@ def publish_update_command(
 
     except (ConfigurationError, UploadError, ReleaseError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
@@ -1536,12 +1545,12 @@ def init(
         printer.info(f"Initializing EzCompiler project in {output_dir}...")
 
         # Collect basic project information via prompts (outside progress bar)
-        project_name = typer.prompt("Project name")
+        project_name = typer.prompt(_PROJECT_NAME_LABEL)
         version = typer.prompt("Version", default="1.0.0")
-        project_description = typer.prompt("Project description", default="")
-        company_name = typer.prompt("Company name", default="")
+        project_description = typer.prompt(_PROJECT_DESCRIPTION_LABEL, default="")
+        company_name = typer.prompt(_COMPANY_NAME_LABEL, default="")
         author = typer.prompt("Author", default="")
-        main_file = typer.prompt("Main file", default="main.py")
+        main_file = typer.prompt(_MAIN_FILE_LABEL, default=_DEFAULT_MAIN_FILE)
 
         # Build configuration dictionary with sensible defaults
         config_dict: dict[str, Any] = {
@@ -1552,7 +1561,7 @@ def init(
             "author": author,
             "main_file": main_file,
             "icon": "",
-            "version_filename": "version_info.txt",
+            "version_filename": _DEFAULT_VERSION_FILE,
             "output_folder": "dist",
             "include_files": {"files": [], "folders": []},
             "packages": [],
@@ -1597,7 +1606,7 @@ def init(
                     yaml_content = template_service.process_config_template(
                         "yaml", config_dict
                     )
-                    target = output_dir / "ezcompiler.yaml"
+                    target = output_dir / _YAML_CONFIG_FILENAME
                     target.write_text(yaml_content, encoding="utf-8")
                     logger.info(f"ezcompiler.yaml generated: {target}")
 
@@ -1605,7 +1614,7 @@ def init(
                     json_content = template_service.process_config_template(
                         "json", config_dict
                     )
-                    target = output_dir / "ezcompiler.json"
+                    target = output_dir / _JSON_CONFIG_FILENAME
                     target.write_text(json_content, encoding="utf-8")
                     logger.info(f"ezcompiler.json generated: {target}")
 
@@ -1634,7 +1643,7 @@ def init(
 
         if pipeline_error:
             printer.error(str(pipeline_error))
-            logger.error(str(pipeline_error))
+            logger.error("%s", pipeline_error, exc_info=pipeline_error)
             sys.exit(1)
 
         printer.success("EzCompiler project initialized successfully")
@@ -1642,7 +1651,7 @@ def init(
 
     except (TemplateError, ConfigError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
@@ -1699,7 +1708,7 @@ def tuf_init(
             logger.info("TUF keys already present, skipped.")
     except (ReleaseError, SigningKeyError, ConfigError, ConfigurationError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
@@ -1755,7 +1764,7 @@ def tuf_refresh(
         logger.info("TUF metadata expiration refreshed: %s", repo)
     except (ReleaseError, SigningKeyError, ConfigError, ConfigurationError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
@@ -1796,7 +1805,7 @@ def tuf_status(
         status = TufService.status(cfg)
     except (ConfigurationError, ReleaseError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
     printer.info(f"TUF tree: {status.repo_dir}")
@@ -1897,7 +1906,7 @@ def tuf_remove_latest(
         )
 
         if not yes and not typer.confirm("Withdraw this version?", default=False):
-            printer.info("Cancelled.")
+            printer.info(_CANCELLED_MESSAGE)
             sys.exit(1)
 
         removed = TufService.remove_latest(cfg)
@@ -1910,7 +1919,7 @@ def tuf_remove_latest(
 
     except (ConfigurationError, ReleaseError, SigningKeyError) as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 
@@ -2004,7 +2013,7 @@ def updater_generate(
 
     except Exception as e:
         printer.error(str(e))
-        logger.error(str(e))
+        logger.exception("%s", e)
         sys.exit(1)
 
 

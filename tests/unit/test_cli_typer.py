@@ -1,5 +1,6 @@
 """CLI compatibility checks for the Typer migration."""
 
+import logging
 import webbrowser
 from pathlib import Path
 
@@ -9,6 +10,30 @@ from typer.testing import CliRunner
 
 from ezcompiler import __version__
 from ezcompiler.interfaces.cli_interface import main
+from ezcompiler.shared.exceptions import ConfigurationError
+
+
+def test_should_preserve_traceback_when_command_logs_configuration_error(
+    monkeypatch, caplog
+) -> None:
+    def fail_config(**_kwargs):
+        raise ConfigurationError("Invalid configuration")
+
+    monkeypatch.setattr("ezplog.Ezpl", lambda: None)
+    monkeypatch.setattr(
+        "ezcompiler.interfaces.cli_interface.ConfigService.build_compiler_config",
+        fail_config,
+    )
+    with caplog.at_level(logging.ERROR, logger="ezcompiler.interfaces.cli_interface"):
+        result = CliRunner().invoke(main, ["compile"])
+
+    assert result.exit_code == 1
+    record = next(
+        r for r in caplog.records if r.getMessage() == "Invalid configuration"
+    )
+    assert record.exc_info is not None
+    assert record.exc_info[0] is ConfigurationError
+    assert record.exc_info[2] is not None
 
 
 @pytest.mark.parametrize("opened", [True, False])
