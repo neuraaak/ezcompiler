@@ -18,7 +18,7 @@ Running `ezcompiler` without arguments displays the help, just like `ezcompiler 
 
 | Option      | Short | Description               |
 | :---------- | :---- | :------------------------ |
-| `--version` |       | Show the version and exit |
+| `--version` | `-v`  | Show the version and exit |
 | `--help`    | `-h`  | Show help and exit        |
 
 ## 📋 Commands

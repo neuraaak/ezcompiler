@@ -80,12 +80,13 @@ def test_should_show_help_when_invoked_without_arguments(monkeypatch) -> None:
     assert result.output == help_result.output
 
 
-def test_should_report_version_without_initializing_logging(monkeypatch) -> None:
+@pytest.mark.parametrize("flag", ["--version", "-v"])
+def test_should_report_version_without_initializing_logging(monkeypatch, flag) -> None:
     def unexpected_init(*_args, **_kwargs):
-        pytest.fail("--version must exit before initializing logging")
+        pytest.fail(f"{flag} must exit before initializing logging")
 
     monkeypatch.setattr("ezplog.Ezpl", unexpected_init)
-    result = CliRunner().invoke(main, ["--version"])
+    result = CliRunner().invoke(main, [flag])
     assert result.exit_code == 0
     assert result.output.strip() == f"EzCompiler, version {__version__}"
 
