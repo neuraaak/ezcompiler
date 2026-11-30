@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from rich.text import Text
 from typer.testing import CliRunner
 
 from ezcompiler import __version__
@@ -171,10 +172,17 @@ def test_should_keep_repeated_options_and_defaults_when_generating_config(
     assert config["compilation"]["console"] is True
 
 
-def test_should_require_template_type_when_generating_template() -> None:
-    result = CliRunner().invoke(main, ["generate", "template"])
+@pytest.mark.parametrize("color", [False, True])
+def test_should_require_template_type_when_generating_template(
+    monkeypatch, color
+) -> None:
+    monkeypatch.setattr("typer.rich_utils.FORCE_TERMINAL", color)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm-256color")
+    result = CliRunner().invoke(main, ["generate", "template"], color=color)
     assert result.exit_code == 2
-    assert "--type" in result.output
+    assert ("\x1b[" in result.output) == color
+    assert "--type" in Text.from_ansi(result.output).plain
 
 
 def test_should_accept_case_insensitive_format_when_initializing(tmp_path) -> None:
