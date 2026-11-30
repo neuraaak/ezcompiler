@@ -12,6 +12,8 @@ follow Typer. Tests invoking the CLI should use `typer.testing.CliRunner`.
 ezcompiler [OPTIONS] COMMAND [ARGS]...
 ```
 
+Running `ezcompiler` without arguments displays the help, just like `ezcompiler -h`.
+
 ## ⚙️ Global options
 
 | Option      | Short | Description               |
@@ -25,6 +27,7 @@ ezcompiler [OPTIONS] COMMAND [ARGS]...
 | :------------------ | :---------------------------------------------------------------------------- |
 | `init`              | Create a configuration file in the given format (`yaml`, `json`, `pyproject`) |
 | `compile`           | Compile the project (version → compile → zip)                                 |
+| `docs`              | Open the online documentation in the default browser                          |
 | `generate config`   | Generate a configuration file                                                 |
 | `generate build`    | Generate a `build.py` script from a configuration file                        |
 | `generate iss`      | Generate an editable Inno Setup script from the configuration                 |
@@ -39,6 +42,11 @@ ezcompiler [OPTIONS] COMMAND [ARGS]...
 | `updater generate`  | Generate client updater files (`update.py`, `settings.py`, `root.json`)       |
 
 ---
+
+### `docs`
+
+Run `ezcompiler docs` to open the [online documentation](https://neuraaak.github.io/ezcompiler/)
+in your default browser. If no browser can be opened, the command prints the URL.
 
 ### `init`
 

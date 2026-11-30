@@ -22,6 +22,7 @@ import json
 import math
 import sys
 import tomllib
+import webbrowser
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal
@@ -105,6 +106,7 @@ def _get_template_service() -> TemplateService:
 
 main = typer.Typer(
     name="ezcompiler",
+    invoke_without_command=True,
     context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=False,
     pretty_exceptions_enable=False,
@@ -119,6 +121,7 @@ def _version_callback(value: bool) -> None:
 
 @main.callback()
 def _main(
+    ctx: typer.Context,
     _version: Annotated[
         bool,
         typer.Option(
@@ -130,9 +133,26 @@ def _main(
     ] = False,
 ) -> None:
     """EzCompiler - CLI for Python project compilation and distribution."""
+    if ctx.invoked_subcommand is None:
+        typer.echo(ctx.get_help())
+        return
+
     from ezplog import Ezpl
 
     Ezpl()
+
+
+@main.command("docs")
+def docs_command() -> None:
+    """Open the documentation in the default browser."""
+    url = "https://neuraaak.github.io/ezcompiler/"
+    try:
+        opened = webbrowser.open(url, new=2)
+    except (OSError, RuntimeError, webbrowser.Error) as e:
+        typer.echo(f"Error: {e}", err=True)
+        raise typer.Exit(1) from e
+
+    typer.echo(f"Opened documentation: {url}" if opened else url)
 
 
 generate = typer.Typer(help="Generate files from templates.")

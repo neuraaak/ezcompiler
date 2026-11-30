@@ -1,5 +1,6 @@
 """CLI compatibility checks for the Typer migration."""
 
+import webbrowser
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,49 @@ from typer.testing import CliRunner
 
 from ezcompiler import __version__
 from ezcompiler.interfaces.cli_interface import main
+
+
+@pytest.mark.parametrize("opened", [True, False])
+def test_should_open_documentation_when_docs_is_invoked(monkeypatch, opened) -> None:
+    calls = []
+
+    def open_browser(url, *, new):
+        calls.append((url, new))
+        return opened
+
+    monkeypatch.setattr(
+        "ezcompiler.interfaces.cli_interface.webbrowser.open", open_browser
+    )
+    result = CliRunner().invoke(main, ["docs"])
+    url = "https://neuraaak.github.io/ezcompiler/"
+    assert result.exit_code == 0
+    assert calls == [(url, 2)]
+    assert result.output.strip() == (f"Opened documentation: {url}" if opened else url)
+
+
+@pytest.mark.parametrize("error", [OSError, RuntimeError, webbrowser.Error])
+def test_should_report_error_when_documentation_browser_fails(monkeypatch, error):
+    def open_browser(*_args, **_kwargs):
+        raise error("Browser unavailable")
+
+    monkeypatch.setattr(
+        "ezcompiler.interfaces.cli_interface.webbrowser.open", open_browser
+    )
+    result = CliRunner().invoke(main, ["docs"])
+    assert result.exit_code == 1
+    assert "Error: Browser unavailable" in result.output
+
+
+def test_should_show_help_when_invoked_without_arguments(monkeypatch) -> None:
+    def unexpected_init(*_args, **_kwargs):
+        pytest.fail("Help must exit before initializing logging")
+
+    monkeypatch.setattr("ezplog.Ezpl", unexpected_init)
+    runner = CliRunner()
+    result = runner.invoke(main, [])
+    help_result = runner.invoke(main, ["-h"])
+    assert result.exit_code == help_result.exit_code == 0
+    assert result.output == help_result.output
 
 
 def test_should_report_version_without_initializing_logging(monkeypatch) -> None:
