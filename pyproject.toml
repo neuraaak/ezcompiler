@@ -204,6 +204,7 @@ packages = ["src/ezcompiler"]
 
 [tool.hatch.build.targets.sdist]
 exclude = [
+    ".remember",
     "tests",
     "docs",
     "examples",
