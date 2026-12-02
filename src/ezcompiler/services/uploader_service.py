@@ -20,7 +20,7 @@ from __future__ import annotations
 # Standard library imports
 import shutil
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
@@ -225,7 +225,7 @@ class UploaderService:
     @contextmanager
     def staged_tuf_tree(
         repo_dir: Path, *, keys_dir: Path | None = None
-    ) -> Iterator[Path]:
+    ) -> Generator[Path]:
         """Copy the public files of the TUF tree into a temporary directory.
 
         The layout is preserved (``metadata/``, ``targets/``,
