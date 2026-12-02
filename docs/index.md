@@ -77,7 +77,7 @@ ezcompiler publish release --release-destination disk --destination ./releases
 ## 📋 Requirements
 
 - Python >= 3.13
-- PyYAML >= 6.0
+- PyYAML >= 6.0.2
 - cx_Freeze, PyInstaller, or Nuitka (at least one backend)
 
 ## ⚖️ License

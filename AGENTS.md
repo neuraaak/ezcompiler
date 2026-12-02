@@ -190,9 +190,9 @@ the raw command — it carries the exact CI flags (and `PYTHONPATH=src` for
 import-linter, which the raw `lint-imports` needs). `uv run poe check` chains
 the full local gate: `format-check → lint → typecheck → imports → test-ci`.
 
-`poethepoet` sits in the `dev` group **and** in `docs`: the `04-docs` job syncs
-only `docs` + `test` (it must not pull the compilers), so the task runner has to
-be reachable from there.
+`poethepoet` is declared in the `docs` group only, which `dev` includes: the
+`04-docs` job syncs only `docs` + `test` (it must not pull the compilers), so the
+task runner has to be reachable from there.
 
 | Task          | poe task                  | Command                                                          |
 | ------------- | ------------------------- | ---------------------------------------------------------------- |
