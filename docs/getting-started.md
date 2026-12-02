@@ -6,7 +6,7 @@ Build a working EzCompiler setup and compile your first project in a few minutes
 
 - Python >= 3.13
 - One compilation backend: `cx-freeze`, `pyinstaller`, or `nuitka`
-- PyYAML >= 6.0
+- PyYAML >= 6.0.2
 
 ## 📝 Steps
 
