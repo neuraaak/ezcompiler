@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-ProperDocs 1.6.7, mkdocs-material-9.7.7">
+      <meta name="generator" content="mkdocs-ProperDocs 1.6.7, mkdocs-material-9.8.2">
     
     
       
@@ -33,10 +33,10 @@
       
     
     
-      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
       
         
-        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
       
       
 
@@ -1075,6 +1075,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#docs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        docs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#init" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1522,6 +1533,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#docs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        docs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#init" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1721,9 +1743,13 @@
 
 <h1 id="cli-reference">CLI reference<a class="headerlink" href="#cli-reference" title="Anchor link to this section">&para;</a></h1>
 <p>Command-line interface for <strong>EzCompiler</strong> — project initialization, file generation, and build automation.</p>
+<p>Since 4.2.0, the CLI uses Typer with ezplog 2.4.0. Command names, option
+aliases, and publication confirmations are preserved; help and error formatting
+follow Typer. Tests invoking the CLI should use <code>typer.testing.CliRunner</code>.</p>
 <h2 id="usage">💻 Usage<a class="headerlink" href="#usage" title="Anchor link to this section">&para;</a></h2>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>ezcompiler<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>COMMAND<span class="w"> </span><span class="o">[</span>ARGS<span class="o">]</span>...
 </span></code></pre></div>
+<p>Running <code>ezcompiler</code> without arguments displays the help, just like <code>ezcompiler -h</code>.</p>
 <h2 id="global-options">⚙️ Global options<a class="headerlink" href="#global-options" title="Anchor link to this section">&para;</a></h2>
 <table>
 <thead>
@@ -1736,7 +1762,7 @@
 <tbody>
 <tr>
 <td style="text-align: left;"><code>--version</code></td>
-<td style="text-align: left;"></td>
+<td style="text-align: left;"><code>-v</code></td>
 <td style="text-align: left;">Show the version and exit</td>
 </tr>
 <tr>
@@ -1762,6 +1788,10 @@
 <tr>
 <td style="text-align: left;"><code>compile</code></td>
 <td style="text-align: left;">Compile the project (version → compile → zip)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>docs</code></td>
+<td style="text-align: left;">Open the online documentation in the default browser</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>generate config</code></td>
@@ -1814,6 +1844,9 @@
 </tbody>
 </table>
 <hr />
+<h3 id="docs"><code>docs</code><a class="headerlink" href="#docs" title="Anchor link to this section">&para;</a></h3>
+<p>Run <code>ezcompiler docs</code> to open the <a href="https://neuraaak.github.io/ezcompiler/">online documentation</a>
+in your default browser. If no browser can be opened, the command prints the URL.</p>
 <h3 id="init"><code>init</code><a class="headerlink" href="#init" title="Anchor link to this section">&para;</a></h3>
 <p>Initialize a new EzCompiler project with a <code>FORMAT_TYPE</code> configuration file.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>ezcompiler<span class="w"> </span>init<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span><span class="o">{</span>yaml<span class="p">|</span>json<span class="p">|</span>pyproject<span class="o">}</span>
@@ -2890,10 +2923,10 @@ required.</p>
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.path", "navigation.top", "navigation.footer", "navigation.indexes", "search.suggest", "search.highlight", "search.share", "content.code.copy", "content.code.annotate", "content.tabs.link", "content.tooltips", "toc.follow"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.path", "navigation.top", "navigation.footer", "navigation.indexes", "search.suggest", "search.highlight", "search.share", "content.code.copy", "content.code.annotate", "content.tabs.link", "content.tooltips", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
       
     
   </body>
