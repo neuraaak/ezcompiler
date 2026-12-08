@@ -159,7 +159,7 @@ PYTHONPATH=src lint-imports
 | **cx_Freeze**   | 7.0-9.0 | Python to executable compiler |
 | **PyInstaller** | 5.0+    | Python to executable compiler |
 | **Nuitka**      | 2.4+    | Python to executable compiler |
-| **InquirerPy**  | 0.3.4+  | Interactive CLI interface     |
+| **Rich**        | 14.0+   | Interactive compiler selection |
 | **requests**    | 2.32.3+ | HTTP library for uploads      |
 | **PyYAML**      | 6.0+    | YAML file processing          |
 | **typer**       | 0.29.3+ | CLI framework                 |

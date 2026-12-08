@@ -11,6 +11,7 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 import json
+from io import StringIO
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -637,7 +638,7 @@ class TestCompilerServiceCompile:
         with (
             patch("sys.argv", ["prog"]),
             patch(
-                "ezcompiler.services.compiler_service.prompt",
+                "ezcompiler.services.compiler_service.Prompt.ask",
                 side_effect=RuntimeError("no TTY"),
             ),
             pytest.raises(CompilationError),
@@ -657,3 +658,41 @@ class TestCompilerServiceCompile:
         ) as mock_zip:
             service._zip_artifact(output_path=temp_dir / "out.zip")
             mock_zip.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        ("1\n", "Cx_Freeze"),
+        ("2\n", "PyInstaller"),
+        ("3\n", "Nuitka"),
+        ("\n", "Cx_Freeze"),
+        ("invalid\n4\n2\n", "PyInstaller"),
+    ],
+)
+def test_should_select_compiler_from_numbered_prompt(
+    temp_dir: Path, monkeypatch: pytest.MonkeyPatch, answer: str, expected: str
+) -> None:
+    service = CompilerService(_build_config(temp_dir))
+    monkeypatch.setattr("sys.stdin", StringIO(answer))
+    assert service._choose_compiler_interactively(argv_flags=[]) == expected
+
+
+def test_should_report_selection_failure_when_input_ends(
+    temp_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    service = CompilerService(_build_config(temp_dir))
+    monkeypatch.setattr("sys.stdin", StringIO(""))
+    with pytest.raises(CompilationError, match="Failed to choose compiler"):
+        service._choose_compiler_interactively(argv_flags=[])
+
+
+def test_should_propagate_cancellation_when_prompt_is_interrupted(
+    temp_dir: Path,
+) -> None:
+    service = CompilerService(_build_config(temp_dir))
+    with (
+        patch("builtins.input", side_effect=KeyboardInterrupt),
+        pytest.raises(KeyboardInterrupt),
+    ):
+        service._choose_compiler_interactively(argv_flags=[])

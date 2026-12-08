@@ -14,7 +14,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ezcompiler"
-version = "4.3.1"
+version = "4.3.2"
 description = "Project compilation and distribution framework for Python projects"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.13"
@@ -47,7 +47,7 @@ classifiers = [
 # ///////////////////////////////////////////////////////////////
 
 dependencies = [
-    "InquirerPy>=0.3.4,<0.4",
+    "rich>=14.0,<16",
     "requests>=2.32.4,<3",
     "typer>=0.29.3,<0.30",
     "PyYAML>=6.0.2,<7",

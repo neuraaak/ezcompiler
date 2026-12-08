@@ -21,10 +21,10 @@ from __future__ import annotations
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Literal, cast
+from typing import Literal
 
 # Third-party imports
-from InquirerPy.resolver import prompt
+from rich.prompt import Prompt
 
 from .._types import CompilerPort
 
@@ -253,19 +253,13 @@ class CompilerService:
             elif "-nka" in flags:
                 return "Nuitka"
 
-            # Prompt user for choice
-            questions = [
-                {
-                    "type": "list",
-                    "name": "compiler",
-                    "message": "Which compiler to use?",
-                    "choices": ["Cx_Freeze", "PyInstaller", "Nuitka"],
-                    "default": "Cx_Freeze",
-                }
-            ]
-
-            result = prompt(questions)
-            return cast(str, result["compiler"])
+            choices = {"1": "Cx_Freeze", "2": "PyInstaller", "3": "Nuitka"}
+            selected = Prompt.ask(
+                "Which compiler to use? (1: Cx_Freeze, 2: PyInstaller, 3: Nuitka)",
+                choices=list(choices),
+                default="1",
+            )
+            return choices[selected]
 
         except Exception as e:
             raise CompilationError(f"Failed to choose compiler: {e}") from e

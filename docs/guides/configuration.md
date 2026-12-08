@@ -2,6 +2,12 @@
 
 Select and configure a compilation backend for an EzCompiler project.
 
+When no compiler is supplied explicitly or in the configuration, selection uses
+a numbered terminal prompt: `1` for Cx_Freeze, `2` for PyInstaller, or `3` for
+Nuitka. Press Enter to accept Cx_Freeze, or Ctrl+C to cancel. Invalid entries are
+requested again. In unattended scripts, supply a compiler explicitly to avoid
+prompting; an exhausted input stream raises `CompilationError`.
+
 ## 🔧 Prerequisites
 
 - EzCompiler installed (`uv add ezcompiler` or `pip install ezcompiler`)
