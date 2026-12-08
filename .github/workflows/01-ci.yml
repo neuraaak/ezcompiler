@@ -109,7 +109,7 @@ jobs:
         # and file-locking regressions only show up there. Ubuntu stays the
         # reference matrix for coverage.
         os: [ubuntu-24.04, windows-latest]
-        python: ["3.13"]
+        python: ["3.13", "3.14"]
     env:
       # Without the extras, the TUF/R2 tests would be skipped silently:
       # the guard in tests/conftest.py turns the omission into a failure.
