@@ -847,8 +847,8 @@ class EzCompiler:
                 release stage)
 
         Raises:
-            ConfigurationError: If project not initialized, or required without
-                a release stage
+            ConfigurationError: If project or logging is not initialized, the
+                lib-mode printer hook is disabled, or required without a release stage
             CompilationError: If compilation fails, or no existing build is
                 found when ``skip_build`` is set
             VersionError: If version file generation fails
@@ -857,6 +857,8 @@ class EzCompiler:
             InstallerError: If the installer build fails
 
         Example:
+            >>> from ezplog import Ezpl
+            >>> Ezpl(hook_printer=True)
             >>> compiler = EzCompiler(config)
             >>> compiler.run_pipeline(console=False)
         """
@@ -897,7 +899,15 @@ class EzCompiler:
         current_phase = "version"
         pipeline_error: Exception | None = None
 
-        with self._printer.wizard.dynamic_layered_progress(stages) as dlp:
+        progress = self._printer.wizard.dynamic_layered_progress(stages)
+        if progress is None:
+            raise ConfigurationError(
+                "Pipeline progress requires initialized logging. Call "
+                "Ezpl(hook_printer=True) in the host application before "
+                "run_pipeline()."
+            )
+
+        with progress as dlp:
             try:
                 if skip_build:
                     # Resume from a previous build: no version file, no compile
