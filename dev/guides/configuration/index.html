@@ -1446,6 +1446,11 @@
 
 <h1 id="how-to-configure-a-compiler">How to configure a compiler<a class="headerlink" href="#how-to-configure-a-compiler" title="Anchor link to this section">&para;</a></h1>
 <p>Select and configure a compilation backend for an EzCompiler project.</p>
+<p>When no compiler is supplied explicitly or in the configuration, selection uses
+a numbered terminal prompt: <code>1</code> for Cx_Freeze, <code>2</code> for PyInstaller, or <code>3</code> for
+Nuitka. Press Enter to accept Cx_Freeze, or Ctrl+C to cancel. Invalid entries are
+requested again. In unattended scripts, supply a compiler explicitly to avoid
+prompting; an exhausted input stream raises <code>CompilationError</code>.</p>
 <h2 id="prerequisites">🔧 Prerequisites<a class="headerlink" href="#prerequisites" title="Anchor link to this section">&para;</a></h2>
 <ul>
 <li>EzCompiler installed (<code>uv add ezcompiler</code> or <code>pip install ezcompiler</code>)</li>

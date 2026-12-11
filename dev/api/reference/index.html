@@ -5030,8 +5030,8 @@ release stage)</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>If project not initialized, or required without
-a release stage</p>
+                <p>If project or logging is not initialized, the
+lib-mode printer hook is disabled, or required without a release stage</p>
               </div>
             </td>
           </tr>
@@ -5095,7 +5095,9 @@ found when <code>skip_build</code> is set</p>
   <blockquote>
 <blockquote>
 <blockquote>
-<p>compiler = EzCompiler(config)
+<p>from ezplog import Ezpl
+Ezpl(hook_printer=True)
+compiler = EzCompiler(config)
 compiler.run_pipeline(console=False)</p>
 </blockquote>
 </blockquote>

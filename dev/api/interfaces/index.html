@@ -851,6 +851,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="EzCompiler">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#initialize-logging-before-running-a-pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Initialize logging before running a pipeline
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1551,6 +1568,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="EzCompiler">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#initialize-logging-before-running-a-pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Initialize logging before running a pipeline
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1870,6 +1904,21 @@
 <hr />
 <h2 id="ezcompiler">EzCompiler<a class="headerlink" href="#ezcompiler" title="Anchor link to this section">&para;</a></h2>
 <p>Main facade class that orchestrates the entire compilation, packaging, and distribution workflow.</p>
+<h3 id="initialize-logging-before-running-a-pipeline">Initialize logging before running a pipeline<a class="headerlink" href="#initialize-logging-before-running-a-pipeline" title="Anchor link to this section">&para;</a></h3>
+<p>The Python API uses ezplog in passive library mode. The host application must
+initialize <code>Ezpl</code> with the printer hook enabled before calling <code>run_pipeline()</code>:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ezplog</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ezpl</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ezcompiler</span><span class="w"> </span><span class="kn">import</span> <span class="n">EzCompiler</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">Ezpl</span><span class="p">(</span><span class="n">hook_printer</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">compiler</span> <span class="o">=</span> <span class="n">EzCompiler</span><span class="p">()</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">compiler</span><span class="o">.</span><span class="n">init_project</span><span class="p">()</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">compiler</span><span class="o">.</span><span class="n">run_pipeline</span><span class="p">()</span>
+</span></code></pre></div>
+<p>If logging is not initialized, or <code>hook_printer=False</code>, <code>run_pipeline()</code> raises
+<code>ConfigurationError</code> with initialization instructions before generating version
+files or compiling. EzCompiler never initializes logging on behalf of the host.
+The CLI and generated <code>build.py</code> already initialize it.</p>
 
 
 <div class="doc doc-object doc-class">
@@ -4139,8 +4188,8 @@ release stage)</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>If project not initialized, or required without
-a release stage</p>
+                <p>If project or logging is not initialized, the
+lib-mode printer hook is disabled, or required without a release stage</p>
               </div>
             </td>
           </tr>
@@ -4204,7 +4253,9 @@ found when <code>skip_build</code> is set</p>
   <blockquote>
 <blockquote>
 <blockquote>
-<p>compiler = EzCompiler(config)
+<p>from ezplog import Ezpl
+Ezpl(hook_printer=True)
+compiler = EzCompiler(config)
 compiler.run_pipeline(console=False)</p>
 </blockquote>
 </blockquote>
