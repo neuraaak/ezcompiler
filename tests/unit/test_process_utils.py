@@ -155,11 +155,10 @@ class TestRunBounded:
             return original_wait(self, timeout)
 
         monkeypatch.setattr(subprocess.Popen, "wait", interrupted_wait)
+        cmd = _python("import time; time.sleep(600)")
 
         with pytest.raises(KeyboardInterrupt):
-            ProcessUtils.run_bounded(
-                _python("import time; time.sleep(600)"), timeout=60
-            )
+            ProcessUtils.run_bounded(cmd, timeout=60)
 
         assert started
         assert started[0].poll() is not None
