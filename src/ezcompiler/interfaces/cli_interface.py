@@ -114,6 +114,109 @@ _YAML_CONFIG_FILENAME = "ezcompiler.yaml"
 _JSON_CONFIG_FILENAME = "ezcompiler.json"
 _CANCELLED_MESSAGE = "Cancelled."
 
+# Project options both generate commands forward to _generation_overrides.
+_PROJECT_OPTION_KEYS = (
+    "version",
+    "project_name",
+    "project_description",
+    "company_name",
+    "author",
+    "main_file",
+    "icon",
+    "version_filename",
+    "output_folder",
+    "include_files",
+    "include_folders",
+    "packages",
+    "includes",
+    "excludes",
+)
+
+# Options shared by `generate config` and `generate build`.
+_FromPyprojectOption = Annotated[
+    Path | None,
+    typer.Option(
+        "--from-pyproject",
+        "-fp",
+        exists=True,
+        help="Extract base values from a pyproject.toml file",
+    ),
+]
+_InteractiveOption = Annotated[
+    bool,
+    typer.Option("--interactive", "-I", help="Prompt interactively for missing values"),
+]
+_VersionOption = Annotated[
+    str | None, typer.Option("--version", "-v", help="Project version")
+]
+_ProjectNameOption = Annotated[
+    str | None, typer.Option("--project-name", "-n", help=_PROJECT_NAME_LABEL)
+]
+_ProjectDescriptionOption = Annotated[
+    str | None,
+    typer.Option("--project-description", "-d", help=_PROJECT_DESCRIPTION_LABEL),
+]
+_AuthorOption = Annotated[
+    str | None, typer.Option("--author", "-a", help="Project author")
+]
+_MainFileOption = Annotated[
+    str | None, typer.Option("--main-file", "-m", help=_MAIN_FILE_LABEL)
+]
+_IconOption = Annotated[
+    str | None, typer.Option("--icon", "-i", help="Path to icon file")
+]
+_VersionFileOption = Annotated[
+    str | None, typer.Option("--version-file", "-vf", help="Version file name")
+]
+_OutputFolderOption = Annotated[
+    str | None,
+    typer.Option("--output-folder", "-o", help="Output folder for compilation"),
+]
+_IncludeFilesOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--include-files",
+        "-f",
+        help="Files to include (can be specified multiple times)",
+    ),
+]
+_IncludeFoldersOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--include-folders",
+        "-fd",
+        help="Folders to include (can be specified multiple times)",
+    ),
+]
+_PackagesOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--packages", "-p", help="Packages to include (can be specified multiple times)"
+    ),
+]
+_IncludesOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--includes",
+        "-inc",
+        help="Modules to include (can be specified multiple times)",
+    ),
+]
+_ExcludesOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--excludes",
+        "-exc",
+        help="Modules to exclude (can be specified multiple times)",
+    ),
+]
+_GeneratedOutputOption = Annotated[
+    str,
+    typer.Option(
+        "--output", "-out", help="Output directory for generated files (default: .)"
+    ),
+]
+
 
 def _generation_overrides(values: dict[str, Any]) -> dict[str, Any]:
     """Keep provided scalar options and nonempty repeated options."""
@@ -134,6 +237,22 @@ def _generation_overrides(values: dict[str, Any]) -> dict[str, Any]:
     if include_files:
         overrides["include_files"] = include_files
     return overrides
+
+
+def _apply_project_defaults(config_dict: dict[str, Any]) -> None:
+    """Fill the project fields still missing after every source is merged."""
+    config_dict.setdefault("version", "1.0.0")
+    config_dict.setdefault("project_description", "")
+    config_dict.setdefault("company_name", "")
+    config_dict.setdefault("author", "")
+    config_dict.setdefault("main_file", _DEFAULT_MAIN_FILE)
+    config_dict.setdefault("icon", "")
+    config_dict.setdefault("version_filename", _DEFAULT_VERSION_FILE)
+    config_dict.setdefault("output_folder", "dist")
+    config_dict.setdefault("include_files", {"files": [], "folders": []})
+    config_dict.setdefault("packages", [])
+    config_dict.setdefault("includes", [])
+    config_dict.setdefault("excludes", ["debugpy", "test", "unittest"])
 
 
 def _prompt_project_metadata(config_dict: dict[str, Any]) -> None:
@@ -281,94 +400,28 @@ main.add_typer(generate, name="generate")
 
 @generate.command()
 def config(
-    from_pyproject: Annotated[  # NOSONAR(S107) Typer requires one parameter per CLI option.
-        Path | None,
-        typer.Option(
-            "--from-pyproject",
-            "-fp",
-            exists=True,
-            help="Extract base values from a pyproject.toml file",
-        ),
-    ] = None,
-    interactive: Annotated[
-        bool,
-        typer.Option(
-            "--interactive", "-I", help="Prompt interactively for missing values"
-        ),
-    ] = False,
+    from_pyproject: _FromPyprojectOption = None,  # NOSONAR(S107) Typer requires one parameter per CLI option.
+    interactive: _InteractiveOption = False,
     format: Annotated[
         Literal["yaml", "json", "pyproject"],
         typer.Option("--format", "-fmt", help="Output format (default: yaml)"),
     ] = "yaml",
-    version: Annotated[
-        str | None, typer.Option("--version", "-v", help="Project version")
-    ] = None,
-    project_name: Annotated[
-        str | None, typer.Option("--project-name", "-n", help=_PROJECT_NAME_LABEL)
-    ] = None,
-    project_description: Annotated[
-        str | None,
-        typer.Option("--project-description", "-d", help=_PROJECT_DESCRIPTION_LABEL),
-    ] = None,
+    version: _VersionOption = None,
+    project_name: _ProjectNameOption = None,
+    project_description: _ProjectDescriptionOption = None,
     company_name: Annotated[
         str | None, typer.Option("--company-name", "-c", help=_COMPANY_NAME_LABEL)
     ] = None,
-    author: Annotated[
-        str | None, typer.Option("--author", "-a", help="Project author")
-    ] = None,
-    main_file: Annotated[
-        str | None, typer.Option("--main-file", "-m", help=_MAIN_FILE_LABEL)
-    ] = None,
-    icon: Annotated[
-        str | None, typer.Option("--icon", "-i", help="Path to icon file")
-    ] = None,
-    version_filename: Annotated[
-        str | None, typer.Option("--version-file", "-vf", help="Version file name")
-    ] = None,
-    output_folder: Annotated[
-        str | None,
-        typer.Option("--output-folder", "-o", help="Output folder for compilation"),
-    ] = None,
-    include_files: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--include-files",
-            "-f",
-            help="Files to include (can be specified multiple times)",
-        ),
-    ] = None,
-    include_folders: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--include-folders",
-            "-fd",
-            help="Folders to include (can be specified multiple times)",
-        ),
-    ] = None,
-    packages: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--packages",
-            "-p",
-            help="Packages to include (can be specified multiple times)",
-        ),
-    ] = None,
-    includes: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--includes",
-            "-inc",
-            help="Modules to include (can be specified multiple times)",
-        ),
-    ] = None,
-    excludes: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--excludes",
-            "-exc",
-            help="Modules to exclude (can be specified multiple times)",
-        ),
-    ] = None,
+    author: _AuthorOption = None,
+    main_file: _MainFileOption = None,
+    icon: _IconOption = None,
+    version_filename: _VersionFileOption = None,
+    output_folder: _OutputFolderOption = None,
+    include_files: _IncludeFilesOption = None,
+    include_folders: _IncludeFoldersOption = None,
+    packages: _PackagesOption = None,
+    includes: _IncludesOption = None,
+    excludes: _ExcludesOption = None,
     console: Annotated[
         bool,
         typer.Option("--console", "-con", help="Show console window (default: True)"),
@@ -435,12 +488,7 @@ def config(
     debug: Annotated[
         bool, typer.Option("--debug", "-dbg", help="Debug mode (default: False)")
     ] = False,
-    output: Annotated[
-        str,
-        typer.Option(
-            "--output", "-out", help="Output directory for generated files (default: .)"
-        ),
-    ] = ".",
+    output: _GeneratedOutputOption = ".",
 ) -> None:
     """
     Generate a configuration file.
@@ -456,6 +504,8 @@ def config(
         ezcompiler generate config --from-pyproject pyproject.toml -I
     """
 
+    # Snapshot of the CLI options, taken before any other local exists.
+    options = dict(locals())
     printer = _get_printer()
     logger = _get_logger()
 
@@ -469,22 +519,7 @@ def config(
 
         # 2. Override with explicitly provided CLI options
         cli_overrides = _generation_overrides(
-            {
-                "version": version,
-                "project_name": project_name,
-                "project_description": project_description,
-                "company_name": company_name,
-                "author": author,
-                "main_file": main_file,
-                "icon": icon,
-                "version_filename": version_filename,
-                "output_folder": output_folder,
-                "include_files": include_files,
-                "include_folders": include_folders,
-                "packages": packages,
-                "includes": includes,
-                "excludes": excludes,
-            }
+            {key: options[key] for key in _PROJECT_OPTION_KEYS}
         )
         if compiler is not None:
             cli_overrides.setdefault("compilation", {})["compiler"] = compiler
@@ -522,18 +557,7 @@ def config(
             _prompt_project_metadata(config_dict)
 
         # 4. Apply defaults for anything still missing
-        config_dict.setdefault("version", "1.0.0")
-        config_dict.setdefault("project_description", "")
-        config_dict.setdefault("company_name", "")
-        config_dict.setdefault("author", "")
-        config_dict.setdefault("main_file", _DEFAULT_MAIN_FILE)
-        config_dict.setdefault("icon", "")
-        config_dict.setdefault("version_filename", _DEFAULT_VERSION_FILE)
-        config_dict.setdefault("output_folder", "dist")
-        config_dict.setdefault("include_files", {"files": [], "folders": []})
-        config_dict.setdefault("packages", [])
-        config_dict.setdefault("includes", [])
-        config_dict.setdefault("excludes", ["debugpy", "test", "unittest"])
+        _apply_project_defaults(config_dict)
         config_dict.setdefault(
             "compilation",
             {
@@ -585,96 +609,25 @@ def build(
             "--config", "-c", exists=True, help="Configuration file (YAML or JSON)"
         ),
     ] = None,
-    from_pyproject: Annotated[
-        Path | None,
-        typer.Option(
-            "--from-pyproject",
-            "-fp",
-            exists=True,
-            help="Extract base values from a pyproject.toml file",
-        ),
-    ] = None,
-    interactive: Annotated[
-        bool,
-        typer.Option(
-            "--interactive", "-I", help="Prompt interactively for missing values"
-        ),
-    ] = False,
-    version: Annotated[
-        str | None, typer.Option("--version", "-v", help="Project version")
-    ] = None,
-    project_name: Annotated[
-        str | None, typer.Option("--project-name", "-n", help=_PROJECT_NAME_LABEL)
-    ] = None,
-    project_description: Annotated[
-        str | None,
-        typer.Option("--project-description", "-d", help=_PROJECT_DESCRIPTION_LABEL),
-    ] = None,
+    from_pyproject: _FromPyprojectOption = None,
+    interactive: _InteractiveOption = False,
+    version: _VersionOption = None,
+    project_name: _ProjectNameOption = None,
+    project_description: _ProjectDescriptionOption = None,
     company_name: Annotated[
         str | None, typer.Option("--company-name", "-cn", help=_COMPANY_NAME_LABEL)
     ] = None,
-    author: Annotated[
-        str | None, typer.Option("--author", "-a", help="Project author")
-    ] = None,
-    main_file: Annotated[
-        str | None, typer.Option("--main-file", "-m", help=_MAIN_FILE_LABEL)
-    ] = None,
-    icon: Annotated[
-        str | None, typer.Option("--icon", "-i", help="Path to icon file")
-    ] = None,
-    version_filename: Annotated[
-        str | None, typer.Option("--version-file", "-vf", help="Version file name")
-    ] = None,
-    output_folder: Annotated[
-        str | None,
-        typer.Option("--output-folder", "-o", help="Output folder for compilation"),
-    ] = None,
-    include_files: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--include-files",
-            "-f",
-            help="Files to include (can be specified multiple times)",
-        ),
-    ] = None,
-    include_folders: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--include-folders",
-            "-fd",
-            help="Folders to include (can be specified multiple times)",
-        ),
-    ] = None,
-    packages: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--packages",
-            "-p",
-            help="Packages to include (can be specified multiple times)",
-        ),
-    ] = None,
-    includes: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--includes",
-            "-inc",
-            help="Modules to include (can be specified multiple times)",
-        ),
-    ] = None,
-    excludes: Annotated[
-        list[str] | None,
-        typer.Option(
-            "--excludes",
-            "-exc",
-            help="Modules to exclude (can be specified multiple times)",
-        ),
-    ] = None,
-    output: Annotated[
-        str,
-        typer.Option(
-            "--output", "-out", help="Output directory for generated files (default: .)"
-        ),
-    ] = ".",
+    author: _AuthorOption = None,
+    main_file: _MainFileOption = None,
+    icon: _IconOption = None,
+    version_filename: _VersionFileOption = None,
+    output_folder: _OutputFolderOption = None,
+    include_files: _IncludeFilesOption = None,
+    include_folders: _IncludeFoldersOption = None,
+    packages: _PackagesOption = None,
+    includes: _IncludesOption = None,
+    excludes: _ExcludesOption = None,
+    output: _GeneratedOutputOption = ".",
 ) -> None:
     """
     Generate a build.py script.
@@ -692,6 +645,8 @@ def build(
         ezcompiler generate build -n myproject -v 2.0.0
     """
 
+    # Snapshot of the CLI options, taken before any other local exists.
+    options = dict(locals())
     printer = _get_printer()
     logger = _get_logger()
 
@@ -718,22 +673,7 @@ def build(
 
         # 3. Override with explicitly provided CLI options
         cli_overrides = _generation_overrides(
-            {
-                "version": version,
-                "project_name": project_name,
-                "project_description": project_description,
-                "company_name": company_name,
-                "author": author,
-                "main_file": main_file,
-                "icon": icon,
-                "version_filename": version_filename,
-                "output_folder": output_folder,
-                "include_files": include_files,
-                "include_folders": include_folders,
-                "packages": packages,
-                "includes": includes,
-                "excludes": excludes,
-            }
+            {key: options[key] for key in _PROJECT_OPTION_KEYS}
         )
 
         if cli_overrides:
@@ -744,18 +684,7 @@ def build(
             _prompt_project_metadata(config_dict)
 
         # 5. Apply defaults for anything still missing
-        config_dict.setdefault("version", "1.0.0")
-        config_dict.setdefault("project_description", "")
-        config_dict.setdefault("company_name", "")
-        config_dict.setdefault("author", "")
-        config_dict.setdefault("main_file", _DEFAULT_MAIN_FILE)
-        config_dict.setdefault("icon", "")
-        config_dict.setdefault("version_filename", _DEFAULT_VERSION_FILE)
-        config_dict.setdefault("output_folder", "dist")
-        config_dict.setdefault("include_files", {"files": [], "folders": []})
-        config_dict.setdefault("packages", [])
-        config_dict.setdefault("includes", [])
-        config_dict.setdefault("excludes", ["debugpy", "test", "unittest"])
+        _apply_project_defaults(config_dict)
 
         # Validate: project_name is required
         if not config_dict.get("project_name"):
