@@ -86,6 +86,32 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Version: $VERSION"
 
+      # A manual retry can run from any ref with an unchanged pyproject.toml
+      # version: the upload must only ever ship the revision the release tag
+      # points at (see "Recovering a failed upload" in README.md).
+      - name: Verify the release tag points at this revision
+        if: inputs.tag_action == 'create'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          INPUT_TAG: ${{ inputs.tag || '' }}
+        run: |
+          TAG="v$VERSION"
+          if [ -n "$INPUT_TAG" ] && [ "$INPUT_TAG" != "$TAG" ]; then
+            echo "::error::Tag mismatch: input $INPUT_TAG vs version tag $TAG"
+            exit 1
+          fi
+          if ! git fetch --no-tags --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"; then
+            echo "::error::Release tag $TAG not found: 02-tag-sync creates it before any upload"
+            exit 1
+          fi
+          TAG_COMMIT=$(git rev-parse "refs/tags/$TAG^{commit}")
+          HEAD_COMMIT=$(git rev-parse HEAD)
+          if [ "$TAG_COMMIT" != "$HEAD_COMMIT" ]; then
+            echo "::error::$TAG points at $TAG_COMMIT, but this run builds $HEAD_COMMIT. Dispatch the retry from the tag $TAG."
+            exit 1
+          fi
+          echo "Building $HEAD_COMMIT, the revision tagged $TAG"
+
       # Gate-equivalent for a manual dispatch only: on the cascade path 01-ci
       # already proved this exact commit, so re-running it would be waste.
       - name: Install all extras for the dispatch gate
@@ -155,7 +181,8 @@ jobs:
         with:
           verbose: true
           # Replay-safe: 02-tag-sync creates the tag before this job runs, so a
-          # release whose upload failed is recovered by dispatching 03 again.
+          # release whose upload failed is recovered by dispatching 03 again
+          # from that tag (the validate job refuses any other revision).
           # Without this, the replay would 409 on the already-present version.
           skip-existing: true
           # Attestations disabled: when called as a reusable workflow from
