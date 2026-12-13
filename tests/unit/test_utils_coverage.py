@@ -219,11 +219,15 @@ class TestConfigUtilsLoaders:
         data = ConfigUtils.load_yaml_config(path)
         assert data == {"name": "app", "version": 1.0}
 
-    def test_should_return_empty_dict_when_yaml_not_a_mapping(
-        self, tmp_path: Path
-    ) -> None:
+    def test_should_raise_when_yaml_not_a_mapping(self, tmp_path: Path) -> None:
         path = tmp_path / "c.yaml"
         path.write_text("- item1\n- item2\n", encoding="utf-8")
+        with pytest.raises(ConfigFileParseError, match=r"c\.yaml.*list"):
+            ConfigUtils.load_yaml_config(path)
+
+    def test_should_return_empty_dict_when_yaml_is_empty(self, tmp_path: Path) -> None:
+        path = tmp_path / "c.yaml"
+        path.write_text("", encoding="utf-8")
         assert ConfigUtils.load_yaml_config(path) == {}
 
     def test_should_raise_on_invalid_yaml(self, tmp_path: Path) -> None:
@@ -241,11 +245,15 @@ class TestConfigUtilsLoaders:
         path.write_text('{"name": "app"}', encoding="utf-8")
         assert ConfigUtils.load_json_config(path) == {"name": "app"}
 
-    def test_should_return_empty_dict_when_json_not_a_mapping(
-        self, tmp_path: Path
-    ) -> None:
+    def test_should_raise_when_json_not_a_mapping(self, tmp_path: Path) -> None:
         path = tmp_path / "c.json"
         path.write_text("[1, 2, 3]", encoding="utf-8")
+        with pytest.raises(ConfigFileParseError, match=r"c\.json.*list"):
+            ConfigUtils.load_json_config(path)
+
+    def test_should_return_empty_dict_when_json_is_null(self, tmp_path: Path) -> None:
+        path = tmp_path / "c.json"
+        path.write_text("null", encoding="utf-8")
         assert ConfigUtils.load_json_config(path) == {}
 
     def test_should_raise_on_invalid_json(self, tmp_path: Path) -> None:

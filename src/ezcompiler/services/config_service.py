@@ -220,11 +220,17 @@ class ConfigService:
 
         Returns:
             dict[str, Any]: Updated merged config
-        """
-        toml_path = pyproject_path or (search_dir / "pyproject.toml")
 
-        if not toml_path.exists():
-            return merged
+        Raises:
+            ConfigFileNotFoundError: If an explicit pyproject_path does not exist
+        """
+        if pyproject_path is not None:
+            # An explicitly requested file must exist: load_toml_config raises.
+            toml_path = pyproject_path
+        else:
+            toml_path = search_dir / "pyproject.toml"
+            if not toml_path.exists():
+                return merged
 
         toml_data = ConfigUtils.load_toml_config(toml_path)
         pyproject_config = ConfigUtils.extract_pyproject_config(toml_data)

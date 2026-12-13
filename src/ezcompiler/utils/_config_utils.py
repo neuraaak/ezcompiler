@@ -182,16 +182,17 @@ class ConfigUtils:
 
         Raises:
             ConfigFileNotFoundError: If the file does not exist
-            ConfigFileParseError: If the file cannot be parsed
+            ConfigFileParseError: If the file cannot be parsed or its
+                top-level value is not a mapping
         """
         if not path.exists():
             raise ConfigFileNotFoundError(f"YAML config file not found: {path}")
         try:
             with open(path, encoding="utf-8") as f:
                 data = yaml.safe_load(f)
-            return data if isinstance(data, dict) else {}
         except yaml.YAMLError as e:
             raise ConfigFileParseError(f"Failed to parse YAML file {path}: {e}") from e
+        return ConfigUtils._require_mapping(data, path, "YAML")
 
     @staticmethod
     def load_json_config(path: Path) -> dict[str, Any]:
@@ -206,16 +207,42 @@ class ConfigUtils:
 
         Raises:
             ConfigFileNotFoundError: If the file does not exist
-            ConfigFileParseError: If the file cannot be parsed
+            ConfigFileParseError: If the file cannot be parsed or its
+                top-level value is not a mapping
         """
         if not path.exists():
             raise ConfigFileNotFoundError(f"JSON config file not found: {path}")
         try:
             with open(path, encoding="utf-8") as f:
                 data = json.load(f)
-            return data if isinstance(data, dict) else {}
         except json.JSONDecodeError as e:
             raise ConfigFileParseError(f"Failed to parse JSON file {path}: {e}") from e
+        return ConfigUtils._require_mapping(data, path, "JSON")
+
+    @staticmethod
+    def _require_mapping(data: Any, path: Path, file_format: str) -> dict[str, Any]:
+        """
+        Return a parsed document as a mapping, treating an empty document as {}.
+
+        Args:
+            data: Value parsed from the file
+            path: Path of the parsed file, for the error message
+            file_format: Format name used in the error message
+
+        Returns:
+            dict[str, Any]: The parsed mapping, or {} for an empty document
+
+        Raises:
+            ConfigFileParseError: If the top-level value is not a mapping
+        """
+        if data is None:
+            return {}
+        if not isinstance(data, dict):
+            raise ConfigFileParseError(
+                f"Invalid {file_format} config file {path}: expected a mapping "
+                f"at the top level, got {type(data).__name__}"
+            )
+        return data
 
     @staticmethod
     def load_toml_config(path: Path) -> dict[str, Any]:
