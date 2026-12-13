@@ -104,11 +104,10 @@ def test_interrupted_download_keeps_previous_file(mock_get, tmp_path):
     mock_get.return_value = resp
     dest = tmp_path / "file.bin"
     dest.write_bytes(b"PREVIOUS")
+    up = ServerUploader({"server_url": "https://updates.example.com"})
 
     with pytest.raises(ConnectionError):
-        ServerUploader({"server_url": "https://updates.example.com"})._download_file(
-            "https://updates.example.com/file.bin", dest
-        )
+        up._download_file("https://updates.example.com/file.bin", dest)
 
     assert dest.read_bytes() == b"PREVIOUS"
     assert list(tmp_path.iterdir()) == [dest]

@@ -21,6 +21,7 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
+import io
 import os
 import secrets
 import tempfile
@@ -76,7 +77,7 @@ class _MultipartFileBody:
     ) -> None:
         self.boundary = secrets.token_hex(16)
         safe_name = filename.translate(_HEADER_PARAM_ESCAPES)
-        self._head = (
+        head = (
             f"--{self.boundary}\r\n"
             'Content-Disposition: form-data; name="destination"\r\n\r\n'
             f"{destination}\r\n"
@@ -85,11 +86,9 @@ class _MultipartFileBody:
             f'name="file"; filename="{safe_name}"\r\n'
             "Content-Type: application/octet-stream\r\n\r\n"
         ).encode()
-        self._tail = f"\r\n--{self.boundary}--\r\n".encode()
-        self._file = file
-        self._length = len(self._head) + file_size + len(self._tail)
-        self._stage = 0  # 0: head, 1: file, 2: tail, 3: done
-        self._offset = 0
+        tail = f"\r\n--{self.boundary}--\r\n".encode()
+        self._length = len(head) + file_size + len(tail)
+        self._parts: list[BinaryIO] = [io.BytesIO(head), file, io.BytesIO(tail)]
 
     @property
     def content_type(self) -> str:
@@ -104,19 +103,11 @@ class _MultipartFileBody:
         if size is None or size < 0:
             size = self._length
         chunks: list[bytes] = []
-        while size > 0 and self._stage < 3:
-            if self._stage == 1:
-                chunk = self._file.read(size)
-                if not chunk:
-                    self._stage = 2
-                    continue
-            else:
-                part = self._head if self._stage == 0 else self._tail
-                chunk = part[self._offset : self._offset + size]
-                self._offset += len(chunk)
-                if self._offset >= len(part):
-                    self._stage += 1
-                    self._offset = 0
+        while size > 0 and self._parts:
+            chunk = self._parts[0].read(size)
+            if not chunk:
+                self._parts.pop(0)
+                continue
             chunks.append(chunk)
             size -= len(chunk)
         return b"".join(chunks)
