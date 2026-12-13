@@ -14,7 +14,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ezcompiler"
-version = "4.5.0"
+version = "4.6.0"
 description = "Project compilation and distribution framework for Python projects"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.13"
@@ -87,12 +87,8 @@ test = [
     "import-linter>=2.17,<3",
 ]
 docs = [
-    "mkdocs>=1.6.1,<2",
-    "mkdocs-material>=9.7,<10",
+    "zensical>=0.1.6,<0.2",
     "mkdocstrings[python]>=1.0,<2",
-    "mkdocs-section-index>=0.3.11,<0.4",
-    "mkdocs-coverage>=2.0,<3",
-    "mike>=2.1,<3",
     "pymdown-extensions>=13.0,<14",
     "git-cliff>=2.12,<3",
     "grimp>=3.20,<4",
@@ -100,6 +96,12 @@ docs = [
     # Task runner: 04-docs runs `poe docs-coverage|imports|graph` and syncs
     # only `docs` + `test`, so poethepoet must be reachable from this group.
     "poethepoet>=0.49,<0.50",
+]
+# Versioned deploy only (04-docs deploy job). Kept out of `docs` and `dev`
+# because the Zensical fork of mike is a git source that has to be built.
+# Transitional until Zensical ships native versioning.
+deploy = [
+    "mike>=2.2,<3",
 ]
 dev = [
     # Tests (single source of truth, no duplication)
@@ -147,6 +149,11 @@ PyPI = "https://pypi.org/project/ezcompiler/"
 [project.scripts]
 ezcompiler = "ezcompiler.interfaces.cli_interface:main"
 
+# mike: Zensical fork, not published on PyPI. It builds each version with
+# `zensical build`; uv.lock pins the commit.
+[tool.uv.sources]
+mike = { git = "https://github.com/squidfunk/mike.git" }
+
 # ///////////////////////////////////////////////////////////////
 # ⚡ POE TASKS
 # Developer commands: run with `uv run poe <task>`
@@ -159,9 +166,9 @@ format = "ruff format ."
 format-check = "ruff format --check ."
 typecheck = "ty check src/ezcompiler/"
 build = "uv build"
-docs = "mkdocs serve"
-docs-build = "mkdocs build --strict"
-docs-coverage = "pytest --cov=src/ezcompiler --cov-report=html --cov-report=xml -q"
+docs = "zensical serve"
+docs-build = "zensical build --clean --strict"
+docs-coverage = "pytest --cov=src/ezcompiler --cov-report=html:docs/coverage/report --cov-report=xml -q"
 graph = "python .scripts/dev/generate_architecture_graph.py"
 version = "python .scripts/dev/update_version.py"
 # Machine-readable version for CI: the single source the workflows read,

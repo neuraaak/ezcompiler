@@ -27,4 +27,6 @@ jobs:
         with:
           python-version: ${{ inputs.python-version }}
           enable-cache: true
-      - run: uv sync --frozen --all-extras --all-groups
+      # `deploy` (mike, a git source that has to be built) is left out: only
+      # the 04-docs deploy job installs it.
+      - run: uv sync --frozen --all-extras --all-groups --no-group deploy

@@ -1,5 +1,5 @@
 # ///////////////////////////////////////////////////////////////
-# MKDOCS CONFIGURATION
+# ZENSICAL CONFIGURATION (mkdocs.yml format, read natively by Zensical)
 # ///////////////////////////////////////////////////////////////
 
 site_name: EzCompiler Documentation
@@ -23,6 +23,7 @@ validation:
 
 theme:
   name: material
+  custom_dir: overrides
   language: en
   palette:
     - scheme: default
@@ -38,6 +39,10 @@ theme:
         icon: material/brightness-4
         name: Switch to light mode
   features:
+    - announce.dismiss
+    - navigation.instant
+    - navigation.instant.prefetch
+    - navigation.instant.progress
     - navigation.tabs
     - navigation.tabs.sticky
     - navigation.sections
@@ -49,7 +54,9 @@ theme:
     - search.highlight
     - search.share
     - content.code.copy
+    - content.code.select
     - content.code.annotate
+    - content.footnote.tooltips
     - content.tabs.link
     - content.tooltips
     - toc.follow
@@ -97,12 +104,10 @@ nav:
 # PLUGINS
 # ///////////////////////////////////////////////////////////////
 
+# search and section-index are built into Zensical. The coverage report is
+# copied into docs/coverage/report/ by `poe docs-coverage` and embedded by
+# coverage.md (Zensical does not run the mkdocs-coverage plugin).
 plugins:
-  - search
-  - section-index
-  - coverage:
-      page_path: coverage
-      html_report_dir: htmlcov
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -153,8 +158,8 @@ markdown_extensions:
       check_paths: true
       base_path: ['.', 'docs']
   - pymdownx.emoji:
-      emoji_index: !!python/name:material.extensions.emoji.twemoji
-      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+      emoji_index: !!python/name:zensical.extensions.emoji.twemoji
+      emoji_generator: !!python/name:zensical.extensions.emoji.to_svg
   - pymdownx.magiclink:
       repo_url_shorthand: true
       user: neuraaak
@@ -192,6 +197,14 @@ extra:
 
 extra_css:
   - stylesheets/extra.css
+
+# Sortable tables, re-initialised on each page through document$ (instant
+# navigation). Only plain Markdown tables (no class) are made sortable.
+# tablesort 5.3.0 (MIT) is vendored so the site loads nothing from a CDN.
+extra_javascript:
+  - javascripts/vendor/tablesort.min.js
+  - javascripts/vendor/tablesort.number.min.js
+  - javascripts/tablesort.js
 
 copyright: >
   Copyright &copy; 2026 Neuraaak -

@@ -88,5 +88,5 @@ uv run twine check dist/*
 # 04-docs build
 uv run poe docs-coverage
 uv run poe graph
-uv run mike deploy <version> latest   # add --push to deploy
+uv run --group deploy mike deploy <version> latest   # add --push to deploy
 ```
