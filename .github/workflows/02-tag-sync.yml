@@ -19,6 +19,12 @@ concurrency:
   group: tag-sync-${{ github.ref }}
   cancel-in-progress: false # never interrupt an in-flight release
 
+# Supply-chain hardening: every uv command runs with --no-build, so no
+# third-party build script executes during install. Nuitka (sdist only)
+# has no wheel and is the only package allowed to build from source.
+env:
+  UV_NO_BINARY_PACKAGE: nuitka
+
 jobs:
   ci:
     name: CI gate
@@ -51,7 +57,7 @@ jobs:
       - name: Resolve version
         id: version
         run: |
-          VERSION=$(uv run --frozen poe -q read-version)
+          VERSION=$(uv run --frozen --no-build poe -q read-version)
           if [ -z "$VERSION" ]; then
             echo "::error::No version found in pyproject.toml"
             exit 1

@@ -51,6 +51,13 @@ on:
 
 permissions: {} # each job grants its own
 
+# Supply-chain hardening: every uv command runs with --no-build, so no
+# third-party build script executes during install. Nuitka (sdist only)
+# and the mike fork (git source) have no wheel: they are the only packages
+# allowed to build from source.
+env:
+  UV_NO_BINARY_PACKAGE: nuitka mike
+
 jobs:
   build:
     name: Build docs
@@ -68,15 +75,15 @@ jobs:
         with:
           python-version: "3.13"
           enable-cache: true
-      - run: uv sync --frozen --group docs --group test
+      - run: uv sync --frozen --no-build --group docs --group test
       # coverage.md embeds the HTML report from docs/coverage/report/ (Zensical
       # does not run mkdocs-coverage), so the report has to exist before the
       # build — it is a docs input here, not a test run.
       - name: Generate coverage report
-        run: uv run --frozen poe docs-coverage
+        run: uv run --frozen --no-build poe docs-coverage
       # --strict: a dead nav entry or a broken reference fails the PR instead of
       # reaching the published site.
-      - run: uv run --frozen poe docs-build
+      - run: uv run --frozen --no-build poe docs-build
 
   docs:
     name: Build & deploy docs
@@ -105,13 +112,13 @@ jobs:
       # The `deploy` group pulls the mike fork from git, which uv has to build
       # (commit pinned in uv.lock). The mike steps below run with --no-sync so
       # they use this environment as is and never resolve anything again.
-      - run: uv sync --frozen --group docs --group test --group deploy
+      - run: uv sync --frozen --no-build --group docs --group test --group deploy
 
       - name: Generate coverage report
-        run: uv run --frozen poe docs-coverage
+        run: uv run --frozen --no-build poe docs-coverage
 
       - name: Generate architecture graph
-        run: uv run --frozen poe graph
+        run: uv run --frozen --no-build poe graph
 
       - name: Generate changelog
         uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4
@@ -124,7 +131,7 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version || '' }}
         run: |
-          VERSION="${INPUT_VERSION:-$(uv run --frozen poe -q read-version)}"
+          VERSION="${INPUT_VERSION:-$(uv run --frozen --no-build poe -q read-version)}"
           if [ -z "$VERSION" ]; then
             echo "::error::No version found in pyproject.toml"
             exit 1
@@ -143,17 +150,17 @@ jobs:
         env:
           DOCS_VERSION: ${{ steps.docs_version.outputs.version }}
         run: |
-          uv run --no-sync mike deploy --push --update-aliases "$DOCS_VERSION" latest
-          uv run --no-sync mike set-default --push latest
+          uv run --no-sync --no-build mike deploy --push --update-aliases "$DOCS_VERSION" latest
+          uv run --no-sync --no-build mike set-default --push latest
 
       # skip → refresh the `dev` alias so main stays visible between releases.
       - name: Deploy dev docs (skip)
         if: inputs.tag_action == 'skip'
-        run: uv run --no-sync mike deploy --push --update-aliases dev
+        run: uv run --no-sync --no-build mike deploy --push --update-aliases dev
 
       # preview → build the versioned site WITHOUT pushing, to validate config.
       - name: Validate docs build (preview)
         if: inputs.tag_action == 'preview'
         env:
           DOCS_VERSION: ${{ steps.docs_version.outputs.version }}
-        run: uv run --no-sync mike deploy --update-aliases "$DOCS_VERSION" latest
+        run: uv run --no-sync --no-build mike deploy --update-aliases "$DOCS_VERSION" latest
