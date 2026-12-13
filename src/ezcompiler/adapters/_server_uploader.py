@@ -8,7 +8,8 @@ Server uploader - HTTP/HTTPS remote server upload handler for EzCompiler.
 
 This module provides functionality for uploading files to remote servers
 via HTTP/HTTPS POST requests, with support for authentication, retry logic,
-and SSL verification.
+and SSL verification. Uploads stream the multipart body from disk and
+downloads are copied in chunks, so memory use does not grow with file size.
 
 Note: Protocols layer should not perform logging directly. Logging is handled
 by the service layer that orchestrates upload operations.
@@ -21,8 +22,10 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
 import os
+import secrets
+import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 # Third-party imports
 import requests
@@ -44,9 +47,79 @@ _CREDENTIAL_ENV_VARS: dict[str, str] = {
     "api_key": "EZCOMPILER_SERVER_API_KEY",
 }
 
+# Same escaping as urllib3's default multipart encoder for header parameters.
+_HEADER_PARAM_ESCAPES = str.maketrans({'"': "%22", "\r": "%0D", "\n": "%0A"})
+
 # ///////////////////////////////////////////////////////////////
 # CLASSES
 # ///////////////////////////////////////////////////////////////
+
+
+class _MultipartFileBody:
+    """
+    ``multipart/form-data`` body that reads the file from disk on demand.
+
+    ``requests`` builds a ``files=`` body entirely in memory, so a large
+    artifact costs about twice its size. This object exposes ``read`` and
+    ``__len__`` instead: ``requests`` sends it with a ``Content-Length``
+    header and ``http.client`` pulls it block by block.
+
+    Args:
+        file: Open binary file positioned at its start
+        file_size: Size of ``file`` in bytes
+        filename: Name announced for the ``file`` part
+        destination: Value of the ``destination`` form field
+    """
+
+    def __init__(
+        self, file: BinaryIO, file_size: int, filename: str, destination: str
+    ) -> None:
+        self.boundary = secrets.token_hex(16)
+        safe_name = filename.translate(_HEADER_PARAM_ESCAPES)
+        self._head = (
+            f"--{self.boundary}\r\n"
+            'Content-Disposition: form-data; name="destination"\r\n\r\n'
+            f"{destination}\r\n"
+            f"--{self.boundary}\r\n"
+            "Content-Disposition: form-data; "
+            f'name="file"; filename="{safe_name}"\r\n'
+            "Content-Type: application/octet-stream\r\n\r\n"
+        ).encode()
+        self._tail = f"\r\n--{self.boundary}--\r\n".encode()
+        self._file = file
+        self._length = len(self._head) + file_size + len(self._tail)
+        self._stage = 0  # 0: head, 1: file, 2: tail, 3: done
+        self._offset = 0
+
+    @property
+    def content_type(self) -> str:
+        """Content-Type header value carrying the boundary."""
+        return f"multipart/form-data; boundary={self.boundary}"
+
+    def __len__(self) -> int:
+        return self._length
+
+    def read(self, size: int | None = -1) -> bytes:
+        """Return up to ``size`` bytes of the body (all of it when negative)."""
+        if size is None or size < 0:
+            size = self._length
+        chunks: list[bytes] = []
+        while size > 0 and self._stage < 3:
+            if self._stage == 1:
+                chunk = self._file.read(size)
+                if not chunk:
+                    self._stage = 2
+                    continue
+            else:
+                part = self._head if self._stage == 0 else self._tail
+                chunk = part[self._offset : self._offset + size]
+                self._offset += len(chunk)
+                if self._offset >= len(part):
+                    self._stage += 1
+                    self._offset = 0
+            chunks.append(chunk)
+            size -= len(chunk)
+        return b"".join(chunks)
 
 
 class ServerUploader(BaseUploader):
@@ -67,7 +140,7 @@ class ServerUploader(BaseUploader):
             never needs a credential on its command line.
         timeout (int|float): Request timeout in seconds (default: 30)
         verify_ssl (bool): Verify SSL certificates (default: True)
-        chunk_size (int): Chunk size for uploads (default: 8192)
+        chunk_size (int): Chunk size for streamed downloads (default: 8192)
         retry_attempts (int): Number of retry attempts (default: 3)
         proxies (dict): Proxy URLs keyed by scheme, e.g.
             ``{"http": "http://proxy:3128", "https": "http://proxy:3128"}`` (default: {})
@@ -172,15 +245,14 @@ class ServerUploader(BaseUploader):
 
         base = remote_source.rstrip("/")
         try:
-            ts = self._get(f"{base}/metadata/timestamp.json")
-            if ts is None:
+            metadata_dir = local_dir / "metadata"
+            if not self._download_file(
+                f"{base}/metadata/timestamp.json", metadata_dir / "timestamp.json"
+            ):
                 return  # premier run : canal vide
-            self._save(local_dir / "metadata" / "timestamp.json", ts)
 
             for role in ("snapshot.json", "root.json", "targets.json"):
-                body = self._get(f"{base}/metadata/{role}")
-                if body is not None:
-                    self._save(local_dir / "metadata" / role, body)
+                self._download_file(f"{base}/metadata/{role}", metadata_dir / role)
 
             targets_path = local_dir / "metadata" / "targets.json"
             if targets_path.exists():
@@ -188,16 +260,18 @@ class ServerUploader(BaseUploader):
                 targets_root = local_dir / "targets"
                 for name in doc.get("signed", {}).get("targets", {}):
                     dest = self._safe_join(targets_root, name)
-                    body = self._get(f"{base}/targets/{name}")
-                    if body is not None:
-                        self._save(dest, body)
+                    self._download_file(f"{base}/targets/{name}", dest)
         except UploadError:
             raise
         except Exception as e:
             raise UploadError(f"Server download failed: {e}") from e
 
-    def _get(self, url: str) -> bytes | None:
-        """GET ``url``; return bytes, or None on 404.
+    def _download_file(self, url: str, dest: Path) -> bool:
+        """Stream ``url`` into ``dest``; return False on 404.
+
+        The body is copied in ``chunk_size`` pieces to a temporary file next
+        to ``dest``, which then replaces it: an interrupted transfer never
+        leaves a truncated file in place of the previous one.
 
         Raises:
             UploadError: On any non-404 error response.
@@ -210,12 +284,33 @@ class ServerUploader(BaseUploader):
             verify=self._config["verify_ssl"],
             proxies=self._config["proxies"] or None,
             cert=self._config["cert"],
+            stream=True,
         )
-        if response.status_code == 404:
-            return None
-        if not response.ok:
-            raise UploadError(f"Server returned error {response.status_code} for {url}")
-        return response.content
+        try:
+            if response.status_code == 404:
+                return False
+            if not response.ok:
+                raise UploadError(
+                    f"Server returned error {response.status_code} for {url}"
+                )
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp_name = tempfile.mkstemp(
+                prefix=f".{dest.name}.", suffix=".part", dir=dest.parent
+            )
+            tmp = Path(tmp_name)
+            try:
+                with open(fd, "wb") as out:
+                    for chunk in response.iter_content(
+                        chunk_size=self._config["chunk_size"]
+                    ):
+                        out.write(chunk)
+                os.replace(tmp, dest)
+            except BaseException:
+                tmp.unlink(missing_ok=True)
+                raise
+            return True
+        finally:
+            response.close()
 
     @staticmethod
     def _safe_join(root: Path, name: str) -> Path:
@@ -232,12 +327,6 @@ class ServerUploader(BaseUploader):
         if root_resolved != candidate and root_resolved not in candidate.parents:
             raise UploadError(f"Unsafe target name rejected: {name}")
         return candidate
-
-    @staticmethod
-    def _save(path: Path, content: bytes) -> None:
-        """Write ``content`` to ``path``, creating parent directories."""
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
 
     def _upload_single_file_with_retry(
         self, source_path: Path, destination: str
@@ -310,13 +399,17 @@ class ServerUploader(BaseUploader):
         auth = self._prepare_auth()
 
         with open(source_path, "rb") as file:
-            files = {"file": (source_path.name, file, "application/octet-stream")}
-            data = {"destination": destination}
+            body = _MultipartFileBody(
+                file,
+                os.fstat(file.fileno()).st_size,
+                source_path.name,
+                destination,
+            )
+            headers["Content-Type"] = body.content_type
 
             response = requests.post(  # nosec B113 - timeout supplied and validated > 0 in _validate_config
                 upload_url,
-                files=files,
-                data=data,
+                data=body,
                 headers=headers,
                 auth=auth,
                 timeout=self._config["timeout"],
