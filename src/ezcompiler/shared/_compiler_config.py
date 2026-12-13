@@ -612,28 +612,35 @@ class CompilerConfig:
                     f"{type(values).__name__}."
                 )
             for key, value in values.items():
-                expected = next(
-                    (s for s, keys in SECTION_SCHEMA.items() if key in keys), None
-                )
-                if key in REMOVED_KEYS:
-                    raise ConfigurationError(REMOVED_KEYS[key])
-                if key not in allowed:
-                    hint = (
-                        f" That key belongs to section '{expected}'."
-                        if expected
-                        else ""
-                    )
-                    raise ConfigurationError(
-                        f"Invalid key '{key}' in section '{section}'.{hint}"
-                    )
-                if key in owner:
-                    raise ConfigurationError(
-                        f"Key '{key}' defined twice: in '{owner[key]}' and "
-                        f"in '{section}'. Declare it only once — the merge "
-                        "order must not decide which value wins."
-                    )
+                cls._check_section_key(key, section, allowed, owner)
                 owner[key] = section
                 config[key] = value
+
+    @staticmethod
+    def _check_section_key(
+        key: str, section: str, allowed: frozenset[str], owner: dict[str, str]
+    ) -> None:
+        """Reject a removed key, a misplaced key or a key defined twice.
+
+        Raises:
+            ConfigurationError: If ``key`` cannot be accepted in ``section``.
+        """
+        if key in REMOVED_KEYS:
+            raise ConfigurationError(REMOVED_KEYS[key])
+        if key not in allowed:
+            expected = next(
+                (s for s, keys in SECTION_SCHEMA.items() if key in keys), None
+            )
+            hint = f" That key belongs to section '{expected}'." if expected else ""
+            raise ConfigurationError(
+                f"Invalid key '{key}' in section '{section}'.{hint}"
+            )
+        if key in owner:
+            raise ConfigurationError(
+                f"Key '{key}' defined twice: in '{owner[key]}' and "
+                f"in '{section}'. Declare it only once — the merge "
+                "order must not decide which value wins."
+            )
 
     @classmethod
     def from_dict(cls, config_dict: dict[str, Any]) -> CompilerConfig:
