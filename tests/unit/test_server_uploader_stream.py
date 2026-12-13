@@ -20,11 +20,13 @@ def _parse(body: bytes, content_type: str):
 
 def test_body_is_valid_multipart_and_length_matches(tmp_path):
     payload = bytes(range(256)) * 300
-    f = tmp_path / 'App "v1".zip'
+    f = tmp_path / "App.zip"
     f.write_bytes(payload)
 
+    # Quotes are not allowed in Windows file names: only the announced
+    # name carries them.
     with f.open("rb") as fh:
-        body = _MultipartFileBody(fh, len(payload), f.name, "downloads/App.zip")
+        body = _MultipartFileBody(fh, len(payload), 'App "v1".zip', "downloads/App.zip")
         chunks = []
         while chunk := body.read(1000):
             chunks.append(chunk)
