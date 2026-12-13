@@ -21,9 +21,9 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
-import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 # Local imports
 from ..shared import CompilerConfig
@@ -125,95 +125,98 @@ class PyInstallerCompiler(BaseCompiler):
             onefile = CompilerUtils.resolve_onefile_mode(self._config.compiler_options)
             self._zip_needed = not onefile
 
-            # Build PyInstaller command
-            cmd = [
-                sys.executable,
-                "-m",
-                "PyInstaller",
-                self._config.main_file,
-                "--console" if console else "--windowed",
-                "--onefile" if onefile else "--onedir",
-                "--clean",
-                "-y",
-                f"--distpath={self._config.output_folder}",
-                f"--name={self._config.project_name}",
-            ]
-
-            # Add version file if it exists
-            if (
-                self._config.version_filename
-                and Path(self._config.version_filename).exists()
-            ):
-                cmd.append(f"--version-file={self._config.version_filename}")
-
-            # Add icon if specified
-            if self._config.icon:
-                cmd.append(f"--icon={self._config.icon}")
-
-            # Add include files
-            for file in self._config.include_files.get("files", []):
-                cmd.append(f"--add-data={file};.")
-
-            # Add include folders
-            for folder in self._config.include_files.get("folders", []):
-                cmd.append(f"--add-data={folder};{folder}")
-
-            # Add hidden imports (packages and includes)
-            for pkg in self._config.packages + self._config.includes:
-                cmd.append(f"--hidden-import={pkg}")
-
-            # Add excluded modules
-            for mod in self._config.excludes:
-                cmd.append(f"--exclude-module={mod}")
-
-            # Advanced options
-            if self._config.optimize:
-                cmd.append("--optimize=1")
-
-            if self._config.strip:
-                cmd.append("--strip")
-
-            if self._config.debug:
-                cmd.append("--debug=all")
-
-            # Add compiler-specific options from config.compiler_options
-            # Format: {"option-name": "value"} -> --option-name=value
-            #         {"option-flag": True} -> --option-flag
-            # The output mode is emitted above from the resolved value.
-            extra_options = CompilerUtils.without_mode_options(
-                self._config.compiler_options
-            )
-            if extra_options:
-                for key, value in extra_options.items():
-                    if isinstance(value, bool):
-                        if value:  # Only add if True
-                            cmd.append(f"--{key}")
-                    elif isinstance(value, list):
-                        for item in value:
-                            cmd.append(f"--{key}={item}")
-                    else:
-                        cmd.append(f"--{key}={value}")
+            cmd = self._build_command(console, onefile)
 
             # Run PyInstaller in subprocess, output streamed to a log file
             self._run_compiler_process(cmd, "PyInstaller")
 
-            # Flatten output: PyInstaller --onedir creates a subfolder
-            # named after the project inside distpath. Move its contents
-            # up to output_folder so the layout matches Cx_Freeze.
+            # PyInstaller --onedir creates a subfolder named after the
+            # project inside distpath.
             if not onefile:
-                nested = self._config.output_folder / self._config.project_name
-                if nested.is_dir():
-                    for item in nested.iterdir():
-                        dest = self._config.output_folder / item.name
-                        if dest.exists():
-                            if dest.is_dir():
-                                shutil.rmtree(dest)
-                            else:
-                                dest.unlink()
-                        shutil.move(str(item), str(dest))
-                    nested.rmdir()
+                self._flatten_output(
+                    self._config.output_folder / self._config.project_name
+                )
 
         except Exception as e:
             if isinstance(e, CompilationError):
                 raise
             raise CompilationError(f"PyInstaller compilation failed: {str(e)}") from e
+
+    # ////////////////////////////////////////////////
+    # COMMAND BUILDING
+    # ////////////////////////////////////////////////
+
+    def _build_command(self, console: bool, onefile: bool) -> list[str]:
+        """Build the full PyInstaller command line."""
+        from ..utils._compiler_utils import CompilerUtils
+
+        config = self._config
+        cmd = [
+            sys.executable,
+            "-m",
+            "PyInstaller",
+            config.main_file,
+            "--console" if console else "--windowed",
+            "--onefile" if onefile else "--onedir",
+            "--clean",
+            "-y",
+            f"--distpath={config.output_folder}",
+            f"--name={config.project_name}",
+        ]
+
+        # Add version file if it exists
+        if config.version_filename and Path(config.version_filename).exists():
+            cmd.append(f"--version-file={config.version_filename}")
+
+        # Add icon if specified
+        if config.icon:
+            cmd.append(f"--icon={config.icon}")
+
+        # Include files and folders, hidden imports (packages and includes)
+        # and excluded modules
+        cmd.extend(
+            f"--add-data={file};." for file in config.include_files.get("files", [])
+        )
+        cmd.extend(
+            f"--add-data={folder};{folder}"
+            for folder in config.include_files.get("folders", [])
+        )
+        cmd.extend(
+            f"--hidden-import={pkg}" for pkg in config.packages + config.includes
+        )
+        cmd.extend(f"--exclude-module={mod}" for mod in config.excludes)
+
+        # Advanced options
+        if config.optimize:
+            cmd.append("--optimize=1")
+        if config.strip:
+            cmd.append("--strip")
+        if config.debug:
+            cmd.append("--debug=all")
+
+        # The output mode is emitted above from the resolved value.
+        cmd.extend(
+            self._extra_option_args(
+                CompilerUtils.without_mode_options(config.compiler_options)
+            )
+        )
+        return cmd
+
+    @staticmethod
+    def _extra_option_args(options: dict[str, Any]) -> list[str]:
+        """Format compiler_options as PyInstaller flags.
+
+        ``{"option-name": "value"}`` gives ``--option-name=value``,
+        ``{"option-flag": True}`` gives ``--option-flag`` (False is dropped)
+        and a list repeats the option once per item.
+        """
+        args: list[str] = []
+        for key, value in options.items():
+            if isinstance(value, bool):
+                if value:
+                    args.append(f"--{key}")
+            elif isinstance(value, list):
+                args.extend(f"--{key}={item}" for item in value)
+            else:
+                args.append(f"--{key}={value}")
+        return args
