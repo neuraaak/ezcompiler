@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from ezplog import Ezpl
 from typer.testing import CliRunner
 
 from ezcompiler import CompilerConfig
@@ -14,6 +15,21 @@ from ezcompiler.services.tuf_service import TufService
 from ezcompiler.shared.exceptions import ReleaseError
 
 pytestmark = pytest.mark.integration
+
+
+@pytest.fixture
+def isolated_logging(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Point Ezpl at a temporary log directory and reset its singleton.
+
+    The CLI callback initializes Ezpl, whose default log directory lives in
+    the user profile: the test must neither depend on it being writable nor
+    leak a logger configured by one case into the next.
+    """
+    monkeypatch.setenv("EZPL_LOG_DIR", str(tmp_path / "logs"))
+    monkeypatch.setenv("EZPL_LOG_FILE", "ezcompiler-test.log")
+    Ezpl.reset()
+    yield tmp_path / "logs"
+    Ezpl.reset()
 
 
 def _release(tmp_path: Path, version: str, *, required: bool = False) -> None:
@@ -30,7 +46,9 @@ def _release(tmp_path: Path, version: str, *, required: bool = False) -> None:
     )
 
 
-def test_withdraw_then_ship_a_required_fix(make_tuf_tree, tmp_path: Path) -> None:
+def test_withdraw_then_ship_a_required_fix(
+    make_tuf_tree, tmp_path: Path, isolated_logging: Path
+) -> None:
     make_tuf_tree(["1.0.0", "1.0.1"])
     main_file = tmp_path / "main.py"
     main_file.write_text("# m", encoding="utf-8")
@@ -50,6 +68,7 @@ def test_withdraw_then_ship_a_required_fix(make_tuf_tree, tmp_path: Path) -> Non
     ):
         result = CliRunner().invoke(main, ["tuf", "remove-latest", "--yes"])
     assert result.exit_code == 0, result.output
+    assert Ezpl().get_log_file().is_relative_to(isolated_logging)
 
     with pytest.raises(ReleaseError, match="withdrawn"):
         _release(tmp_path, "1.0.1")
