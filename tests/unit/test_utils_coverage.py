@@ -329,12 +329,14 @@ class TestConfigUtilsDiscovery:
         (tmp_path / "ezcompiler.yaml").write_text("a: 1\n", encoding="utf-8")
         (tmp_path / "ezcompiler.json").write_text("{}", encoding="utf-8")
         result = ConfigUtils.discover_config_file(tmp_path)
-        assert result is not None and result.name == "ezcompiler.yaml"
+        assert result is not None
+        assert result.name == "ezcompiler.yaml"
 
     def test_should_discover_json_when_no_yaml(self, tmp_path: Path) -> None:
         (tmp_path / "ezcompiler.json").write_text("{}", encoding="utf-8")
         result = ConfigUtils.discover_config_file(tmp_path)
-        assert result is not None and result.name == "ezcompiler.json"
+        assert result is not None
+        assert result.name == "ezcompiler.json"
 
     def test_should_discover_pyproject_when_has_ezcompiler_section(
         self, tmp_path: Path
@@ -343,7 +345,8 @@ class TestConfigUtilsDiscovery:
             "[tool.ezcompiler]\nmain_file = 'm.py'\n", encoding="utf-8"
         )
         result = ConfigUtils.discover_config_file(tmp_path)
-        assert result is not None and result.name == "pyproject.toml"
+        assert result is not None
+        assert result.name == "pyproject.toml"
 
     def test_should_skip_pyproject_without_ezcompiler_section(
         self, tmp_path: Path

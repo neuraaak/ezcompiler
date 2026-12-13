@@ -37,12 +37,14 @@ def test_base_releaser_conforms_to_port() -> None:
 
 def test_validate_bundle_dir_rejects_missing(tmp_path: Path) -> None:
     missing = tmp_path / "nope"
+    releaser = _Dummy()
     with pytest.raises(BundleBuildError):
-        _Dummy().release(missing, "app", "1.0.0", tmp_path / "repo")
+        releaser.release(missing, "app", "1.0.0", tmp_path / "repo")
 
 
 def test_validate_bundle_dir_rejects_empty(tmp_path: Path) -> None:
     empty = tmp_path / "empty"
     empty.mkdir()
+    releaser = _Dummy()
     with pytest.raises(BundleBuildError):
-        _Dummy().release(empty, "app", "1.0.0", tmp_path / "repo")
+        releaser.release(empty, "app", "1.0.0", tmp_path / "repo")

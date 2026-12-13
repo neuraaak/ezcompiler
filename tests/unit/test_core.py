@@ -336,27 +336,21 @@ class TestCompilerConfig:
     def test_should_raise_when_compiler_options_key_in_from_dict(
         self, temp_dir
     ) -> None:
+        data = {**self._base_dict(temp_dir), "compiler_options": {"strip": True}}
         with pytest.raises(ConfigurationError, match="compiler_options"):
-            CompilerConfig.from_dict(
-                {**self._base_dict(temp_dir), "compiler_options": {"strip": True}}
-            )
+            CompilerConfig.from_dict(data)
 
     def test_should_raise_when_optimize_in_advanced_in_from_dict(
         self, temp_dir
     ) -> None:
+        data = {**self._base_dict(temp_dir), "advanced": {"optimize": True}}
         with pytest.raises(ConfigurationError, match="optimize"):
-            CompilerConfig.from_dict(
-                {**self._base_dict(temp_dir), "advanced": {"optimize": True}}
-            )
+            CompilerConfig.from_dict(data)
 
     def test_should_raise_when_compiler_is_auto_in_from_dict(self, temp_dir) -> None:
+        data = {**self._base_dict(temp_dir), "compilation": {"compiler": "auto"}}
         with pytest.raises(ConfigurationError, match="auto"):
-            CompilerConfig.from_dict(
-                {
-                    **self._base_dict(temp_dir),
-                    "compilation": {"compiler": "auto"},
-                }
-            )
+            CompilerConfig.from_dict(data)
 
     def test_should_handle_version_file_backward_compatibility_in_from_dict(
         self, temp_dir

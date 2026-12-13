@@ -9,7 +9,7 @@ from ezcompiler.shared import CompilerConfig
 from ezcompiler.shared.exceptions import ConfigurationError
 
 
-@pytest.fixture()
+@pytest.fixture
 def main_file(tmp_path: Path) -> Path:
     f = tmp_path / "main.py"
     f.write_text("# main", encoding="utf-8")

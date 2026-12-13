@@ -122,8 +122,9 @@ def test_should_raise_when_output_folder_is_missing(tmp_path: Path) -> None:
     (config.output_folder / "MyApp.exe").unlink()
     config.output_folder.rmdir()
 
+    service = CompilerService(config)
     with pytest.raises(CompilationError, match="No existing build"):
-        CompilerService(config).use_existing_build()
+        service.use_existing_build()
 
 
 # ///////////////////////////////////////////////////////////////

@@ -12,7 +12,7 @@ from ezcompiler.shared import ReleasePreflight
 from ezcompiler.shared.exceptions import ConfigurationError
 
 
-@pytest.fixture()
+@pytest.fixture
 def cfg(tmp_path: Path) -> CompilerConfig:
     main = tmp_path / "main.py"
     main.write_text("# main", encoding="utf-8")

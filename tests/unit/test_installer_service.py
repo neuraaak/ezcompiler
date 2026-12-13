@@ -86,8 +86,9 @@ def test_generate_iss_script_writes_the_file(tmp_path: Path) -> None:
 def test_generate_iss_script_refuses_to_overwrite(tmp_path: Path) -> None:
     target = tmp_path / "MyApp.iss"
     target.write_text("; hand-edited", encoding="utf-8")
+    config = _config(tmp_path)
     with pytest.raises(InstallerConfigError, match="--force"):
-        InstallerService.generate_iss_script(_config(tmp_path), target, force=False)
+        InstallerService.generate_iss_script(config, target, force=False)
     assert target.read_text(encoding="utf-8") == "; hand-edited"
 
 

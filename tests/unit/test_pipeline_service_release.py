@@ -23,7 +23,7 @@ def _make_config(tmp_path: Path, *, version: str, project_name: str) -> Compiler
     return cfg
 
 
-@pytest.fixture()
+@pytest.fixture
 def cfg(tmp_path: Path) -> CompilerConfig:
     main = tmp_path / "main.py"
     main.write_text("# main", encoding="utf-8")

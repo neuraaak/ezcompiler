@@ -30,18 +30,16 @@ def test_release_raises_when_tufup_missing(monkeypatch, tmp_path: Path) -> None:
     bundle = _make_bundle(tmp_path)
     keys = tmp_path / "keystore"
     keys.mkdir()
+    releaser = TufupReleaser({"keys_dir": keys})
     with pytest.raises(ReleaseError, match="tufup"):
-        TufupReleaser({"keys_dir": keys}).release(
-            bundle, "MyApp", "1.0.0", tmp_path / "repo"
-        )
+        releaser.release(bundle, "MyApp", "1.0.0", tmp_path / "repo")
 
 
 def test_release_raises_when_keys_dir_missing(tmp_path: Path) -> None:
     bundle = _make_bundle(tmp_path)
+    releaser = TufupReleaser({"keys_dir": tmp_path / "absent"})
     with pytest.raises(SigningKeyError):
-        TufupReleaser({"keys_dir": tmp_path / "absent"}).release(
-            bundle, "MyApp", "1.0.0", tmp_path / "repo"
-        )
+        releaser.release(bundle, "MyApp", "1.0.0", tmp_path / "repo")
 
 
 def test_release_calls_tufup_and_returns_repository(
@@ -120,8 +118,9 @@ def test_release_fails_fast_when_version_already_released(
     targets.mkdir(parents=True)
     (targets / "MyApp-1.0.0.tar.gz").write_bytes(b"old")
 
+    releaser = TufupReleaser({"keys_dir": keys})
     with pytest.raises(ReleaseError, match="already released"):
-        TufupReleaser({"keys_dir": keys}).release(bundle, "MyApp", "1.0.0", repo_dir)
+        releaser.release(bundle, "MyApp", "1.0.0", repo_dir)
 
 
 def test_release_fails_fast_when_repo_not_initialized(
@@ -151,8 +150,9 @@ def test_release_fails_fast_when_repo_not_initialized(
     keys.mkdir()
     repo_dir = tmp_path / "repo"  # no metadata/root.json
 
+    releaser = TufupReleaser({"keys_dir": keys})
     with pytest.raises(ReleaseError, match="not initialized"):
-        TufupReleaser({"keys_dir": keys}).release(bundle, "MyApp", "1.0.0", repo_dir)
+        releaser.release(bundle, "MyApp", "1.0.0", repo_dir)
 
 
 def test_release_forwards_expiration_days(monkeypatch, tmp_path: Path) -> None:
@@ -242,10 +242,9 @@ def test_refresh_expiration_raises_when_keys_dir_missing(tmp_path: Path) -> None
 def test_refresh_expiration_raises_when_repo_not_initialized(tmp_path: Path) -> None:
     keys = tmp_path / "keystore"
     keys.mkdir()
+    releaser = TufupReleaser({"keys_dir": keys})
     with pytest.raises(ReleaseError, match="not initialized"):
-        TufupReleaser({"keys_dir": keys}).refresh_expiration(
-            "MyApp", tmp_path / "repo", keys
-        )
+        releaser.refresh_expiration("MyApp", tmp_path / "repo", keys)
 
 
 def test_get_releaser_name() -> None:

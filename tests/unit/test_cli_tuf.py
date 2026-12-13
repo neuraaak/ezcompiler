@@ -192,7 +192,8 @@ def test_remove_latest_should_show_recap_and_ask(tmp_path: Path) -> None:
     out = _flat(result.output)
     assert result.exit_code == 0, result.output
     assert "Version withdrawn: 1.0.2" in out
-    assert "App-1.0.2.tar.gz" in out and "App-1.0.2.patch" in out
+    assert "App-1.0.2.tar.gz" in out
+    assert "App-1.0.2.patch" in out
     assert "New latest version: 1.0.0" in out
     assert "Withdraw this version?" in out
     assert removed == ["called"]
