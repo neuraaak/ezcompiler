@@ -96,12 +96,10 @@ def test_non_ico_icon_is_rejected_when_installer_enabled(tmp_path: Path) -> None
     """Defect 5: Inno requires .ico; a .png fails ISCC with an opaque exit 2."""
     icon = tmp_path / "app.png"
     icon.write_bytes(b"\x89PNG")
+    kwargs = _base_kwargs(tmp_path)
+    installer = InstallerConfig(enabled=True)
     with pytest.raises(ConfigurationError, match="icon"):
-        CompilerConfig(
-            **_base_kwargs(tmp_path),
-            icon=str(icon),
-            installer=InstallerConfig(enabled=True),
-        )
+        CompilerConfig(**kwargs, icon=str(icon), installer=installer)
 
 
 def test_non_ico_icon_is_tolerated_when_installer_disabled(tmp_path: Path) -> None:

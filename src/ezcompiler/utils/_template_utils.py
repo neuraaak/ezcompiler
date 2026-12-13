@@ -21,7 +21,7 @@ from __future__ import annotations
 # Standard library imports
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 # Local imports
 from ..shared import COMPILER_SECTION_KEYS
@@ -32,8 +32,32 @@ from ..shared.exceptions.utils import (
 )
 
 # ///////////////////////////////////////////////////////////////
+# CONSTANTS
+# ///////////////////////////////////////////////////////////////
+
+_DEFAULT_MAIN_FILE = "main.py"
+_DEFAULT_ICON = "icon.ico"
+_DEFAULT_VERSION_FILE = "version_info.txt"
+_COMPANY_NAME_PLACEHOLDER = "#COMPANY_NAME#"
+
+
+# ///////////////////////////////////////////////////////////////
 # CLASSES
 # ///////////////////////////////////////////////////////////////
+
+
+class _ProjectValues(NamedTuple):
+    """Project fields shared by the config and setup templates."""
+
+    version: Any
+    project_name: Any
+    project_description: Any
+    company_name: Any
+    author: Any
+    icon: Any
+    main_file: Any
+    version_file: Any
+    output_folder: Any
 
 
 class TemplateProcessor:
@@ -76,9 +100,9 @@ class TemplateProcessor:
             "project_description": "A sample project description",
             "company_name": "MyCompany",
             "author": "John Doe",
-            "main_file": "main.py",
-            "icon": "icon.ico",
-            "version_filename": "version_info.txt",
+            "main_file": _DEFAULT_MAIN_FILE,
+            "icon": _DEFAULT_ICON,
+            "version_filename": _DEFAULT_VERSION_FILE,
             "output_folder": "dist",
             "include_files": {
                 "files": ["config.yaml", "README.md", "requirements.txt"],
@@ -170,7 +194,7 @@ class TemplateProcessor:
             replacements = {
                 "#FIXED_VERSION#": fixed_version,
                 "#STRING_VERSION#": version,
-                "#COMPANY_NAME#": company_name,
+                _COMPANY_NAME_PLACEHOLDER: company_name,
                 "#FILE_DESCRIPTION#": project_description,
                 "#PRODUCT_NAME#": project_name,
                 "#INTERNAL_NAME#": project_name,
@@ -188,6 +212,27 @@ class TemplateProcessor:
             raise TemplateSubstitutionError(
                 f"Failed to process version template: {e}"
             ) from e
+
+    # ////////////////////////////////////////////////
+    # SHARED PROJECT VALUES
+    # ////////////////////////////////////////////////
+
+    @staticmethod
+    def _project_values(config: dict[str, Any]) -> _ProjectValues:
+        """Read the project fields shared by the config and setup templates."""
+        return _ProjectValues(
+            version=config.get("version", "1.0.0"),
+            project_name=config.get("project_name", "MyProject"),
+            project_description=config.get(
+                "project_description", "Project Description"
+            ),
+            company_name=config.get("company_name", "Company Name"),
+            author=config.get("author", "Author Name"),
+            icon=config.get("icon", _DEFAULT_ICON),
+            main_file=config.get("main_file", _DEFAULT_MAIN_FILE),
+            version_file=config.get("version_filename", _DEFAULT_VERSION_FILE),
+            output_folder=config.get("output_folder", "dist"),
+        )
 
     # ////////////////////////////////////////////////
     # CONFIG TEMPLATE PROCESSING
@@ -215,17 +260,7 @@ class TemplateProcessor:
         """
         try:
             # Extract values from config with defaults
-            version = config.get("version", "1.0.0")
-            project_name = config.get("project_name", "MyProject")
-            project_description = config.get(
-                "project_description", "Project Description"
-            )
-            company_name = config.get("company_name", "Company Name")
-            author = config.get("author", "Author Name")
-            icon = config.get("icon", "icon.ico")
-            main_file = config.get("main_file", "main.py")
-            version_file = config.get("version_filename", "version_info.txt")
-            output_folder = config.get("output_folder", "dist")
+            project = TemplateProcessor._project_values(config)
 
             # Create include_files lists
             include_files = config.get("include_files", {"files": [], "folders": []})
@@ -277,15 +312,15 @@ class TemplateProcessor:
             # C:\Users\dev\main.py would otherwise produce an invalid
             # escape and make the generated file unparseable.
             replacements = {
-                "#VERSION#": json.dumps(str(version)),
-                "#PROJECT_NAME#": json.dumps(str(project_name)),
-                "#PROJECT_DESCRIPTION#": json.dumps(str(project_description)),
-                "#COMPANY_NAME#": json.dumps(str(company_name)),
-                "#AUTHOR#": json.dumps(str(author)),
-                "#ICON#": json.dumps(str(icon)),
-                "#MAIN_FILE#": json.dumps(str(main_file)),
-                "#VERSION_FILE#": json.dumps(str(version_file)),
-                "#OUTPUT_FOLDER#": json.dumps(str(output_folder)),
+                "#VERSION#": json.dumps(str(project.version)),
+                "#PROJECT_NAME#": json.dumps(str(project.project_name)),
+                "#PROJECT_DESCRIPTION#": json.dumps(str(project.project_description)),
+                _COMPANY_NAME_PLACEHOLDER: json.dumps(str(project.company_name)),
+                "#AUTHOR#": json.dumps(str(project.author)),
+                "#ICON#": json.dumps(str(project.icon)),
+                "#MAIN_FILE#": json.dumps(str(project.main_file)),
+                "#VERSION_FILE#": json.dumps(str(project.version_file)),
+                "#OUTPUT_FOLDER#": json.dumps(str(project.output_folder)),
                 "#INCLUDE_FILES#": json.dumps(include_files_list),
                 "#INCLUDE_FOLDERS#": json.dumps(include_folders_list),
                 "#PACKAGES#": json.dumps(packages),
@@ -347,17 +382,7 @@ class TemplateProcessor:
         """
         try:
             # Extract values from config with defaults
-            version = config.get("version", "1.0.0")
-            project_name = config.get("project_name", "MyProject")
-            project_description = config.get(
-                "project_description", "Project Description"
-            )
-            company_name = config.get("company_name", "Company Name")
-            author = config.get("author", "Author Name")
-            icon = config.get("icon", "icon.ico")
-            main_file = config.get("main_file", "main.py")
-            version_file = config.get("version_filename", "version_info.txt")
-            output_folder = config.get("output_folder", "dist")
+            project = TemplateProcessor._project_values(config)
 
             # Create include_files dict string representation
             include_files = config.get("include_files", {"files": [], "folders": []})
@@ -388,16 +413,16 @@ class TemplateProcessor:
                 "#CONSOLE#": bool(console),
                 "#COMPILER#": json.dumps(str(compiler)),
                 "#ZIP_NEEDED#": bool(config.get("zip_needed", True)),
-                "#VERSION#": json.dumps(str(version)),
-                "#PROJECT_NAME_RAW#": project_name,
-                "#PROJECT_NAME#": json.dumps(str(project_name)),
-                "#PROJECT_DESCRIPTION#": json.dumps(str(project_description)),
-                "#COMPANY_NAME#": json.dumps(str(company_name)),
-                "#AUTHOR#": json.dumps(str(author)),
-                "#ICON#": json.dumps(str(icon)),
-                "#MAIN_FILE#": json.dumps(str(main_file)),
-                "#VERSION_FILE#": json.dumps(str(version_file)),
-                "#OUTPUT_FOLDER#": json.dumps(str(output_folder)),
+                "#VERSION#": json.dumps(str(project.version)),
+                "#PROJECT_NAME_RAW#": project.project_name,
+                "#PROJECT_NAME#": json.dumps(str(project.project_name)),
+                "#PROJECT_DESCRIPTION#": json.dumps(str(project.project_description)),
+                _COMPANY_NAME_PLACEHOLDER: json.dumps(str(project.company_name)),
+                "#AUTHOR#": json.dumps(str(project.author)),
+                "#ICON#": json.dumps(str(project.icon)),
+                "#MAIN_FILE#": json.dumps(str(project.main_file)),
+                "#VERSION_FILE#": json.dumps(str(project.version_file)),
+                "#OUTPUT_FOLDER#": json.dumps(str(project.output_folder)),
                 "#INCLUDE_FILES#": include_files_str,
                 "#PACKAGES#": str(packages),
                 "#INCLUDES#": str(includes),

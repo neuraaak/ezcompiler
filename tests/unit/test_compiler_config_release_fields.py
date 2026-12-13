@@ -8,7 +8,7 @@ from ezcompiler.shared import CompilerConfig
 from ezcompiler.shared.exceptions import ConfigurationError
 
 
-@pytest.fixture()
+@pytest.fixture
 def main_file(tmp_path: Path) -> Path:
     f = tmp_path / "main.py"
     f.write_text("# main", encoding="utf-8")
@@ -284,8 +284,9 @@ def _raw(main_file: Path, **upload_overrides) -> dict:
 def test_from_dict_raises_on_removed_upload_keys(
     main_file: Path, removed_key: str
 ) -> None:
+    raw = _raw(main_file, **{removed_key: "anything"})
     with pytest.raises(ConfigurationError):
-        CompilerConfig.from_dict(_raw(main_file, **{removed_key: "anything"}))
+        CompilerConfig.from_dict(raw)
 
 
 @pytest.mark.parametrize(
@@ -301,8 +302,9 @@ def test_from_dict_raises_on_removed_release_keys(
 
 
 def test_from_dict_raises_on_upload_structure(main_file: Path) -> None:
+    raw = _raw(main_file, structure="disk")
     with pytest.raises(ConfigurationError, match="upload_structure"):
-        CompilerConfig.from_dict(_raw(main_file, structure="disk"))
+        CompilerConfig.from_dict(raw)
 
 
 def test_should_reject_a_key_placed_outside_its_section(main_file: Path) -> None:

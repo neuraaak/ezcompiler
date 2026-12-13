@@ -238,13 +238,15 @@ def test_status_should_read_a_naive_expiry_as_utc(tmp_path: Path) -> None:
 def test_status_should_refuse_malformed_targets(tmp_path: Path, targets: Any) -> None:
     _write_meta(tmp_path, expires="2030-01-01T00:00:00Z", targets=targets)
 
+    cfg = _cfg(tmp_path)
     with pytest.raises(ReleaseError, match="[Uu]nreadable"):
-        TufService.status(_cfg(tmp_path))
+        TufService.status(cfg)
 
 
 def test_status_should_refuse_an_uninitialized_tree(tmp_path: Path) -> None:
+    cfg = _cfg(tmp_path)
     with pytest.raises(ReleaseError, match="tuf init"):
-        TufService.status(_cfg(tmp_path))
+        TufService.status(cfg)
 
 
 def test_status_should_refuse_an_unreadable_metadata_file(tmp_path: Path) -> None:
@@ -252,8 +254,9 @@ def test_status_should_refuse_an_unreadable_metadata_file(tmp_path: Path) -> Non
     meta.mkdir(parents=True)
     (meta / "root.json").write_text("{broken", encoding="utf-8")
 
+    cfg = _cfg(tmp_path)
     with pytest.raises(ReleaseError, match="root.json"):
-        TufService.status(_cfg(tmp_path))
+        TufService.status(cfg)
 
 
 # ------------------------------------------------

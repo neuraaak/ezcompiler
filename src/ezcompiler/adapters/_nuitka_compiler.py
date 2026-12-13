@@ -18,9 +18,9 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
-import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 # Local imports
 from ..shared import CompilerConfig
@@ -94,100 +94,112 @@ class NuitkaCompiler(BaseCompiler):
             onefile = CompilerUtils.resolve_onefile_mode(self._config.compiler_options)
             self._zip_needed = not onefile
 
-            # Build Nuitka command
-            output_dir = str(self._config.output_folder)
-            output_name = self._config.project_name
-            cmd = [
-                sys.executable,
-                "-m",
-                "nuitka",
-                self._config.main_file,
-                "--assume-yes-for-downloads",
-                "--remove-output",
-                f"--output-dir={output_dir}",
-                f"--output-filename={output_name}",
-            ]
-
-            if onefile:
-                cmd.append("--onefile")
-            else:
-                cmd.append("--standalone")
-
-            # Windows: use MSVC backend (MinGW64 not supported on Python 3.13+)
-            if sys.platform == "win32":
-                cmd.append("--msvc=latest")
-                if not console:
-                    cmd.append("--windows-disable-console")
-
-            # Icon support
-            if self._config.icon:
-                cmd.append(f"--windows-icon-from-ico={self._config.icon}")
-
-            # Include data files
-            for file in self._config.include_files.get("files", []):
-                cmd.append(f"--include-data-file={file}={Path(file).name}")
-
-            for folder in self._config.include_files.get("folders", []):
-                cmd.append(f"--include-data-dir={folder}={folder}")
-
-            # Include packages and modules (both use --include-module to avoid
-            # crashes with stdlib built-in modules that have no __path__)
-            for mod in self._config.packages + self._config.includes:
-                cmd.append(f"--include-module={mod}")
-
-            # Exclude modules
-            for mod in self._config.excludes:
-                cmd.append(f"--nofollow-import-to={mod}")
-
-            # Windows metadata
-            if sys.platform == "win32":
-                cmd.append(f"--product-name={self._config.project_name}")
-                cmd.append(f"--product-version={self._config.version}")
-                if self._config.company_name:
-                    cmd.append(f"--company-name={self._config.company_name}")
-                if self._config.project_description:
-                    cmd.append(f"--file-description={self._config.project_description}")
-
-            # Advanced options
-            if self._config.debug:
-                cmd.append("--debug")
-
-            # Add compiler-specific options from config.compiler_options
-            # Format: {"option-name": "value"} -> --option-name=value
-            #         {"option-flag": True} -> --option-flag
-            # The output mode is emitted above from the resolved value.
-            extra_options = CompilerUtils.without_mode_options(
-                self._config.compiler_options
-            )
-            if extra_options:
-                for key, value in extra_options.items():
-                    if isinstance(value, bool):
-                        if value:  # Only add if True
-                            cmd.append(f"--{key}")
-                    else:
-                        cmd.append(f"--{key}={value}")
+            cmd = self._build_command(console, onefile)
 
             # Run Nuitka
             self._run_compiler_process(cmd, "Nuitka")
 
-            # Flatten output: Nuitka --standalone creates a subfolder
-            # named "{main_stem}.dist" inside output-dir. Move its contents
-            # up to output_folder so the layout matches Cx_Freeze.
+            # Nuitka --standalone creates a subfolder named
+            # "{main_stem}.dist" inside output-dir.
             if not onefile:
                 main_stem = Path(self._config.main_file).stem
-                nested = self._config.output_folder / f"{main_stem}.dist"
-                if nested.is_dir():
-                    for item in nested.iterdir():
-                        dest = self._config.output_folder / item.name
-                        if dest.exists():
-                            if dest.is_dir():
-                                shutil.rmtree(dest)
-                            else:
-                                dest.unlink()
-                        shutil.move(str(item), str(dest))
-                    nested.rmdir()
+                self._flatten_output(self._config.output_folder / f"{main_stem}.dist")
 
         except Exception as e:
             if isinstance(e, CompilationError):
                 raise
             raise CompilationError(f"Nuitka compilation failed: {str(e)}") from e
+
+    # ////////////////////////////////////////////////
+    # COMMAND BUILDING
+    # ////////////////////////////////////////////////
+
+    def _build_command(self, console: bool, onefile: bool) -> list[str]:
+        """Build the full Nuitka command line."""
+        from ..utils._compiler_utils import CompilerUtils
+
+        config = self._config
+        cmd = [
+            sys.executable,
+            "-m",
+            "nuitka",
+            config.main_file,
+            "--assume-yes-for-downloads",
+            "--remove-output",
+            f"--output-dir={config.output_folder}",
+            f"--output-filename={config.project_name}",
+            "--onefile" if onefile else "--standalone",
+        ]
+
+        # Windows: use MSVC backend (MinGW64 not supported on Python 3.13+)
+        if sys.platform == "win32":
+            cmd.append("--msvc=latest")
+            if not console:
+                cmd.append("--windows-disable-console")
+
+        # Icon support
+        if config.icon:
+            cmd.append(f"--windows-icon-from-ico={config.icon}")
+
+        # Include data files
+        cmd.extend(
+            f"--include-data-file={file}={Path(file).name}"
+            for file in config.include_files.get("files", [])
+        )
+        cmd.extend(
+            f"--include-data-dir={folder}={folder}"
+            for folder in config.include_files.get("folders", [])
+        )
+
+        # Include packages and modules (both use --include-module to avoid
+        # crashes with stdlib built-in modules that have no __path__)
+        cmd.extend(
+            f"--include-module={mod}" for mod in config.packages + config.includes
+        )
+
+        # Exclude modules
+        cmd.extend(f"--nofollow-import-to={mod}" for mod in config.excludes)
+
+        if sys.platform == "win32":
+            cmd.extend(self._windows_metadata_args())
+
+        # Advanced options
+        if config.debug:
+            cmd.append("--debug")
+
+        # The output mode is emitted above from the resolved value.
+        cmd.extend(
+            self._extra_option_args(
+                CompilerUtils.without_mode_options(config.compiler_options)
+            )
+        )
+        return cmd
+
+    def _windows_metadata_args(self) -> list[str]:
+        """Return the Windows version-resource flags."""
+        config = self._config
+        args = [
+            f"--product-name={config.project_name}",
+            f"--product-version={config.version}",
+        ]
+        if config.company_name:
+            args.append(f"--company-name={config.company_name}")
+        if config.project_description:
+            args.append(f"--file-description={config.project_description}")
+        return args
+
+    @staticmethod
+    def _extra_option_args(options: dict[str, Any]) -> list[str]:
+        """Format compiler_options as Nuitka flags.
+
+        ``{"option-name": "value"}`` gives ``--option-name=value`` and
+        ``{"option-flag": True}`` gives ``--option-flag`` (False is dropped).
+        """
+        args: list[str] = []
+        for key, value in options.items():
+            if isinstance(value, bool):
+                if value:
+                    args.append(f"--{key}")
+            else:
+                args.append(f"--{key}={value}")
+        return args

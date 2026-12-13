@@ -39,6 +39,12 @@ from .value_validators import (
 )
 
 # ///////////////////////////////////////////////////////////////
+# CONSTANTS
+# ///////////////////////////////////////////////////////////////
+
+_NOT_A_DICT = "Data must be a dictionary"
+
+# ///////////////////////////////////////////////////////////////
 # FUNCTIONS
 # ///////////////////////////////////////////////////////////////
 
@@ -63,7 +69,7 @@ def validate_required_fields(data: dict[str, Any], required_fields: list[str]) -
         RequiredFieldError: Missing required fields: age
     """
     if not isinstance(data, dict):
-        raise TypeError("Data must be a dictionary")
+        raise TypeError(_NOT_A_DICT)
 
     missing_fields = []
     for field in required_fields:
@@ -96,7 +102,7 @@ def validate_field_types(data: dict[str, Any], field_types: dict[str, type]) -> 
         TypeValidationError: Field 'age' must be of type int, got str
     """
     if not isinstance(data, dict):
-        raise TypeError("Data must be a dictionary")
+        raise TypeError(_NOT_A_DICT)
 
     for field, expected_type in field_types.items():
         if (
@@ -188,7 +194,7 @@ def validate_dict_schema(
         >>> validate_dict_schema(data, schema)
     """
     if not isinstance(data, dict):
-        raise SchemaValidationError("Data must be a dictionary")
+        raise SchemaValidationError(_NOT_A_DICT)
 
     for field_name, field_schema in schema.items():
         value = data.get(field_name)
@@ -198,35 +204,38 @@ def validate_dict_schema(
             raise SchemaValidationError(f"Field '{field_name}' is required")
 
         # Skip validation for None optional fields
-        if value is None:
-            continue
+        if value is not None:
+            _validate_field(value, field_schema, field_name)
 
-        # Check not empty
-        if not field_schema.get("empty", True):
-            validate_not_empty(value, field_name)
 
-        # Check type
-        if "type" in field_schema:
-            validate_type(value, field_schema["type"], field_name)
+def _validate_field(value: Any, field_schema: dict[str, Any], field_name: str) -> None:
+    """Apply every rule of ``field_schema`` to a present field value."""
+    # Check not empty
+    if not field_schema.get("empty", True):
+        validate_not_empty(value, field_name)
 
-        # Check choices
-        if "choices" in field_schema:
-            validate_one_of(value, field_schema["choices"], field_name)
+    # Check type
+    if "type" in field_schema:
+        validate_type(value, field_schema["type"], field_name)
 
-        # Check length (for strings/lists)
-        if isinstance(value, (str, list)):
-            min_len = field_schema.get("min_length")
-            max_len = field_schema.get("max_length")
-            if min_len is not None or max_len is not None:
-                validate_length(value, min_len, max_len, field_name)
+    # Check choices
+    if "choices" in field_schema:
+        validate_one_of(value, field_schema["choices"], field_name)
 
-        # Check numeric range
-        if isinstance(value, (int, float)):
-            min_val = field_schema.get("min_value")
-            max_val = field_schema.get("max_value")
-            if min_val is not None or max_val is not None:
-                validate_value_in_range(value, min_val, max_val, field_name)
+    # Check length (for strings/lists)
+    if isinstance(value, (str, list)):
+        min_len = field_schema.get("min_length")
+        max_len = field_schema.get("max_length")
+        if min_len is not None or max_len is not None:
+            validate_length(value, min_len, max_len, field_name)
 
-        # Check pattern (for strings)
-        if isinstance(value, str) and "pattern" in field_schema:
-            validate_pattern(value, field_schema["pattern"], field_name)
+    # Check numeric range
+    if isinstance(value, (int, float)):
+        min_val = field_schema.get("min_value")
+        max_val = field_schema.get("max_value")
+        if min_val is not None or max_val is not None:
+            validate_value_in_range(value, min_val, max_val, field_name)
+
+    # Check pattern (for strings)
+    if isinstance(value, str) and "pattern" in field_schema:
+        validate_pattern(value, field_schema["pattern"], field_name)

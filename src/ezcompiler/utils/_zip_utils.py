@@ -108,31 +108,40 @@ class ZipUtils:
                         progress_callback(str(source), 100)
 
                 elif source.is_dir():
-                    # Add directory recursively with progress tracking
-                    total_files = sum(1 for _ in source.rglob("*") if _.is_file())
-                    processed_files = 0
-
-                    for file_path in source.rglob("*"):
-                        if file_path.is_file():
-                            # Skip hidden files if not requested
-                            if not include_hidden and ZipUtils._is_hidden_file(
-                                file_path
-                            ):
-                                continue
-
-                            # Calculate relative path for archive
-                            arcname = file_path.relative_to(source)
-                            zipf.write(file_path, arcname)
-
-                            processed_files += 1
-                            if progress_callback:
-                                progress = int((processed_files / total_files) * 100)
-                                progress_callback(str(file_path), progress)
+                    ZipUtils._write_directory(
+                        zipf, source, include_hidden, progress_callback
+                    )
 
         except Exception as e:
             raise ZipCreationError(
                 f"Failed to create ZIP archive {output_path}: {e}"
             ) from e
+
+    @staticmethod
+    def _write_directory(
+        zipf: zipfile.ZipFile,
+        source: Path,
+        include_hidden: bool,
+        progress_callback: Callable[[str, int], None] | None,
+    ) -> None:
+        """Add a directory recursively to ``zipf``, reporting progress."""
+        total_files = sum(1 for _ in source.rglob("*") if _.is_file())
+        processed_files = 0
+
+        for file_path in source.rglob("*"):
+            if not file_path.is_file():
+                continue
+            # Skip hidden files if not requested
+            if not include_hidden and ZipUtils._is_hidden_file(file_path):
+                continue
+
+            # Calculate relative path for archive
+            zipf.write(file_path, file_path.relative_to(source))
+
+            processed_files += 1
+            if progress_callback:
+                progress = int((processed_files / total_files) * 100)
+                progress_callback(str(file_path), progress)
 
     # ////////////////////////////////////////////////
     # ARCHIVE EXTRACTION METHODS

@@ -49,7 +49,6 @@ from ..shared import CompilationResult, CompilerConfig, ReleasePreflight
 from ..shared.exceptions import (
     CompilationError,
     ConfigurationError,
-    InstallerError,
     ReleaseError,
     SigningKeyError,
     TemplateError,
@@ -896,9 +895,6 @@ class EzCompiler:
             ),
         )
 
-        current_phase = "version"
-        pipeline_error: Exception | None = None
-
         progress = self._printer.wizard.dynamic_layered_progress(stages)
         if progress is None:
             raise ConfigurationError(
@@ -907,116 +903,30 @@ class EzCompiler:
                 "run_pipeline()."
             )
 
+        pipeline_error: Exception | None = None
         with progress as dlp:
-            try:
-                if skip_build:
-                    # Resume from a previous build: no version file, no compile
-                    current_phase = "compile"
-                    dlp.update_layer("compile", 0, "Checking existing build...")
-                    self._compiler_service, self._compilation_result = (
-                        self._pipeline_service.reuse_build(
-                            config=self._config,
-                            compiler=compiler,
-                        )
-                    )
-                    self._logger.info(
-                        f"Reusing existing build in {self._config.output_folder}"
-                    )
-                    dlp.complete_layer("compile")
-                else:
-                    # Version file
-                    current_phase = "version"
-                    dlp.update_layer("version", 0, "Processing template...")
-                    config_dict = self._config.to_dict()
-                    version_file_path = Path(self._config.version_filename)
-                    self._template_service.generate_version_file(
-                        config_dict, version_file_path
-                    )
-                    self._logger.info(_MSG_VERSION_OK)
-                    dlp.complete_layer("version")
-
-                    # Compilation
-                    current_phase = "compile"
-                    dlp.update_layer("compile", 0, "Initializing compiler...")
-                    self._compiler_service, self._compilation_result = (
-                        self._pipeline_service.compile_project(
-                            config=self._config,
-                            console=console,
-                            compiler=compiler,
-                        )
-                    )
-                    self._logger.info(_MSG_COMPILED_OK)
-                    dlp.complete_layer("compile")
-
-                # ZIP
-                zip_needed = (
-                    self._compilation_result.zip_needed
-                    if self._compilation_result
-                    else True
+            # Ordered (phase, step) pairs: the phase names the progress layer
+            # an error is reported on.
+            steps: list[tuple[str, Callable[[], None]]] = []
+            if skip_build:
+                steps.append(("compile", lambda: self._reuse_build_step(dlp, compiler)))
+            else:
+                steps.append(("version", lambda: self._version_step(dlp)))
+                steps.append(
+                    ("compile", lambda: self._compile_step(dlp, console, compiler))
                 )
-                if should_zip:
-                    if zip_needed:
-                        current_phase = "zip"
+            if should_zip:
+                steps.append(("zip", lambda: self._zip_step(dlp)))
+            if should_installer:
+                steps.append(("installer", lambda: self._installer_step(dlp)))
+            if should_release:
+                steps.append(("release", lambda: self._release_step(dlp, required)))
 
-                        def _zip_cb(filename: str, progress: int) -> None:
-                            """Update progress display during ZIP file creation.
-
-                            Args:
-                                filename: The name of the file being compressed.
-                                progress: The current progress percentage (0-100).
-                            """
-                            dlp.update_layer("zip", progress, Path(filename).name)
-
-                        self._pipeline_service.zip_artifact(
-                            config=self._config,
-                            compiler_service=self._compiler_service,
-                            compilation_result=self._compilation_result,
-                            progress_callback=_zip_cb,
-                        )
-                        self._logger.info(_MSG_ZIP_OK)
-                        dlp.complete_layer("zip")
-                    else:
-                        # Stage was added but not needed at runtime
-                        dlp.update_layer("zip", 0, "Skipped (not needed)")
-                        dlp.complete_layer("zip")
-
-                # Installer (Inno Setup setup.exe for first deployment)
-                if should_installer:
-                    current_phase = "installer"
-                    dlp.update_layer("installer", 0, "Building installer...")
-                    installer_path = self._pipeline_service.build_installer(
-                        config=self._config,
-                        compilation_result=self._compilation_result,
-                    )
-                    self._logger.info(f"Installer built: {installer_path}")
-                    dlp.complete_layer("installer")
-
-                # Release (build the local TUF tree; upload is a separate step)
-                if should_release:
-                    current_phase = "release"
-                    dlp.update_layer("release", 0, "Signing bundle...")
-                    repository_path = self._pipeline_service.release_artifact(
-                        config=self._config,
-                        compilation_result=self._compilation_result,
-                        required=required,
-                    )
-                    self._logger.info(f"TUF release built: {repository_path}")
-                    dlp.complete_layer("release")
-
-            except (
-                ConfigurationError,
-                CompilationError,
-                TemplateError,
-                VersionError,
-                UploadError,
-                ZipError,
-                ReleaseError,
-                SigningKeyError,
-                InstallerError,
-            ) as e:
-                dlp.handle_error(current_phase, str(e))
-                dlp.emergency_stop(str(e))
-                pipeline_error = e
+            current_phase = steps[0][0]
+            try:
+                for phase, step in steps:
+                    current_phase = phase
+                    step()
             except Exception as e:
                 dlp.handle_error(current_phase, str(e))
                 dlp.emergency_stop(str(e))
@@ -1029,6 +939,93 @@ class EzCompiler:
 
         self._printer.success("Build pipeline finished")
         self._logger.info("Build pipeline finished")
+
+    # ////////////////////////////////////////////////
+    # PIPELINE STEPS
+    # ////////////////////////////////////////////////
+
+    def _reuse_build_step(self, dlp: Any, compiler: str | None) -> None:
+        """Resume from a previous build: no version file, no compile."""
+        config = cast("CompilerConfig", self._config)
+        dlp.update_layer("compile", 0, "Checking existing build...")
+        self._compiler_service, self._compilation_result = (
+            self._pipeline_service.reuse_build(config=config, compiler=compiler)
+        )
+        self._logger.info(f"Reusing existing build in {config.output_folder}")
+        dlp.complete_layer("compile")
+
+    def _version_step(self, dlp: Any) -> None:
+        """Generate the version file from the project configuration."""
+        config = cast("CompilerConfig", self._config)
+        dlp.update_layer("version", 0, "Processing template...")
+        self._template_service.generate_version_file(
+            config.to_dict(), Path(config.version_filename)
+        )
+        self._logger.info(_MSG_VERSION_OK)
+        dlp.complete_layer("version")
+
+    def _compile_step(self, dlp: Any, console: bool, compiler: str | None) -> None:
+        """Compile the project."""
+        dlp.update_layer("compile", 0, "Initializing compiler...")
+        self._compiler_service, self._compilation_result = (
+            self._pipeline_service.compile_project(
+                config=cast("CompilerConfig", self._config),
+                console=console,
+                compiler=compiler,
+            )
+        )
+        self._logger.info(_MSG_COMPILED_OK)
+        dlp.complete_layer("compile")
+
+    def _zip_step(self, dlp: Any) -> None:
+        """Create the ZIP archive, or mark the stage skipped when not needed."""
+        zip_needed = (
+            self._compilation_result.zip_needed if self._compilation_result else True
+        )
+        if not zip_needed:
+            # Stage was added but not needed at runtime
+            dlp.update_layer("zip", 0, "Skipped (not needed)")
+            dlp.complete_layer("zip")
+            return
+
+        def _zip_cb(filename: str, progress: int) -> None:
+            """Update progress display during ZIP file creation.
+
+            Args:
+                filename: The name of the file being compressed.
+                progress: The current progress percentage (0-100).
+            """
+            dlp.update_layer("zip", progress, Path(filename).name)
+
+        self._pipeline_service.zip_artifact(
+            config=cast("CompilerConfig", self._config),
+            compiler_service=cast("CompilerService", self._compiler_service),
+            compilation_result=self._compilation_result,
+            progress_callback=_zip_cb,
+        )
+        self._logger.info(_MSG_ZIP_OK)
+        dlp.complete_layer("zip")
+
+    def _installer_step(self, dlp: Any) -> None:
+        """Build the Inno Setup installer (setup.exe for first deployment)."""
+        dlp.update_layer("installer", 0, "Building installer...")
+        installer_path = self._pipeline_service.build_installer(
+            config=cast("CompilerConfig", self._config),
+            compilation_result=self._compilation_result,
+        )
+        self._logger.info(f"Installer built: {installer_path}")
+        dlp.complete_layer("installer")
+
+    def _release_step(self, dlp: Any, required: bool) -> None:
+        """Build the local TUF tree; upload is a separate step."""
+        dlp.update_layer("release", 0, "Signing bundle...")
+        repository_path = self._pipeline_service.release_artifact(
+            config=cast("CompilerConfig", self._config),
+            compilation_result=self._compilation_result,
+            required=required,
+        )
+        self._logger.info(f"TUF release built: {repository_path}")
+        dlp.complete_layer("release")
 
     # ////////////////////////////////////////////////
     # PRIVATE HELPER METHODS

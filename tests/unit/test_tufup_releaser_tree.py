@@ -85,8 +85,9 @@ def test_remove_latest_should_allow_removing_the_only_version(
 def test_remove_latest_should_fail_when_nothing_to_remove(make_tuf_tree) -> None:
     repo_dir, keys_dir = make_tuf_tree([])
 
+    releaser = TufupReleaser({"keys_dir": keys_dir})
     with pytest.raises(ReleaseError, match="No version to withdraw"):
-        TufupReleaser({"keys_dir": keys_dir}).remove_latest("App", repo_dir, keys_dir)
+        releaser.remove_latest("App", repo_dir, keys_dir)
 
 
 def test_remove_latest_should_fail_without_keys(tmp_path: Path) -> None:

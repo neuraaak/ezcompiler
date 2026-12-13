@@ -20,6 +20,7 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
 import contextlib
+import shutil
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from pathlib import Path
@@ -272,6 +273,24 @@ class BaseCompiler(ABC):
         # Last resort: return last 5 non-empty lines
         non_empty = [line for line in lines if line.strip()]
         return "\n".join(non_empty[-5:]).strip()
+
+    def _flatten_output(self, nested: Path) -> None:
+        """Move the contents of ``nested`` up into ``output_folder``.
+
+        PyInstaller ``--onedir`` and Nuitka ``--standalone`` build into a
+        subfolder of the output directory: flattening it gives every
+        compiler the Cx_Freeze layout. An existing entry is replaced.
+        """
+        if not nested.is_dir():
+            return
+        for item in nested.iterdir():
+            dest = self._config.output_folder / item.name
+            if dest.is_dir():
+                shutil.rmtree(dest)
+            elif dest.exists():
+                dest.unlink()
+            shutil.move(str(item), str(dest))
+        nested.rmdir()
 
     def _get_include_files_data(self) -> list[str]:
         """

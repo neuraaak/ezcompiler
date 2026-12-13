@@ -8,7 +8,7 @@ from ezcompiler.services.updater_service import UpdaterService
 from ezcompiler.shared import CompilerConfig
 
 
-@pytest.fixture()
+@pytest.fixture
 def tuf_repo(tmp_path: Path) -> Path:
     meta = tmp_path / "repo" / "metadata"
     meta.mkdir(parents=True)
@@ -17,7 +17,7 @@ def tuf_repo(tmp_path: Path) -> Path:
     return tmp_path / "repo"
 
 
-@pytest.fixture()
+@pytest.fixture
 def cfg(tmp_path: Path, tuf_repo: Path) -> CompilerConfig:
     main = tmp_path / "main.py"
     main.write_text("# main", encoding="utf-8")

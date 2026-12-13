@@ -11,7 +11,7 @@ from ezcompiler.interfaces.python_api import EzCompiler
 from ezcompiler.shared.exceptions import SigningKeyError
 
 
-@pytest.fixture()
+@pytest.fixture
 def cfg(tmp_path: Path) -> CompilerConfig:
     main = tmp_path / "main.py"
     main.write_text("# main", encoding="utf-8")
@@ -114,8 +114,9 @@ def test_run_pipeline_preflight_raises_before_compile_when_keys_missing(
         lambda *_a, **_kw: compile_called.append(True),
     )
 
+    compiler = EzCompiler(cfg)
     with pytest.raises(SigningKeyError, match="ezcompiler tuf init"):
-        EzCompiler(cfg).run_pipeline()
+        compiler.run_pipeline()
 
     assert compile_called == [], "compile_project must NOT be called before pre-flight"
 
@@ -137,8 +138,9 @@ def test_run_pipeline_preflight_refuses_a_withdrawn_version_before_compile(
         lambda *_a, **_kw: compile_called.append(True),
     )
 
+    compiler = EzCompiler(cfg)
     with pytest.raises(ReleaseError, match="withdrawn"):
-        EzCompiler(cfg).run_pipeline()
+        compiler.run_pipeline()
 
     assert compile_called == [], "compile_project must NOT run for a withdrawn version"
 
@@ -249,5 +251,6 @@ def test_run_pipeline_should_refuse_required_without_release_stage(
     from ezcompiler.shared.exceptions import ConfigurationError
 
     cfg = _make_cfg(tmp_path, tuf_enabled=skip_release)
+    compiler = EzCompiler(config=cfg)
     with pytest.raises(ConfigurationError, match="required"):
-        EzCompiler(config=cfg).run_pipeline(skip_release=skip_release, required=True)
+        compiler.run_pipeline(skip_release=skip_release, required=True)

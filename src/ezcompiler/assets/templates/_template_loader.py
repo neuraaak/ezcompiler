@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 # Local imports
+from ...shared.exceptions.utils import TemplateProcessingError
 from ...utils import TemplateProcessor
 
 # ///////////////////////////////////////////////////////////////
@@ -267,8 +268,8 @@ class TemplateLoader:
             output_path: Path where to save the file
 
         Raises:
-            ValueError: If template_type is unknown
-            Exception: If generation fails
+            TemplateProcessingError: If template_type is unknown or
+                generation fails
         """
         try:
             # Load the template
@@ -302,7 +303,9 @@ class TemplateLoader:
                 f.write(content)
 
         except Exception as e:
-            raise Exception(f"Failed to generate template with mockup: {e}") from e
+            raise TemplateProcessingError(
+                f"Failed to generate template with mockup: {e}"
+            ) from e
 
     def generate_raw_template(
         self, template_type: str, format_type: str, output_path: Path
@@ -319,7 +322,7 @@ class TemplateLoader:
             output_path: Path where to save the file
 
         Raises:
-            Exception: If generation fails
+            TemplateProcessingError: If generation fails
         """
         try:
             # Load the template
@@ -333,7 +336,9 @@ class TemplateLoader:
                 f.write(template)
 
         except Exception as e:
-            raise Exception(f"Failed to generate raw template: {e}") from e
+            raise TemplateProcessingError(
+                f"Failed to generate raw template: {e}"
+            ) from e
 
     # ////////////////////////////////////////////////
     # VALIDATION METHODS

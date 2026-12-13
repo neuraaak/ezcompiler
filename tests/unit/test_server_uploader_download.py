@@ -59,10 +59,9 @@ def test_download_rejects_path_traversal_target(mock_get, tmp_path):
 
     mock_get.side_effect = route
     local = tmp_path / "local"
+    uploader = ServerUploader({"server_url": "https://updates.example.com"})
     with pytest.raises(UploadError, match="Unsafe target name"):
-        ServerUploader({"server_url": "https://updates.example.com"}).download(
-            "https://updates.example.com", local
-        )
+        uploader.download("https://updates.example.com", local)
     assert not (tmp_path / "evil.txt").exists()
 
 

@@ -14,6 +14,12 @@ on:
 
 permissions: {}
 
+# Supply-chain hardening: every uv command runs with --no-build, so no
+# third-party build script executes during install. Nuitka (sdist only)
+# has no wheel and is the only package allowed to build from source.
+env:
+  UV_NO_BINARY_PACKAGE: nuitka
+
 jobs:
   install:
     name: Prime uv cache
@@ -29,4 +35,4 @@ jobs:
           enable-cache: true
       # `deploy` (mike, a git source that has to be built) is left out: only
       # the 04-docs deploy job installs it.
-      - run: uv sync --frozen --all-extras --all-groups --no-group deploy
+      - run: uv sync --frozen --no-build --all-extras --all-groups --no-group deploy

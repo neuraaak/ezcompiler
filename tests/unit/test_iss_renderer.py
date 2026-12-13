@@ -96,7 +96,8 @@ def test_resolve_app_id_differs_per_company() -> None:
 
 def test_resolve_app_id_is_braced_guid() -> None:
     app_id = resolve_app_id(None, "ACME", "MyApp")
-    assert app_id.startswith("{") and app_id.endswith("}")
+    assert app_id.startswith("{")
+    assert app_id.endswith("}")
     assert len(app_id) == 38
 
 

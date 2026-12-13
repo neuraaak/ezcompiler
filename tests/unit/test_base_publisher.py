@@ -34,11 +34,12 @@ class _Fake(BasePublisher):
 
 
 def test_should_raise_with_install_hint_when_cli_is_absent() -> None:
+    fake = _Fake()
     with (
         patch("shutil.which", return_value=None),
         pytest.raises(PublishCliError) as exc,
     ):
-        _Fake()._resolve_cli()
+        fake._resolve_cli()
     assert "faketool" in str(exc.value)
     assert "https://example.test/install" in str(exc.value)
 
@@ -93,13 +94,14 @@ def test_should_never_invoke_a_shell() -> None:
 
 
 def test_should_report_exit_code_without_exposing_stderr() -> None:
+    fake = _Fake()
     with (
         patch("shutil.which", return_value="C:\\bin\\faketool.exe"),
         patch("subprocess.run") as run,
     ):
         run.return_value = subprocess.CompletedProcess([], 2, "", "boom details")
         with pytest.raises(PublishCliError) as exc:
-            _Fake()._run_cli(["release", "create"], check=True)
+            fake._run_cli(["release", "create"], check=True)
     assert "boom details" not in str(exc.value)
     assert "faketool" in str(exc.value)
     assert "2" in str(exc.value)
@@ -118,13 +120,14 @@ def test_should_not_raise_when_check_is_false() -> None:
 
 def test_should_not_expose_token_from_arguments_or_stderr() -> None:
     token = "ghp_example_value_for_redaction"  # noqa: S105 - dummy test value
+    fake = _Fake()
     with (
         patch("shutil.which", return_value="C:\\bin\\faketool.exe"),
         patch("subprocess.run") as run,
     ):
         run.return_value = subprocess.CompletedProcess([], 1, "", f"failed: {token}")
         with pytest.raises(PublishCliError) as exc:
-            _Fake()._run_cli(["release", "create", token])
+            fake._run_cli(["release", "create", token])
     assert token not in str(exc.value)
     assert "failed:" not in str(exc.value)
 
@@ -153,25 +156,27 @@ def test_should_not_expose_token_in_auth_error() -> None:
     ],
 )
 def test_should_never_expose_arbitrary_cli_stderr(stderr: str, credential: str) -> None:
+    fake = _Fake()
     with (
         patch("shutil.which", return_value="C:\\bin\\faketool.exe"),
         patch("subprocess.run") as run,
-        pytest.raises(PublishCliError) as exc,
     ):
         run.return_value = subprocess.CompletedProcess([], 1, "", stderr)
-        _Fake()._run_cli(["release", "create"])
+        with pytest.raises(PublishCliError) as exc:
+            fake._run_cli(["release", "create"])
     assert stderr not in str(exc.value)
     assert credential not in str(exc.value)
     assert "faketool" in str(exc.value)
 
 
 def test_should_wrap_os_error_without_exposing_exception_text() -> None:
+    fake = _Fake()
     with (
         patch("shutil.which", return_value="C:\\bin\\faketool.exe"),
         patch("subprocess.run", side_effect=OSError("sensitive details")),
         pytest.raises(PublishCliError) as exc,
     ):
-        _Fake()._run_cli(["release", "create"])
+        fake._run_cli(["release", "create"])
     assert "sensitive details" not in str(exc.value)
     assert "faketool" in str(exc.value)
 
@@ -198,11 +203,12 @@ def test_should_raise_publish_cli_error_when_the_cli_times_out() -> None:
     expired = subprocess.TimeoutExpired(
         cmd=["faketool", "release", "create"], timeout=1, output="", stderr="token=abc"
     )
+    fake = _Fake()
     with (
         patch("shutil.which", return_value="C:\bin\faketool.exe"),
         patch("subprocess.run", side_effect=expired),
         pytest.raises(PublishCliError) as exc,
     ):
-        _Fake()._run_cli(["release", "create"], timeout=1)
+        fake._run_cli(["release", "create"], timeout=1)
     assert "token=abc" not in str(exc.value)
     assert "faketool" in str(exc.value)
