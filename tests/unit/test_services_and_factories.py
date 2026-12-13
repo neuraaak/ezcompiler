@@ -119,6 +119,34 @@ class TestConfigAndCompilerService:
         assert config.project_name == "JsonProject"
         assert config.version == "1.2.3"
 
+    def test_should_raise_when_explicit_pyproject_is_missing(self, temp_dir) -> None:
+        with pytest.raises(ConfigurationError, match="missing-pyproject.toml"):
+            ConfigService.load_config(
+                pyproject_path=temp_dir / "missing-pyproject.toml",
+                cli_overrides={"version": "1.0.0"},
+                search_dir=temp_dir,
+            )
+
+    def test_should_ignore_missing_discovered_pyproject(self, temp_dir) -> None:
+        merged = ConfigService.load_config(
+            cli_overrides={"version": "1.0.0"}, search_dir=temp_dir
+        )
+
+        assert merged == {"version": "1.0.0"}
+
+    def test_should_raise_when_explicit_config_root_is_not_a_mapping(
+        self, temp_dir
+    ) -> None:
+        config_file = temp_dir / "ezcompiler.json"
+        config_file.write_text("[]", encoding="utf-8")
+
+        with pytest.raises(ConfigurationError, match="ezcompiler.json"):
+            ConfigService.load_config(
+                config_path=config_file,
+                cli_overrides={"version": "1.0.0"},
+                search_dir=temp_dir,
+            )
+
     def test_should_raise_configuration_error_when_include_files_files_is_not_list(
         self, temp_dir
     ) -> None:
