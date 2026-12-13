@@ -107,7 +107,9 @@ jobs:
       matrix:
         # Windows is the product's target OS (AGENTS.md): path, argv-quoting
         # and file-locking regressions only show up there. Ubuntu stays the
-        # reference matrix for coverage.
+        # reference matrix for coverage and checks that the portable layers
+        # (config, ZIP, uploads, TUF) do not depend on Windows by accident.
+        # It is not a supported platform: the classifiers stay Windows-only.
         os: [ubuntu-24.04, windows-latest]
         python: ["3.13", "3.14", "3.15"]
     env:

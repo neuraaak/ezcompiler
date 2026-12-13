@@ -224,6 +224,9 @@ task runner has to be reachable from there.
 - **CI** runs the test matrix on `ubuntu-24.04` **and** `windows-latest` with
   `--all-extras`, and sets `EZCOMPILER_REQUIRE_EXTRAS=1` so a missing optional
   extra fails the collection instead of skipping the TUF/R2 tests silently.
+  Ubuntu is there for coverage and portability of the non-Windows layers, not
+  as a supported platform: keep the `Operating System :: Microsoft :: Windows`
+  classifier as the only OS one.
   `bandit` and `pip-audit` run in a dedicated `security` job, and `bandit` is
   also a pre-commit hook. One `pip-audit` ignore is documented in the workflow:
   `GHSA-qp9x-wp8f-qgjj` (python-tuf 4.0.0) cannot be fixed here because
