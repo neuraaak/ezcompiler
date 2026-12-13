@@ -247,6 +247,9 @@ class TestPipelineService:
         config = _build_config(temp_dir)
 
         mock_compiler_service = MagicMock(spec=CompilerService)
+        mock_compiler_service._zip_artifact.side_effect = (
+            lambda output_path, **_kwargs: Path(output_path).write_bytes(b"zip")
+        )
         mock_compilation_result = MagicMock()
         mock_compilation_result.zip_needed = True
 

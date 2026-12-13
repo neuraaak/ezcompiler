@@ -81,6 +81,7 @@ def test_release_dir_contains_no_private_key(tmp_path: Path) -> None:
     cfg.output_folder.mkdir(parents=True)
     # Un artefact au moins est requis : sans lui l'assemblage refuse.
     Path(cfg.zip_file_path).write_bytes(b"zip")
+    PipelineService.record_zip_identity(cfg)
 
     release = PipelineService.assemble_release_dir(cfg)
 

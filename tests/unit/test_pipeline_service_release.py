@@ -77,6 +77,7 @@ def test_assemble_release_dir_contains_only_zip(tmp_path: Path) -> None:
     zip_path = Path(cfg.zip_file_path)
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     zip_path.write_bytes(b"zip")
+    PipelineService.record_zip_identity(cfg)
 
     release = PipelineService.assemble_release_dir(cfg)
 
@@ -176,6 +177,7 @@ def test_release_artifact_returns_repository_path(
 def test_should_copy_the_zip_under_its_versioned_name(tmp_path: Path) -> None:
     cfg = _make_config(tmp_path, version="1.2.3", project_name="App")
     Path(cfg.zip_file_path).write_bytes(b"zip")
+    PipelineService.record_zip_identity(cfg)
 
     assets = PipelineService.stage_versioned_assets(cfg)
 
@@ -190,6 +192,7 @@ def test_should_accept_a_project_without_installer(tmp_path: Path) -> None:
     cfg = _make_config(tmp_path, version="1.2.3", project_name="App")
     cfg.installer.enabled = False
     Path(cfg.zip_file_path).write_bytes(b"zip")
+    PipelineService.record_zip_identity(cfg)
 
     assets = PipelineService.stage_versioned_assets(cfg)
 
@@ -201,6 +204,7 @@ def test_should_list_installer_first_then_zip(tmp_path: Path) -> None:
     cfg = _make_config(tmp_path, version="1.2.3", project_name="App")
     cfg.installer.enabled = True
     Path(cfg.zip_file_path).write_bytes(b"zip")
+    PipelineService.record_zip_identity(cfg)
     installer_dir = cfg.output_folder.parent / "installer"
     installer_dir.mkdir(parents=True, exist_ok=True)
     (installer_dir / "App-1.2.3-setup.exe").write_bytes(b"exe")
@@ -220,6 +224,7 @@ def test_should_raise_when_no_artifact_exists(tmp_path: Path) -> None:
 def test_should_be_idempotent(tmp_path: Path) -> None:
     cfg = _make_config(tmp_path, version="1.2.3", project_name="App")
     Path(cfg.zip_file_path).write_bytes(b"zip")
+    PipelineService.record_zip_identity(cfg)
 
     first = PipelineService.stage_versioned_assets(cfg)
     listing = sorted(p.name for p in first[0].parent.iterdir())
@@ -235,6 +240,7 @@ def test_should_raise_when_an_enabled_installer_is_missing(tmp_path: Path) -> No
     cfg = _make_config(tmp_path, version="1.2.3", project_name="App")
     cfg.installer.enabled = True
     Path(cfg.zip_file_path).write_bytes(b"zip")
+    PipelineService.record_zip_identity(cfg)
 
     with pytest.raises(ReleaseError, match="App-1.2.3-setup.exe"):
         PipelineService.stage_versioned_assets(cfg)
@@ -257,3 +263,55 @@ def test_release_artifact_should_forward_required(
     PipelineService.release_artifact(cfg, compilation_result=None, required=True)
 
     assert captured["required"] is True
+
+
+# ///////////////////////////////////////////////////////////////
+# ZIP build identity
+# ///////////////////////////////////////////////////////////////
+
+
+def test_should_record_the_identity_of_the_zip_it_builds(tmp_path: Path) -> None:
+    cfg = _make_config(tmp_path, version="1.2.3", project_name="App")
+
+    class _Service:
+        def _zip_artifact(self, output_path: str, progress_callback=None) -> None:
+            Path(output_path).write_bytes(b"fresh")
+
+    created = PipelineService().zip_artifact(cfg, _Service(), None)  # type: ignore[arg-type]
+
+    assert created is True
+    manifest = PipelineService.zip_manifest_path(cfg)
+    assert manifest.name == "App.zip.build.json"
+    assert '"version": "1.2.3"' in manifest.read_text(encoding="utf-8")
+    assert PipelineService.stage_versioned_assets(cfg)[0].read_bytes() == b"fresh"
+
+
+def test_should_refuse_a_zip_left_by_the_build_of_another_version(
+    tmp_path: Path,
+) -> None:
+    old = _make_config(tmp_path, version="1.0.0", project_name="App")
+    Path(old.zip_file_path).write_bytes(b"old build")
+    PipelineService.record_zip_identity(old)
+    new = _make_config(tmp_path, version="1.1.0", project_name="App")
+
+    with pytest.raises(ReleaseError, match=r"built for App 1\.0\.0, not App 1\.1\.0"):
+        PipelineService.stage_versioned_assets(new)
+    assert not (tmp_path / "App-1.1.0.zip").exists()
+
+
+def test_should_refuse_a_zip_without_build_record(tmp_path: Path) -> None:
+    cfg = _make_config(tmp_path, version="1.2.3", project_name="App")
+    Path(cfg.zip_file_path).write_bytes(b"unknown origin")
+
+    with pytest.raises(ReleaseError, match="no readable build record"):
+        PipelineService.assemble_release_dir(cfg)
+
+
+def test_should_refuse_a_zip_replaced_after_the_build(tmp_path: Path) -> None:
+    cfg = _make_config(tmp_path, version="1.2.3", project_name="App")
+    Path(cfg.zip_file_path).write_bytes(b"built")
+    PipelineService.record_zip_identity(cfg)
+    Path(cfg.zip_file_path).write_bytes(b"replaced")
+
+    with pytest.raises(ReleaseError, match="changed after the build"):
+        PipelineService.stage_versioned_assets(cfg)
