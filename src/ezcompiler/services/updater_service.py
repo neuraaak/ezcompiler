@@ -48,19 +48,15 @@ class UpdaterService:
 
         try:
             output_dir.mkdir(parents=True, exist_ok=True)
-            generated: list[Path] = []
-            generated.append(
+            return [
                 UpdaterService._render_template(
                     "settings", config, update_url, output_dir
-                )
-            )
-            generated.append(
+                ),
                 UpdaterService._render_template(
                     "update", config, update_url, output_dir
-                )
-            )
-            generated.append(UpdaterService._copy_root_json(config, output_dir))
-            return generated
+                ),
+                UpdaterService._copy_root_json(config, output_dir),
+            ]
         except (UpdaterConfigError, UpdaterGenerationError):
             raise
         except Exception as exc:

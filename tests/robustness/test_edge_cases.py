@@ -44,6 +44,5 @@ class TestEdgeCases:
     def test_should_expose_attributes_when_ezcompiler_is_instantiated(self) -> None:
         """Test that EzCompiler attributes are accessible."""
         compiler = EzCompiler()
-        _ = compiler.logger
-        _ = compiler.printer
-        assert True
+        assert compiler.logger is not None
+        assert compiler.printer is not None
