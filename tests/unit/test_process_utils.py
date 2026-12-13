@@ -69,6 +69,7 @@ class TestRunBounded:
                 import sys
                 for i in range(500):
                     print(f"line {i}")
+                sys.stdout.flush()  # stdout is block-buffered into a file
                 print("boom", file=sys.stderr)
                 """
             ),
