@@ -35,6 +35,7 @@ excludes:
 compilation:
   console: #CONSOLE#
   compiler: #COMPILER#  # "Cx_Freeze", "PyInstaller", or "Nuitka"
+  # compile_timeout: 3600  # seconds before the compiler is stopped, 0 = no limit
 
 # Compiler-specific options
 # Only the section matching 'compiler' above is used; other sections

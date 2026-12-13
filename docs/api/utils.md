@@ -16,6 +16,7 @@ The utils layer provides reusable utilities for file management, configuration p
         CompilerUtils,
         UploaderUtils,
         ZipUtils,
+        ProcessUtils,
     )
     ```
 
@@ -58,6 +59,16 @@ Utilities for compiler-specific operations.
 Utilities for upload operations.
 
 ::: ezcompiler.utils.UploaderUtils
+
+---
+
+## Process utilities
+
+Runs a compiler with a deadline and its output streamed to a log file.
+
+::: ezcompiler.utils.ProcessUtils
+
+::: ezcompiler.utils.BoundedRunResult
 
 ---
 

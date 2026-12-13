@@ -14,11 +14,31 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
+from pathlib import Path
+
 from ezcompiler.adapters import BaseCompiler
 from ezcompiler.adapters._cx_freeze_compiler import CxFreezeCompiler
 from ezcompiler.adapters._nuitka_compiler import NuitkaCompiler
 from ezcompiler.adapters._pyinstaller_compiler import PyInstallerCompiler
 from ezcompiler.shared import CompilerConfig
+from ezcompiler.utils import BoundedRunResult, ProcessUtils
+
+# ///////////////////////////////////////////////////////////////
+# HELPERS
+# ///////////////////////////////////////////////////////////////
+
+
+def _capture_compiler_cmd(monkeypatch, captured: list[list[str]]) -> None:
+    """Replace the bounded runner with a stub that records the command."""
+
+    def fake_run_bounded(cmd, **_kwargs) -> BoundedRunResult:
+        captured.append(list(cmd))
+        return BoundedRunResult(
+            returncode=0, timed_out=False, tail="", log_path=Path("never-created.log")
+        )
+
+    monkeypatch.setattr(ProcessUtils, "run_bounded", staticmethod(fake_run_bounded))
+
 
 # ///////////////////////////////////////////////////////////////
 # TESTS - COMPILER IMPORTS
@@ -238,20 +258,12 @@ class TestPyInstallerCompilerOptions:
         )
 
         captured: list[list[str]] = []
-        import subprocess
 
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda cmd, **_kwargs: (
-                captured.append(cmd)
-                or type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})()
-            ),
-        )
+        _capture_compiler_cmd(monkeypatch, captured)
 
         compiler.compile()
 
-        assert captured, "subprocess.run was not called"
+        assert captured, "the compiler was not run"
         cmd = captured[0]
         assert "--collect-all=webview" in cmd
         assert "--collect-all=fastexcel" in cmd
@@ -264,16 +276,8 @@ class TestPyInstallerCompilerOptions:
         compiler = self._make_compiler(temp_dir, {"strip": True})
 
         captured: list[list[str]] = []
-        import subprocess
 
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda cmd, **_kwargs: (
-                captured.append(cmd)
-                or type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})()
-            ),
-        )
+        _capture_compiler_cmd(monkeypatch, captured)
 
         compiler.compile()
 
@@ -288,16 +292,8 @@ class TestPyInstallerCompilerOptions:
         compiler = self._make_compiler(temp_dir, {"strip": False})
 
         captured: list[list[str]] = []
-        import subprocess
 
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda cmd, **_kwargs: (
-                captured.append(cmd)
-                or type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})()
-            ),
-        )
+        _capture_compiler_cmd(monkeypatch, captured)
 
         compiler.compile()
 
@@ -311,16 +307,8 @@ class TestPyInstallerCompilerOptions:
         compiler = self._make_compiler(temp_dir, {"log-level": "WARN"})
 
         captured: list[list[str]] = []
-        import subprocess
 
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda cmd, **_kwargs: (
-                captured.append(cmd)
-                or type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})()
-            ),
-        )
+        _capture_compiler_cmd(monkeypatch, captured)
 
         compiler.compile()
 
@@ -337,7 +325,6 @@ class TestOnefileModeResolution:
     """compiler_options.onefile drives arguments, layout and ZIP alike."""
 
     def _run(self, temp_dir, monkeypatch, compiler_cls, compiler_options: dict):
-        import subprocess
         import sys
 
         monkeypatch.setattr(sys, "argv", ["ezcompiler"])
@@ -353,14 +340,7 @@ class TestOnefileModeResolution:
         )
         compiler = compiler_cls(config)
         captured: list[list[str]] = []
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda cmd, **_kwargs: (
-                captured.append(cmd)
-                or type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})()
-            ),
-        )
+        _capture_compiler_cmd(monkeypatch, captured)
         compiler.compile()
         return captured[0], compiler
 
