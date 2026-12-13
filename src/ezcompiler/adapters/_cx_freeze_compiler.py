@@ -22,7 +22,6 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
 import json
-import subprocess  # nosec B404 - cœur d'un outil de compilation ; cmd interne, jamais shell=True
 import sys
 import tempfile
 from pathlib import Path
@@ -248,19 +247,12 @@ with warnings.catch_warnings():
             with open(script_fd, "w", encoding="utf-8") as f:
                 f.write(self._SETUP_SCRIPT)
 
-            # Run cx_Freeze in subprocess with captured output
-            result = subprocess.run(  # noqa: S603  # nosec B603 - args as a list, controlled inputs (dev config), no shell
+            # Run cx_Freeze in subprocess, output streamed to a log file
+            self._run_compiler_process(
                 [sys.executable, str(script_file), str(config_file)],
-                check=False,
-                capture_output=True,
-                text=True,
-                cwd=str(project_dir),
+                "Cx_Freeze",
+                cwd=project_dir,
             )
-
-            if result.returncode != 0:
-                raw_output = result.stderr or result.stdout
-                error_detail = self._extract_error_summary(raw_output)
-                raise CompilationError(f"Cx_Freeze compilation failed: {error_detail}")
 
         finally:
             script_file.unlink(missing_ok=True)

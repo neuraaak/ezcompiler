@@ -13,6 +13,7 @@ packaging, and distribution.
 
 from __future__ import annotations
 
+import math
 import re
 
 # ///////////////////////////////////////////////////////////////
@@ -49,7 +50,7 @@ COMPILER_SECTION_KEYS: dict[str, str] = {
 # section and a key present in two sections is resolved by the merge order.
 # 'installer' is not listed here — it stays a sub-object (InstallerConfig).
 SECTION_SCHEMA: dict[str, frozenset[str]] = {
-    "compilation": frozenset({"console", "compiler"}),
+    "compilation": frozenset({"console", "compiler", "compile_timeout"}),
     "upload": frozenset(
         {
             "repo_destination",
@@ -86,6 +87,10 @@ REMOVED_KEYS: dict[str, str] = {
     "compilation result.",
 }
 
+# Default deadline of one compiler run, in seconds. Generous enough for a
+# large Nuitka build, short enough to stop a build that hangs. 0 disables it.
+DEFAULT_COMPILE_TIMEOUT_SECONDS = 3600
+
 _OWNER_REPO_RE = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
 
 # ///////////////////////////////////////////////////////////////
@@ -119,6 +124,9 @@ class CompilerConfig:
         excludes: List of modules to exclude
         console: Show console window in compiled app (default: True)
         compiler: Compiler to use - "" (unset -> prompt), "Cx_Freeze", "PyInstaller", "Nuitka"
+        compile_timeout: Deadline of the compiler run in seconds; the
+            compiler and its child processes are stopped when it expires.
+            0 disables it (default: 3600)
         repo_destination: TUF repo upload backend - "disk" | "server" | "r2"
         release_destination: Release asset destination - disk, server, r2,
             github, or gitlab
@@ -176,6 +184,7 @@ class CompilerConfig:
 
     console: bool = True
     compiler: str = ""  # "" (unset -> prompt), "Cx_Freeze", "PyInstaller", "Nuitka"
+    compile_timeout: float = DEFAULT_COMPILE_TIMEOUT_SECONDS
 
     # ////////////////////////////////////////////////
     # UPLOAD OPTIONS
@@ -238,6 +247,7 @@ class CompilerConfig:
         self._validate_include_files()
         self._validate_paths()
         self._validate_compiler_option()
+        self._validate_compile_timeout()
         self._validate_destinations()
         self._validate_installer_icon()
 
@@ -357,6 +367,24 @@ class CompilerConfig:
         if self.compiler and self.compiler not in valid_compilers:
             raise ConfigurationError(
                 f"Invalid compiler: {self.compiler}. Must be one of {valid_compilers}"
+            )
+
+    def _validate_compile_timeout(self) -> None:
+        """
+        Validate the compiler deadline.
+
+        Raises:
+            ConfigurationError: If compile_timeout is not a number >= 0
+        """
+        value = self.compile_timeout
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ConfigurationError(
+                "compile_timeout must be a number of seconds (0 disables it), "
+                f"not {type(value).__name__}"
+            )
+        if value < 0 or math.isnan(value):
+            raise ConfigurationError(
+                f"compile_timeout must be >= 0 (0 disables it), got {value}"
             )
 
     def _validate_destinations(self) -> None:
@@ -520,6 +548,7 @@ class CompilerConfig:
             "compilation": {
                 "console": self.console,
                 "compiler": self.compiler,
+                "compile_timeout": self.compile_timeout,
             },
             "upload": {
                 "repo_destination": self.repo_destination,

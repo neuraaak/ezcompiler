@@ -22,7 +22,6 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
 import shutil
-import subprocess  # nosec B404 - cœur d'un outil de compilation ; cmd interne, jamais shell=True
 import sys
 from pathlib import Path
 
@@ -195,20 +194,8 @@ class PyInstallerCompiler(BaseCompiler):
                     else:
                         cmd.append(f"--{key}={value}")
 
-            # Run PyInstaller in subprocess with captured output
-            result = subprocess.run(  # noqa: S603  # nosec B603 - args as a list, controlled inputs (dev config), no shell
-                cmd,
-                check=False,
-                capture_output=True,
-                text=True,
-            )
-
-            if result.returncode != 0:
-                raw_output = result.stderr or result.stdout
-                error_detail = self._extract_error_summary(raw_output)
-                raise CompilationError(
-                    f"PyInstaller compilation failed: {error_detail}"
-                )
+            # Run PyInstaller in subprocess, output streamed to a log file
+            self._run_compiler_process(cmd, "PyInstaller")
 
             # Flatten output: PyInstaller --onedir creates a subfolder
             # named after the project inside distpath. Move its contents

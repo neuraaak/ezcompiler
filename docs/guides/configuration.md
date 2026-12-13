@@ -133,6 +133,24 @@ Choose the backend that matches your distribution requirements.
     )
     ```
 
+=== "Compiler timeout"
+
+    Each compiler run has a deadline, one hour by default. When it expires,
+    the compiler and every process it started are stopped and compilation
+    fails with `CompilationError`. Set `compile_timeout` in seconds in the
+    `compilation` section, or `0` to wait without limit.
+
+    ```yaml
+    # ezcompiler.yaml
+    compilation:
+      compile_timeout: 7200   # a large Nuitka build may need more than 1 h
+    ```
+
+    The compiler output is written to a log file in the system temp
+    directory, not kept in memory. The file is deleted when compilation
+    succeeds. On failure or timeout it is kept, and the error message gives
+    its path with the last lines of output.
+
 === "Windows installer"
 
     The installer is a nested section, not a set of flat keys — the pre-4.0.0

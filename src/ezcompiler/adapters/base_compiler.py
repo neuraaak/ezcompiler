@@ -19,10 +19,21 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
+import contextlib
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
+from pathlib import Path
 
 # Local imports
 from ..shared import CompilerConfig
+from ..shared.exceptions import CompilationError
+
+# ///////////////////////////////////////////////////////////////
+# CONSTANTS
+# ///////////////////////////////////////////////////////////////
+
+# Lines of the log tail quoted in a timeout error.
+_TIMEOUT_TAIL_LINES = 20
 
 # ///////////////////////////////////////////////////////////////
 # CLASSES
@@ -170,6 +181,55 @@ class BaseCompiler(ABC):
         from ..utils._compiler_utils import CompilerUtils
 
         CompilerUtils.prepare_compiler_output_directory(self._config)
+
+    def _run_compiler_process(
+        self, cmd: Sequence[str], label: str, cwd: str | Path | None = None
+    ) -> None:
+        """
+        Run the compiler with the configured deadline and bounded output.
+
+        The combined output goes to a log file in the temp directory and only
+        its tail is read back. The log is deleted on success and kept on
+        failure or timeout, with its path in the error.
+
+        Args:
+            cmd: Argument vector of the compiler
+            label: Compiler name used in error messages (e.g. "Nuitka")
+            cwd: Working directory of the compiler process
+
+        Raises:
+            CompilationError: If the compiler fails, cannot start, or
+                exceeds ``config.compile_timeout``
+        """
+        from ..utils._process_utils import ProcessUtils
+
+        timeout = self._config.compile_timeout
+        try:
+            result = ProcessUtils.run_bounded(
+                cmd,
+                timeout=timeout,
+                cwd=cwd,
+                log_prefix=f"ezcompiler-{label.lower()}-",
+            )
+        except OSError as e:
+            raise CompilationError(f"{label} could not be started: {e}") from e
+
+        if result.timed_out:
+            last_lines = "\n".join(result.tail.splitlines()[-_TIMEOUT_TAIL_LINES:])
+            raise CompilationError(
+                f"{label} compilation did not finish within {timeout:g} s "
+                "(compile_timeout) and was stopped with its child processes. "
+                f"Full log kept at {result.log_path}\n{last_lines}"
+            )
+        if result.returncode != 0:
+            error_detail = self._extract_error_summary(result.tail)
+            raise CompilationError(
+                f"{label} compilation failed: {error_detail}\n"
+                f"Full log kept at {result.log_path}"
+            )
+
+        with contextlib.suppress(OSError):
+            result.log_path.unlink()
 
     @staticmethod
     def _extract_error_summary(raw_output: str) -> str:
