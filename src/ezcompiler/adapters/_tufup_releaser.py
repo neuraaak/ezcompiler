@@ -20,10 +20,52 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
+import importlib
 from pathlib import Path
+from typing import Any
 
 from ..shared.exceptions import ReleaseError, SigningKeyError
 from .base_releaser import BaseReleaser
+
+# ///////////////////////////////////////////////////////////////
+# CONSTANTS
+# ///////////////////////////////////////////////////////////////
+
+# Root metadata, relative to the repository directory: its presence marks a
+# fully initialized TUF tree.
+_ROOT_METADATA = Path("metadata") / "root.json"
+
+_TUFUP_MISSING = "tufup is not installed; install ezcompiler[tufup]"
+_TUF_INIT_HINT = "Run `ezcompiler tuf init` first."
+
+# ///////////////////////////////////////////////////////////////
+# FUNCTIONS
+# ///////////////////////////////////////////////////////////////
+
+
+def _require_keys_dir(keys_dir: Path, hint: str) -> None:
+    """Raise SigningKeyError when the private keys directory is missing."""
+    if not keys_dir.is_dir():
+        raise SigningKeyError(f"Signing keys directory not found: {keys_dir}. {hint}")
+
+
+def _require_initialized_repo(repo_dir: Path, hint: str) -> None:
+    """Raise ReleaseError when the TUF metadata tree is missing."""
+    root_metadata = repo_dir / _ROOT_METADATA
+    if not root_metadata.exists():
+        raise ReleaseError(
+            f"TUF repository not initialized at {repo_dir} "
+            f"(missing {root_metadata}). {hint}"
+        )
+
+
+def _import_tufup_repo() -> Any:
+    """Import ``tufup.repo`` lazily, as tufup is an optional extra."""
+    try:
+        return importlib.import_module("tufup.repo")
+    except ImportError as exc:
+        raise ReleaseError(_TUFUP_MISSING) from exc
+
 
 # ///////////////////////////////////////////////////////////////
 # CLASSES
@@ -51,45 +93,31 @@ class TufupReleaser(BaseReleaser):
         self._validate_bundle_dir(bundle_dir)
 
         keys_dir = Path(self._config.get("keys_dir", repo_dir / "keystore"))
-        if not keys_dir.is_dir():
-            raise SigningKeyError(
-                f"Signing keys directory not found: {keys_dir}. "
-                "Initialize keys first (admin operation, never part of automated build)."
-            )
+        _require_keys_dir(
+            keys_dir,
+            "Initialize keys first (admin operation, never part of automated build).",
+        )
 
         # Fail fast on a half-initialized repo (keys present but metadata tree
         # missing): tufup would otherwise prompt interactively to create the
         # metadata directory (input("Create directory ...?")), hanging the build.
-        root_metadata = repo_dir / "metadata" / "root.json"
-        if not root_metadata.exists():
-            raise ReleaseError(
-                f"TUF repository not initialized at {repo_dir} "
-                f"(missing {root_metadata}). Run key/repo initialization first "
-                "(e.g. `ezcompiler tuf init`)."
-            )
+        _require_initialized_repo(
+            repo_dir,
+            "Run key/repo initialization first (e.g. `ezcompiler tuf init`).",
+        )
+
+        tufup_repo = _import_tufup_repo()
 
         try:
-            from tufup.repo import (  # noqa: PLC0415 # pyright: ignore[reportMissingImports]
-                Repository,
-                TargetMeta,
-            )
-        except ImportError as exc:
-            raise ReleaseError(
-                "tufup is not installed; install ezcompiler[tufup]"
-            ) from exc
-
-        try:
-            repository = Repository(
-                app_name=app_name,
-                repo_dir=str(repo_dir),
-                keys_dir=str(keys_dir),
-                expiration_days=self._config.get("expiration_days"),
-            )
+            repository = self._open_repository(tufup_repo, app_name, repo_dir, keys_dir)
             # Fail fast on an already-released version: TUF versions are immutable
             # once published, and tufup would otherwise prompt interactively
             # (input("Overwrite?")), hanging the automated build.
-            archive_path = repository.targets_dir / TargetMeta.compose_filename(
-                name=app_name, version=version, is_archive=True
+            archive_path = (
+                repository.targets_dir
+                / tufup_repo.TargetMeta.compose_filename(
+                    name=app_name, version=version, is_archive=True
+                )
             )
             if archive_path.exists():
                 raise ReleaseError(
@@ -134,26 +162,13 @@ class TufupReleaser(BaseReleaser):
         # was never created (or was cleaned), leaving release() to hang on
         # tufup's interactive metadata-dir prompt. tufup.initialize() is safe to
         # call for existing keys (it never regenerates them).
-        root_metadata = repo_dir / "metadata" / "root.json"
-        if any(keys_dir.iterdir()) and root_metadata.exists():
+        if any(keys_dir.iterdir()) and (repo_dir / _ROOT_METADATA).exists():
             return False
 
-        try:
-            from tufup.repo import (  # noqa: PLC0415 # pyright: ignore[reportMissingImports]
-                Repository,
-            )
-        except ImportError as exc:
-            raise ReleaseError(
-                "tufup is not installed; install ezcompiler[tufup]"
-            ) from exc
+        tufup_repo = _import_tufup_repo()
 
         try:
-            repository = Repository(
-                app_name=app_name,
-                repo_dir=str(repo_dir),
-                keys_dir=str(keys_dir),
-                expiration_days=self._config.get("expiration_days"),
-            )
+            repository = self._open_repository(tufup_repo, app_name, repo_dir, keys_dir)
             repository.save_config()
             repository.initialize()
         except (ReleaseError, SigningKeyError):
@@ -198,34 +213,12 @@ class TufupReleaser(BaseReleaser):
             SigningKeyError: If the keys directory is missing.
             ReleaseError: If the repo is not initialized or refresh fails.
         """
-        if not keys_dir.is_dir():
-            raise SigningKeyError(
-                f"Signing keys directory not found: {keys_dir}. "
-                "Initialize keys first (admin operation)."
-            )
-        root_metadata = repo_dir / "metadata" / "root.json"
-        if not root_metadata.exists():
-            raise ReleaseError(
-                f"TUF repository not initialized at {repo_dir} "
-                f"(missing {root_metadata}). Run `ezcompiler tuf init` first."
-            )
+        _require_keys_dir(keys_dir, "Initialize keys first (admin operation).")
+        _require_initialized_repo(repo_dir, _TUF_INIT_HINT)
+        tufup_repo = _import_tufup_repo()
 
         try:
-            from tufup.repo import (  # noqa: PLC0415 # pyright: ignore[reportMissingImports]
-                Repository,
-            )
-        except ImportError as exc:
-            raise ReleaseError(
-                "tufup is not installed; install ezcompiler[tufup]"
-            ) from exc
-
-        try:
-            repository = Repository(
-                app_name=app_name,
-                repo_dir=str(repo_dir),
-                keys_dir=str(keys_dir),
-                expiration_days=self._config.get("expiration_days"),
-            )
+            repository = self._open_repository(tufup_repo, app_name, repo_dir, keys_dir)
             repository._load_keys_and_roles(create_keys=False)
             for role_name in roles:
                 repository.refresh_expiration_date(role_name=role_name, days=days)
@@ -261,34 +254,12 @@ class TufupReleaser(BaseReleaser):
             ReleaseError: If the repo is not initialized, holds no version,
                 or tufup fails.
         """
-        if not keys_dir.is_dir():
-            raise SigningKeyError(
-                f"Signing keys directory not found: {keys_dir}. "
-                "Initialize keys first (`ezcompiler tuf init`)."
-            )
-        root_metadata = repo_dir / "metadata" / "root.json"
-        if not root_metadata.exists():
-            raise ReleaseError(
-                f"TUF repository not initialized at {repo_dir} "
-                f"(missing {root_metadata}). Run `ezcompiler tuf init` first."
-            )
+        _require_keys_dir(keys_dir, "Initialize keys first (`ezcompiler tuf init`).")
+        _require_initialized_repo(repo_dir, _TUF_INIT_HINT)
+        tufup_repo = _import_tufup_repo()
 
         try:
-            from tufup.repo import (  # noqa: PLC0415 # pyright: ignore[reportMissingImports]
-                Repository,
-            )
-        except ImportError as exc:
-            raise ReleaseError(
-                "tufup is not installed; install ezcompiler[tufup]"
-            ) from exc
-
-        try:
-            repository = Repository(
-                app_name=app_name,
-                repo_dir=str(repo_dir),
-                keys_dir=str(keys_dir),
-                expiration_days=self._config.get("expiration_days"),
-            )
+            repository = self._open_repository(tufup_repo, app_name, repo_dir, keys_dir)
             repository._load_keys_and_roles(create_keys=False)
             if repository.roles is None:
                 # Under python -O an assert would vanish and the error
@@ -312,6 +283,21 @@ class TufupReleaser(BaseReleaser):
             raise ReleaseError(f"tufup remove-latest failed: {exc}") from exc
 
         return version
+
+    # ////////////////////////////////////////////////
+    # PRIVATE HELPERS
+    # ////////////////////////////////////////////////
+
+    def _open_repository(
+        self, tufup_repo: Any, app_name: str, repo_dir: Path, keys_dir: Path
+    ) -> Any:
+        """Instantiate a tufup Repository bound to this releaser's config."""
+        return tufup_repo.Repository(
+            app_name=app_name,
+            repo_dir=str(repo_dir),
+            keys_dir=str(keys_dir),
+            expiration_days=self._config.get("expiration_days"),
+        )
 
     # ////////////////////////////////////////////////
     # METADATA
