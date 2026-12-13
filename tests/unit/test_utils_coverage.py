@@ -138,6 +138,24 @@ class TestCompilerUtilsHelpers:
         with patch.object(sys, "argv", ["script.py"]):
             assert CompilerUtils.check_onefile_mode() is False
 
+    def test_should_let_onefile_option_override_argv(self) -> None:
+        with patch.object(sys, "argv", ["script.py", "--onefile"]):
+            assert CompilerUtils.resolve_onefile_mode({"onefile": False}) is False
+        with patch.object(sys, "argv", ["script.py"]):
+            assert CompilerUtils.resolve_onefile_mode({"onefile": True}) is True
+
+    def test_should_resolve_folder_mode_when_folder_option_is_set(self) -> None:
+        with patch.object(sys, "argv", ["script.py", "--onefile"]):
+            assert CompilerUtils.resolve_onefile_mode({"onedir": True}) is False
+
+    def test_should_fall_back_on_argv_without_mode_option(self) -> None:
+        with patch.object(sys, "argv", ["script.py", "--onefile"]):
+            assert CompilerUtils.resolve_onefile_mode(None) is True
+
+    def test_should_drop_mode_switches_from_forwarded_options(self) -> None:
+        options = {"onefile": True, "onedir": False, "standalone": True, "strip": True}
+        assert CompilerUtils.without_mode_options(options) == {"strip": True}
+
 
 # ///////////////////////////////////////////////////////////////
 # TESTS - CONFIG UTILS

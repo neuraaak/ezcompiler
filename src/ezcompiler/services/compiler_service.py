@@ -186,9 +186,10 @@ class CompilerService:
 
         self._compiler_instance = self._create_compiler(compiler_choice)
         # Mirror the compilers' runtime rule: Cx_Freeze always produces a
-        # folder; PyInstaller/Nuitka only skip zipping in --onefile mode.
+        # folder; PyInstaller/Nuitka only skip zipping in single-file mode.
         zip_needed = (
-            compiler_choice == "Cx_Freeze" or not CompilerUtils.check_onefile_mode()
+            compiler_choice == "Cx_Freeze"
+            or not CompilerUtils.resolve_onefile_mode(self._config.compiler_options)
         )
 
         return CompilationResult(

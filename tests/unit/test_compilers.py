@@ -326,3 +326,84 @@ class TestPyInstallerCompilerOptions:
 
         cmd = captured[0]
         assert "--log-level=WARN" in cmd
+
+
+# ///////////////////////////////////////////////////////////////
+# TESTS - ONEFILE MODE RESOLUTION
+# ///////////////////////////////////////////////////////////////
+
+
+class TestOnefileModeResolution:
+    """compiler_options.onefile drives arguments, layout and ZIP alike."""
+
+    def _run(self, temp_dir, monkeypatch, compiler_cls, compiler_options: dict):
+        import subprocess
+        import sys
+
+        monkeypatch.setattr(sys, "argv", ["ezcompiler"])
+        main_file = temp_dir / "main.py"
+        main_file.write_text("# test")
+        config = CompilerConfig(
+            version="1.0.0",
+            project_name="TestProject",
+            main_file=str(main_file),
+            include_files={"files": [], "folders": []},
+            output_folder=temp_dir / "dist",
+            compiler_options=compiler_options,
+        )
+        compiler = compiler_cls(config)
+        captured: list[list[str]] = []
+        monkeypatch.setattr(
+            subprocess,
+            "run",
+            lambda cmd, **_kwargs: (
+                captured.append(cmd)
+                or type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+            ),
+        )
+        compiler.compile()
+        return captured[0], compiler
+
+    def test_should_build_onefile_without_zip_when_pyinstaller_option_is_set(
+        self, temp_dir, monkeypatch
+    ) -> None:
+        cmd, compiler = self._run(
+            temp_dir, monkeypatch, PyInstallerCompiler, {"onefile": True}
+        )
+
+        assert cmd.count("--onefile") == 1
+        assert "--onedir" not in cmd
+        assert compiler.zip_needed is False
+
+    def test_should_build_folder_with_zip_when_pyinstaller_onefile_is_false(
+        self, temp_dir, monkeypatch
+    ) -> None:
+        cmd, compiler = self._run(
+            temp_dir, monkeypatch, PyInstallerCompiler, {"onefile": False}
+        )
+
+        assert "--onedir" in cmd
+        assert "--onefile" not in cmd
+        assert compiler.zip_needed is True
+
+    def test_should_build_onefile_without_zip_when_nuitka_option_is_set(
+        self, temp_dir, monkeypatch
+    ) -> None:
+        cmd, compiler = self._run(
+            temp_dir, monkeypatch, NuitkaCompiler, {"onefile": True}
+        )
+
+        assert cmd.count("--onefile") == 1
+        assert "--standalone" not in cmd
+        assert compiler.zip_needed is False
+
+    def test_should_build_folder_when_nuitka_standalone_option_is_set(
+        self, temp_dir, monkeypatch
+    ) -> None:
+        cmd, compiler = self._run(
+            temp_dir, monkeypatch, NuitkaCompiler, {"standalone": True}
+        )
+
+        assert cmd.count("--standalone") == 1
+        assert "--onefile" not in cmd
+        assert compiler.zip_needed is True

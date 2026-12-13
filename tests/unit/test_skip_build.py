@@ -98,6 +98,18 @@ def test_should_need_zip_when_not_onefile_mode(
     assert result.zip_needed is True
 
 
+@pytest.mark.parametrize("compiler", ["PyInstaller", "Nuitka"])
+def test_should_not_need_zip_when_onefile_compiler_option_is_set(
+    monkeypatch, tmp_path: Path, compiler: str
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["ezcompiler"])
+    service = CompilerService(_config(tmp_path, compiler_options={"onefile": True}))
+
+    result = service.use_existing_build(compiler=compiler)  # type: ignore[arg-type]
+
+    assert result.zip_needed is False
+
+
 def test_should_raise_when_output_folder_is_empty(tmp_path: Path) -> None:
     service = CompilerService(_config(tmp_path, built=False, compiler="Cx_Freeze"))
 
@@ -162,6 +174,9 @@ def _make_compiler(config: CompilerConfig) -> tuple[EzCompiler, MagicMock]:
 def test_should_skip_version_and_compile_when_skip_build(tmp_path: Path) -> None:
     config = _config(tmp_path, installer=InstallerConfig(enabled=True))
     compiler, fake_service = _make_compiler(config)
+    fake_service._zip_artifact.side_effect = lambda output_path, **_kwargs: Path(
+        output_path
+    ).write_bytes(b"zip")
     # Bound through locals: reading the assertions back off the patched
     # attributes would type-check against their real declared types.
     template_service = MagicMock()
