@@ -205,8 +205,8 @@ task runner has to be reachable from there.
 | Tests         | `test` / `test-ci`        | `pytest` (CI adds `--cov=src/ezcompiler --cov-fail-under=70`)    |
 | Fast tests    | `test-fast`               | `pytest -n auto -m 'not slow'`                                   |
 | Unit tests    | `test-unit`               | `pytest -m unit`                                                 |
-| Docs          | `docs` / `docs-build`     | `mkdocs serve` / `mkdocs build --strict`                         |
-| Docs coverage | `docs-coverage`           | `pytest --cov=src/ezcompiler --cov-report=html --cov-report=xml` |
+| Docs          | `docs` / `docs-build`     | `zensical serve` / `zensical build --clean --strict`             |
+| Docs coverage | `docs-coverage`           | `pytest --cov=src/ezcompiler` (HTML to `docs/coverage/report/`)  |
 | Build         | `build`                   | `uv build`                                                       |
 | Full gate     | `check`                   | the five gates above, in order                                   |
 
@@ -287,7 +287,7 @@ needed.
 
 ## Documentation
 
-MkDocs Material, organized per the Diátaxis model (`mkdocs.yml`, `docs/`).
+Zensical, organized per the Diátaxis model (`mkdocs.yml`, `docs/`).
 API reference uses mkdocstrings — the `api/reference/index.md` page is a
 navigation index only (no `:::` directives there, to avoid duplicate primary
 URLs). Update docs when changing public behavior or the API surface.

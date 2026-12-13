@@ -54,7 +54,7 @@ pytest tests/
 ### 6. Build the documentation in strict mode
 
 ```bash
-mkdocs build --strict
+zensical build --strict
 ```
 
 ## ✅ Quality gate checklist
@@ -63,7 +63,7 @@ mkdocs build --strict
 - [ ] `ty check` completes with expected diagnostics only.
 - [ ] `lint-imports` reports no contract violations.
 - [ ] `pytest` passes for all impacted modules.
-- [ ] `mkdocs build --strict` succeeds with no warnings.
+- [ ] `zensical build --strict` succeeds with no warnings.
 - [ ] Any changed docs remain copy-paste runnable.
 
 ## ✅ Result
