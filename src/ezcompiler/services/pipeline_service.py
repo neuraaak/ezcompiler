@@ -17,6 +17,8 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
 import dataclasses as _dc
+import hashlib
+import json
 import logging
 import shutil
 from collections.abc import Callable
@@ -41,6 +43,11 @@ _logger = logging.getLogger(__name__)
 
 # Frame fields: stay meaningful even in file mode (iss_path is provided).
 _FRAME_FIELDS = frozenset({"enabled", "iss_path", "output_dir", "iscc_path"})
+
+# Suffix of the sidecar recording which build produced the ZIP archive.
+_ZIP_MANIFEST_SUFFIX = ".build.json"
+
+_HASH_CHUNK_SIZE = 1024 * 1024
 
 # ///////////////////////////////////////////////////////////////
 # FUNCTIONS
@@ -146,6 +153,7 @@ class PipelineService:
             output_path=str(config.zip_file_path),
             progress_callback=progress_callback,
         )
+        PipelineService.record_zip_identity(config)
         return True
 
     @staticmethod
@@ -275,8 +283,9 @@ class PipelineService:
                 compilation without a zip).
 
         Raises:
-            ReleaseError: If the enabled installer is missing, or if no
-                publishable artifact exists.
+            ReleaseError: If the enabled installer is missing, if the ZIP was
+                not produced by the build of this version (see
+                ``zip_artifact``), or if no publishable artifact exists.
         """
         installer_exe = PipelineService._installer_exe_path(config)
         if installer_exe is not None and not installer_exe.is_file():
@@ -291,6 +300,11 @@ class PipelineService:
 
         zip_path = Path(config.zip_file_path)
         zip_asset = zip_path if zip_path.is_file() else None
+        if zip_asset is not None:
+            # The ZIP name carries no version: without the identity recorded
+            # at build time, an archive left by an earlier build would be
+            # published under the current version.
+            PipelineService._check_zip_identity(config, zip_asset)
 
         if installer_exe is None and zip_asset is None:
             raise ReleaseError(
@@ -379,6 +393,72 @@ class PipelineService:
             assets.append(versioned)
 
         return assets
+
+    @staticmethod
+    def zip_manifest_path(config: CompilerConfig) -> Path:
+        """Sidecar recording which build produced ``config.zip_file_path``."""
+        zip_path = Path(config.zip_file_path)
+        return zip_path.with_name(zip_path.name + _ZIP_MANIFEST_SUFFIX)
+
+    @staticmethod
+    def record_zip_identity(config: CompilerConfig) -> None:
+        """Record the project, version and digest of the ZIP just built."""
+        identity = {
+            "project_name": config.project_name,
+            "version": config.version,
+            "sha256": PipelineService._sha256(Path(config.zip_file_path)),
+        }
+        PipelineService.zip_manifest_path(config).write_text(
+            json.dumps(identity, indent=2) + "\n", encoding="utf-8"
+        )
+
+    @staticmethod
+    def _check_zip_identity(config: CompilerConfig, zip_path: Path) -> None:
+        """Refuse a ZIP that the build of this project version did not produce.
+
+        Raises:
+            ReleaseError: If the identity sidecar is missing or unreadable, or
+                if it names another project or version, or another archive.
+        """
+        manifest = PipelineService.zip_manifest_path(config)
+        remedy = (
+            "Rebuild it with `ezcompiler compile`, or delete it if this build "
+            "produces no ZIP."
+        )
+        try:
+            identity = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            raise ReleaseError(
+                f"ZIP archive {zip_path} has no readable build record "
+                f"({manifest.name}): it cannot be tied to version "
+                f"{config.version}. {remedy}"
+            ) from e
+
+        expected = {"project_name": config.project_name, "version": config.version}
+        recorded = {
+            key: identity.get(key) if isinstance(identity, dict) else None
+            for key in expected
+        }
+        if recorded != expected:
+            raise ReleaseError(
+                f"ZIP archive {zip_path} was built for "
+                f"{recorded['project_name']} {recorded['version']}, not "
+                f"{config.project_name} {config.version}. {remedy}"
+            )
+        if identity.get("sha256") != PipelineService._sha256(zip_path):
+            raise ReleaseError(
+                f"ZIP archive {zip_path} changed after the build of version "
+                f"{config.version}. {remedy}"
+            )
+
+    @staticmethod
+    def _sha256(path: Path) -> str:
+        """Hex SHA-256 digest of a file, read in chunks."""
+        digest = hashlib.sha256()
+        with path.open("rb") as handle:
+            while chunk := handle.read(_HASH_CHUNK_SIZE):
+                digest.update(chunk)
+        return digest.hexdigest()
 
     @staticmethod
     def _installer_exe_path(config: CompilerConfig) -> Path | None:

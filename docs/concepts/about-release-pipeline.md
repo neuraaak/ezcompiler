@@ -41,6 +41,8 @@ When `tuf_enabled=True`, the two publications target independent destinations:
 <release_endpoint>/release/  # distributable ZIP archive + setup.exe (if installer.enabled)
 ```
 
+The ZIP archive is named `<Project>.zip`, without a version. When the pipeline builds it, it records the project, version and SHA-256 of the archive in `<Project>.zip.build.json`. `publish release` refuses a ZIP whose record is missing or names another version, or whose content changed since: an archive left over by an earlier build is never published under the current version. Rebuild, or delete the stale archive when the current build produces no ZIP (single-file compilation).
+
 The TUF tree (`repo_destination`/`repo_endpoint`) and the release directory (`release_destination`/`release_endpoint`) are decoupled so each can target a different backend (`disk`, `server`, or `r2` for the TUF tree). The release can also go to a **GitHub Release** (`release_destination = "github"`, `release_endpoint = "owner/repo"`), created through the `gh` CLI; the TUF tree never can, because it must be served over HTTP on stable paths. For `r2`, each tree is written straight to its bucket prefix, with no `update/` or `release/` sub-folder.
 
 ---

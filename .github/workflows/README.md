@@ -34,6 +34,21 @@ branch before it ever runs for real on `main`.
 - **`vX-latest`** — floating major alias, force-pushed to the latest **release**
   only (on `create`), never on every commit.
 
+## Recovering a failed upload
+
+`02-tag-sync` pushes `vX.Y.Z` **before** `03` uploads, so an upload that fails
+leaves the tag behind: re-running `02` then yields `tag_action=skip` and never
+uploads. Recover by dispatching `03 · Publish` by hand:
+
+1. **Actions → 03 · Publish → Run workflow**, and under *Use workflow from*
+   pick the **tag** `vX.Y.Z`, not a branch.
+2. Set `tag_action` to `create`.
+
+`03` checks that the revision it builds is the one `vX.Y.Z` points at, and
+fails otherwise: a dispatch from `main` after later commits would otherwise
+publish another revision under the same version number. `skip-existing`
+makes the replay safe when part of the upload already went through.
+
 ## Why a single orchestrator (`02`)
 
 A tag pushed by `GITHUB_TOKEN` does **not** trigger another workflow (loop

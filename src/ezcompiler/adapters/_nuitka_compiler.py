@@ -92,7 +92,7 @@ class NuitkaCompiler(BaseCompiler):
             # Choose output mode
             from ..utils._compiler_utils import CompilerUtils
 
-            onefile = CompilerUtils.check_onefile_mode()
+            onefile = CompilerUtils.resolve_onefile_mode(self._config.compiler_options)
             self._zip_needed = not onefile
 
             # Build Nuitka command
@@ -156,8 +156,12 @@ class NuitkaCompiler(BaseCompiler):
             # Add compiler-specific options from config.compiler_options
             # Format: {"option-name": "value"} -> --option-name=value
             #         {"option-flag": True} -> --option-flag
-            if self._config.compiler_options:
-                for key, value in self._config.compiler_options.items():
+            # The output mode is emitted above from the resolved value.
+            extra_options = CompilerUtils.without_mode_options(
+                self._config.compiler_options
+            )
+            if extra_options:
+                for key, value in extra_options.items():
                     if isinstance(value, bool):
                         if value:  # Only add if True
                             cmd.append(f"--{key}")
