@@ -200,6 +200,19 @@ repository once, and if a newer version is available it downloads and applies it
 then exits so tufup can swap the files and relaunch. It never blocks startup: a
 failed check is reported and ignored.
 
+An unreachable repository is a failed check, never "up to date": the client
+probes `metadata/timestamp.json` first, and `get_latest_version()` and
+`check_and_apply()` raise `update.UpdateCheckError` when it cannot be fetched.
+`update.main()` and `report_latest()` print `could not check for updates`
+instead. Catch `UpdateCheckError` to show that state in your own UI:
+
+```python
+try:
+    latest = update.get_latest_version()
+except update.UpdateCheckError:
+    show_status("Could not check for updates")  # not "up to date"
+```
+
 ```python
 # main.py
 try:
