@@ -354,7 +354,7 @@ ezcompiler tuf refresh --role timestamp --days 60
 
 ### `tuf status`
 
-Show the local TUF tree (`tuf_repo_dir`) without touching tufup or the signing keys: signed versions from the most recent to the oldest (with the `obligatoire` and `patch` flags), the expiration of each role, and the versions withdrawn by `tuf remove-latest`. A role expiring in less than 7 days is flagged with a warning that names the command to run (`ezcompiler tuf refresh`, or `ezcompiler tuf refresh --role root` for root); an expired role is reported as an error. Read-only.
+Show the local TUF tree (`tuf_repo_dir`) without touching eztuf or the signing keys: signed versions from the most recent to the oldest (with the `obligatoire` and `patch` flags), the expiration of each role, and the versions withdrawn by `tuf remove-latest`. A role expiring in less than 7 days is flagged with a warning that names the command to run (`ezcompiler tuf refresh`, or `ezcompiler tuf refresh --role root` for root); an expired role is reported as an error. Read-only.
 
 Exits with code 1 when the tree is not initialized (`metadata/root.json` missing) or unreadable.
 
@@ -385,6 +385,21 @@ ezcompiler tuf remove-latest --yes
 | `--config`, `-c`    | No       | —       | Config file path (YAML, JSON)  |
 | `--pyproject`, `-p` | No       | —       | Explicit `pyproject.toml` path |
 | `--yes`, `-y`       | No       | off     | Skip the confirmation prompt   |
+
+---
+
+### `tuf migrate-keys`
+
+Convert a keystore written by ezcompiler 4.x (tufup format) to the eztuf format, once, when upgrading to ezcompiler 5. Key IDs are kept, so the published root metadata still verifies and installed applications keep receiving updates. The original files are left untouched and existing files in the target are never overwritten; encrypted keys ask for their password. Point `tuf_keys_dir` at the new directory afterwards.
+
+```bash
+ezcompiler tuf migrate-keys .tuf_keys .tuf_keys_v5
+```
+
+| Argument     | Required | Description                                 |
+| :----------- | :------- | :------------------------------------------ |
+| `SOURCE_DIR` | Yes      | Keystore written by ezcompiler 4.x (tufup)  |
+| `TARGET_DIR` | Yes      | New keystore, outside `SOURCE_DIR`          |
 
 ---
 

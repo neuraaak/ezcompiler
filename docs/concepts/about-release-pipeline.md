@@ -1,6 +1,6 @@
 # Release pipeline
 
-This page explains the design rationale and layout of EzCompiler's release pipeline. For step-by-step instructions, see the [Secure Updates with tufup](../guides/secure-updates-tufup.md) guide.
+This page explains the design rationale and layout of EzCompiler's release pipeline. For step-by-step instructions, see the [Secure Updates with eztuf](../guides/secure-updates.md) guide.
 
 ---
 
@@ -49,4 +49,4 @@ The TUF tree (`repo_destination`/`repo_endpoint`) and the release directory (`re
 
 ## Client side
 
-The tufup *client* — checking for updates, downloading, and applying them inside the end-user application — **is** covered by ezcompiler: use `generate_updater()` to scaffold the bootstrap files, then call `update.main()` at startup. See the [Secure Updates with tufup](../guides/secure-updates-tufup.md) guide. For advanced client behavior, refer to the [tufup documentation](https://dennisvang.github.io/tufup/).
+The eztuf *client* — checking for updates, downloading, and applying them inside the end-user application — **is** covered by ezcompiler: use `generate_updater()` to scaffold the bootstrap files, then call `update.main()` at startup. See the [Secure Updates with eztuf](../guides/secure-updates.md) guide. For advanced client behavior, refer to the [eztuf documentation](https://neuraaak.github.io/eztuf/).
