@@ -124,12 +124,13 @@ def test_should_ask_for_migration_when_keystore_uses_tufup_format(
     bundle = tmp_path / "bundle-2"
     bundle.mkdir()
     (bundle / "app.exe").write_bytes(b"2" * 100)
+    releaser = EztufReleaser({"keys_dir": legacy})
     with pytest.raises(SigningKeyError, match="migrate-keys"):
-        EztufReleaser({"keys_dir": legacy}).release(bundle, "App", "2.0.0", repo_dir)
+        releaser.release(bundle, "App", "2.0.0", repo_dir)
     with pytest.raises(SigningKeyError, match="migrate-keys"):
-        EztufReleaser().remove_latest("App", repo_dir, legacy)
+        releaser.remove_latest("App", repo_dir, legacy)
     with pytest.raises(SigningKeyError, match="migrate-keys"):
-        EztufReleaser().refresh_expiration("App", repo_dir, legacy)
+        releaser.refresh_expiration("App", repo_dir, legacy)
 
 
 def test_should_wrap_migration_errors_as_signing_key_error(tmp_path: Path) -> None:

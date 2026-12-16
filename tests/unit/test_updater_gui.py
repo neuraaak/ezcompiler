@@ -110,16 +110,18 @@ def test_should_fail_clearly_when_the_binary_is_absent(
     monkeypatch.setitem(
         sys.modules, "eztuf", types.SimpleNamespace(get_updater_path=missing)
     )
+    cfg = _config(tmp_path, tuf_updater_gui=True)
     with pytest.raises(CompilerNotAvailableError, match="GUI installer"):
-        CompilerUtils.updater_gui_binary(_config(tmp_path, tuf_updater_gui=True))
+        CompilerUtils.updater_gui_binary(cfg)
 
 
 def test_should_fail_clearly_when_eztuf_is_missing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setitem(sys.modules, "eztuf", None)  # type: ignore[arg-type]
+    cfg = _config(tmp_path, tuf_updater_gui=True)
     with pytest.raises(CompilerNotAvailableError, match="ezcompiler\\[eztuf\\]"):
-        CompilerUtils.updater_gui_binary(_config(tmp_path, tuf_updater_gui=True))
+        CompilerUtils.updater_gui_binary(cfg)
 
 
 # ///////////////////////////////////////////////////////////////
