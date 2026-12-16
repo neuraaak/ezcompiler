@@ -114,6 +114,7 @@ class UpdaterService:
         content = content.replace("#APP_NAME#", config.project_name)
         content = content.replace("#VERSION#", config.version)
         content = content.replace("#UPDATE_URL#", update_url)
+        content = content.replace("#UPDATER_GUI#", str(config.tuf_updater_gui))
 
         dest = output_dir / f"{name}.py"
         try:

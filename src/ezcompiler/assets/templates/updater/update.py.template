@@ -26,7 +26,16 @@ from eztuf._utils.platform_specific import ON_WINDOWS, WIN_BATCH_TEMPLATE
 from tuf.api.exceptions import DownloadError, DownloadHTTPError
 from tuf.ngclient import FetcherInterface
 
-from settings import APP_NAME, CACHE_DIR, INSTALL_DIR, UPDATE_URL, VERSION
+from settings import (
+    APP_NAME,
+    CACHE_DIR,
+    GUI_ACCENT,
+    GUI_THEME,
+    INSTALL_DIR,
+    UPDATE_URL,
+    UPDATER_GUI,
+    VERSION,
+)
 
 _CHUNK_SIZE = 64 * 1024
 # Upper bound on timestamp.json during the reachability probe.
@@ -228,6 +237,17 @@ def check_and_apply(
         print(f"[update] up to date (current version: {VERSION})")
         return False
     print(f"[update] new version available: {new_target.version} (current: {VERSION})")
+    if UPDATER_GUI:
+        # The GUI confirms (unless skipped), waits for this process to exit,
+        # copies the files with rollback on error, then offers the restart.
+        client.download_and_apply_update(
+            skip_confirmation=skip_confirmation,
+            gui=True,
+            gui_theme=GUI_THEME,
+            gui_accent=GUI_ACCENT,
+            restart_command=[sys.executable] if getattr(sys, "frozen", False) else None,
+        )
+        return True
     install_kwargs = {}
     if ON_WINDOWS:
         exe_name = Path(sys.executable).name if getattr(sys, "frozen", False) else f"{APP_NAME}.exe"
@@ -252,6 +272,7 @@ def apply_and_quit(*, pre: str | None = None, skip_confirmation: bool = True) ->
     the install script's robocopy loops on "ERROR 32 - file in use". Call
     this from a worker thread instead of check_and_apply() to force the
     whole process to exit once the install script has been launched.
+    Not for UPDATER_GUI: the GUI installer must start on the main thread.
 
     Returns:
         True if an update was downloaded and applied (never actually

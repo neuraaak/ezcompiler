@@ -1,0 +1,188 @@
+# ///////////////////////////////////////////////////////////////
+# TEST_UPDATER_GUI - eztuf GUI installer option (tuf_updater_gui)
+# Project: ezcompiler
+# ///////////////////////////////////////////////////////////////
+
+"""The GUI installer binary is embedded where eztuf looks for it at runtime."""
+
+from __future__ import annotations
+
+# ///////////////////////////////////////////////////////////////
+# IMPORTS
+# ///////////////////////////////////////////////////////////////
+import sys
+import types
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from ezcompiler.adapters._cx_freeze_compiler import CxFreezeCompiler
+from ezcompiler.adapters._nuitka_compiler import NuitkaCompiler
+from ezcompiler.adapters._pyinstaller_compiler import PyInstallerCompiler
+from ezcompiler.services.updater_service import UpdaterService
+from ezcompiler.shared import CompilerConfig
+from ezcompiler.shared.exceptions.utils import CompilerNotAvailableError
+from ezcompiler.utils import BoundedRunResult, ProcessUtils
+from ezcompiler.utils._compiler_utils import UPDATER_GUI_BUNDLE_DIR, CompilerUtils
+
+pytestmark = pytest.mark.unit
+
+_GUI_EXE = "eztuf-updater-gui.exe"
+
+# ///////////////////////////////////////////////////////////////
+# HELPERS
+# ///////////////////////////////////////////////////////////////
+
+
+def _config(tmp_path: Path, **kwargs: Any) -> CompilerConfig:
+    main_file = tmp_path / "main.py"
+    main_file.write_text("# m", encoding="utf-8")
+    return CompilerConfig(
+        version="1.0.0",
+        project_name="App",
+        main_file=str(main_file),
+        include_files={"files": [], "folders": []},
+        output_folder=tmp_path / "dist",
+        **kwargs,
+    )
+
+
+@pytest.fixture
+def gui_binary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    binary = tmp_path / "wheel" / _GUI_EXE
+    binary.parent.mkdir()
+    binary.write_bytes(b"MZ")
+    monkeypatch.setattr(
+        CompilerUtils, "updater_gui_binary", staticmethod(lambda _cfg: binary)
+    )
+    return binary
+
+
+def _capture(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    captured: list[list[str]] = []
+
+    def fake_run_bounded(cmd, **_kwargs) -> BoundedRunResult:
+        captured.append(list(cmd))
+        return BoundedRunResult(
+            returncode=0, timed_out=False, tail="", log_path=Path("never.log")
+        )
+
+    monkeypatch.setattr(ProcessUtils, "run_bounded", staticmethod(fake_run_bounded))
+    monkeypatch.setattr(sys, "argv", ["ezcompiler"])
+    return captured
+
+
+# ///////////////////////////////////////////////////////////////
+# TESTS - BINARY LOOKUP
+# ///////////////////////////////////////////////////////////////
+
+
+def test_should_return_none_when_gui_is_not_requested(tmp_path: Path) -> None:
+    assert CompilerUtils.updater_gui_binary(_config(tmp_path)) is None
+
+
+def test_should_ask_eztuf_for_the_windows_gui_binary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[str | None, bool]] = []
+
+    def fake_get_updater_path(target=None, *, gui=False) -> Path:
+        calls.append((target, gui))
+        return tmp_path / _GUI_EXE
+
+    monkeypatch.setitem(
+        sys.modules,
+        "eztuf",
+        types.SimpleNamespace(get_updater_path=fake_get_updater_path),
+    )
+    cfg = _config(tmp_path, tuf_updater_gui=True)
+    assert CompilerUtils.updater_gui_binary(cfg) == tmp_path / _GUI_EXE
+    assert calls == [("x86_64-pc-windows-msvc", True)]
+
+
+def test_should_fail_clearly_when_the_binary_is_absent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def missing(target=None, *, gui=False) -> Path:  # noqa: ARG001
+        raise FileNotFoundError("Updater binary is not included")
+
+    monkeypatch.setitem(
+        sys.modules, "eztuf", types.SimpleNamespace(get_updater_path=missing)
+    )
+    with pytest.raises(CompilerNotAvailableError, match="GUI installer"):
+        CompilerUtils.updater_gui_binary(_config(tmp_path, tuf_updater_gui=True))
+
+
+def test_should_fail_clearly_when_eztuf_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(sys.modules, "eztuf", None)  # type: ignore[arg-type]
+    with pytest.raises(CompilerNotAvailableError, match="ezcompiler\\[eztuf\\]"):
+        CompilerUtils.updater_gui_binary(_config(tmp_path, tuf_updater_gui=True))
+
+
+# ///////////////////////////////////////////////////////////////
+# TESTS - COMPILERS
+# ///////////////////////////////////////////////////////////////
+
+
+def test_pyinstaller_should_add_the_binary_next_to_eztuf(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gui_binary: Path
+) -> None:
+    captured = _capture(monkeypatch)
+    PyInstallerCompiler(_config(tmp_path, tuf_updater_gui=True)).compile()
+    assert f"--add-data={gui_binary};{UPDATER_GUI_BUNDLE_DIR}" in captured[0]
+
+
+def test_nuitka_should_add_the_binary_next_to_eztuf(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gui_binary: Path
+) -> None:
+    captured = _capture(monkeypatch)
+    NuitkaCompiler(_config(tmp_path, tuf_updater_gui=True)).compile()
+    expected = f"--include-data-file={gui_binary}={UPDATER_GUI_BUNDLE_DIR}/{_GUI_EXE}"
+    assert expected in captured[0]
+
+
+def test_cx_freeze_should_add_the_binary_under_lib_eztuf(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gui_binary: Path
+) -> None:
+    seen: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        CxFreezeCompiler, "_run_setup_subprocess", lambda _self, cfg: seen.append(cfg)
+    )
+    CxFreezeCompiler(_config(tmp_path, tuf_updater_gui=True)).compile()
+    include_files = seen[0]["build_exe_options"]["include_files"]
+    assert (str(gui_binary), f"lib/{UPDATER_GUI_BUNDLE_DIR}/{_GUI_EXE}") in (
+        include_files
+    )
+
+
+# ///////////////////////////////////////////////////////////////
+# TESTS - GENERATED CLIENT
+# ///////////////////////////////////////////////////////////////
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_settings_should_carry_the_gui_flag(tmp_path: Path, enabled: bool) -> None:
+    meta = tmp_path / "repo" / "metadata"
+    meta.mkdir(parents=True)
+    (meta / "root.json").write_text("{}", encoding="utf-8")
+    cfg = _config(
+        tmp_path,
+        tuf_enabled=True,
+        tuf_repo_dir=tmp_path / "repo",
+        repo_destination="disk",
+        repo_endpoint=str(tmp_path / "served"),
+        tuf_updater_gui=enabled,
+    )
+    out = tmp_path / "updater"
+    UpdaterService.generate(cfg, out)
+    assert f"UPDATER_GUI = {enabled}" in (out / "settings.py").read_text("utf-8")
+    assert "gui=True" in (out / "update.py").read_text("utf-8")
+
+
+def test_should_accept_tuf_updater_gui_in_the_release_section(tmp_path: Path) -> None:
+    cfg = _config(tmp_path, tuf_updater_gui=True)
+    restored = CompilerConfig.from_dict(cfg.to_dict())
+    assert restored.tuf_updater_gui is True

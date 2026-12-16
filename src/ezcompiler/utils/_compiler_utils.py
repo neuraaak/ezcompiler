@@ -27,6 +27,7 @@ from typing import Any
 from ..shared import CompilerConfig
 from ..shared.exceptions.utils import (
     CompilerConfigValidationError,
+    CompilerNotAvailableError,
     MainFileNotFoundError,
     OutputDirectoryError,
 )
@@ -41,6 +42,11 @@ _FOLDER_MODE_OPTIONS = ("onedir", "standalone")
 
 # Every output-mode switch: the compilers emit the resolved one themselves.
 _MODE_OPTIONS = frozenset({"onefile", *_FOLDER_MODE_OPTIONS})
+
+# eztuf's GUI installer for the only supported target (Windows x86_64), and
+# where eztuf.get_updater_path() looks for it: next to the eztuf package.
+UPDATER_GUI_TARGET = "x86_64-pc-windows-msvc"
+UPDATER_GUI_BUNDLE_DIR = f"eztuf/bin/{UPDATER_GUI_TARGET}"
 
 # ///////////////////////////////////////////////////////////////
 # CLASSES
@@ -162,6 +168,41 @@ class CompilerUtils:
         files = config.include_files.get("files", [])
         folders = [f"{folder}/" for folder in config.include_files.get("folders", [])]
         return files + folders
+
+    @staticmethod
+    def updater_gui_binary(config: CompilerConfig) -> Path | None:
+        """Return eztuf's GUI installer to embed, or None when not requested.
+
+        The binary ships in the eztuf wheel. It is copied into the bundle
+        under ``UPDATER_GUI_BUNDLE_DIR``, relative to the directory holding
+        the frozen ``eztuf`` package, because ``install_gui_update`` looks
+        for it there at runtime.
+
+        Args:
+            config: CompilerConfig; only ``tuf_updater_gui`` is read.
+
+        Returns:
+            Path | None: The binary on the build machine, or None.
+
+        Raises:
+            CompilerNotAvailableError: If eztuf is not installed or its
+                installation holds no Windows GUI binary (e.g. a source
+                build).
+        """
+        if not config.tuf_updater_gui:
+            return None
+        try:
+            from eztuf import get_updater_path  # noqa: PLC0415
+        except ImportError as exc:
+            raise CompilerNotAvailableError(
+                "tuf_updater_gui requires eztuf; install ezcompiler[eztuf]"
+            ) from exc
+        try:
+            return get_updater_path(target=UPDATER_GUI_TARGET, gui=True)
+        except (OSError, ValueError) as exc:
+            raise CompilerNotAvailableError(
+                f"eztuf GUI installer unavailable for tuf_updater_gui: {exc}"
+            ) from exc
 
     # ////////////////////////////////////////////////
     # COMPILER-SPECIFIC HELPERS

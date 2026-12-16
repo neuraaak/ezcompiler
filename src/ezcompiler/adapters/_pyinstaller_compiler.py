@@ -148,7 +148,7 @@ class PyInstallerCompiler(BaseCompiler):
 
     def _build_command(self, console: bool, onefile: bool) -> list[str]:
         """Build the full PyInstaller command line."""
-        from ..utils._compiler_utils import CompilerUtils
+        from ..utils._compiler_utils import UPDATER_GUI_BUNDLE_DIR, CompilerUtils
 
         config = self._config
         cmd = [
@@ -181,6 +181,9 @@ class PyInstallerCompiler(BaseCompiler):
             f"--add-data={folder};{folder}"
             for folder in config.include_files.get("folders", [])
         )
+        gui_binary = CompilerUtils.updater_gui_binary(config)
+        if gui_binary is not None:
+            cmd.append(f"--add-data={gui_binary};{UPDATER_GUI_BUNDLE_DIR}")
         cmd.extend(
             f"--hidden-import={pkg}" for pkg in config.packages + config.includes
         )

@@ -14,6 +14,14 @@ APP_NAME = "#APP_NAME#"
 VERSION = "#VERSION#"
 UPDATE_URL = "#UPDATE_URL#"
 
+# Install updates through eztuf's native GUI installer (experimental,
+# Windows x86_64) instead of the console batch script. Set by
+# `release.tuf_updater_gui`: the compilers then embed the GUI binary.
+# The GUI must be started from the application's main thread.
+UPDATER_GUI = #UPDATER_GUI#
+GUI_THEME = "system"  # "light", "dark" or "system"
+GUI_ACCENT = "#6C63FF"
+
 # Directory the app is actually installed in — wherever the user put it.
 # For a frozen bundle (PyInstaller, cx_Freeze, Nuitka), sys.executable is
 # the real .exe path, so its parent is the install folder. This is what

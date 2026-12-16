@@ -120,10 +120,20 @@ class CxFreezeCompiler(BaseCompiler):
             self._prepare_output_directory()
 
             # Prepare include files data
-            data = self._get_include_files_data()
+            data: list[str | tuple[str, str]] = list(self._get_include_files_data())
 
             # Determine base for executable (Win32GUI for no-console on Windows)
-            from ..utils._compiler_utils import CompilerUtils
+            from ..utils._compiler_utils import UPDATER_GUI_BUNDLE_DIR, CompilerUtils
+
+            # cx_Freeze lays packages out under lib/ (not zipped by default).
+            gui_binary = CompilerUtils.updater_gui_binary(self._config)
+            if gui_binary is not None:
+                data.append(
+                    (
+                        str(gui_binary),
+                        f"lib/{UPDATER_GUI_BUNDLE_DIR}/{gui_binary.name}",
+                    )
+                )
 
             base = CompilerUtils.get_windows_base_for_console(console)
 

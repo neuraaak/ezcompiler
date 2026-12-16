@@ -116,7 +116,7 @@ class NuitkaCompiler(BaseCompiler):
 
     def _build_command(self, console: bool, onefile: bool) -> list[str]:
         """Build the full Nuitka command line."""
-        from ..utils._compiler_utils import CompilerUtils
+        from ..utils._compiler_utils import UPDATER_GUI_BUNDLE_DIR, CompilerUtils
 
         config = self._config
         cmd = [
@@ -150,6 +150,12 @@ class NuitkaCompiler(BaseCompiler):
             f"--include-data-dir={folder}={folder}"
             for folder in config.include_files.get("folders", [])
         )
+        gui_binary = CompilerUtils.updater_gui_binary(config)
+        if gui_binary is not None:
+            cmd.append(
+                f"--include-data-file={gui_binary}="
+                f"{UPDATER_GUI_BUNDLE_DIR}/{gui_binary.name}"
+            )
 
         # Include packages and modules (both use --include-module to avoid
         # crashes with stdlib built-in modules that have no __path__)
