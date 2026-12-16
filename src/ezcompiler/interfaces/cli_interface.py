@@ -292,7 +292,7 @@ def _write_generated_config(
         content = target.read_text(encoding="utf-8") + "\n" + installer_block
         content += (
             "# per_user = true                    # installs into %LOCALAPPDATA% "
-            "(required for tufup auto-update)\n"
+            "(required for eztuf auto-update)\n"
             '# iss_path = "installer/MyApp.iss"   # script produced by '
             "`ezcompiler generate iss`\n"
             "# Full option set: `ezcompiler generate iss --help` and "
@@ -1642,6 +1642,47 @@ def tuf_init(
         sys.exit(1)
 
 
+@tuf.command("migrate-keys")
+def tuf_migrate_keys(
+    source_dir: Annotated[
+        Path,
+        typer.Argument(
+            exists=True, file_okay=False, help="Keystore written by ezcompiler 4.x"
+        ),
+    ],
+    target_dir: Annotated[
+        Path,
+        typer.Argument(file_okay=False, help="New keystore, outside source_dir"),
+    ],
+) -> None:
+    """Convert a tufup keystore (ezcompiler 4.x) to the eztuf format.
+
+    Run once when upgrading to ezcompiler 5. Key IDs are kept, so the
+    published root metadata still verifies and installed applications keep
+    receiving updates. The original files are left untouched; point
+    tuf_keys_dir at TARGET_DIR afterwards. Encrypted keys ask for their
+    password.
+
+    Examples:
+
+        ezcompiler tuf migrate-keys .tuf_keys .tuf_keys_v5
+    """
+    printer = _get_printer()
+    logger = _get_logger()
+    try:
+        converted = ReleaseService.migrate_keys(source_dir, target_dir)
+    except (ReleaseError, SigningKeyError) as e:
+        printer.error(str(e))
+        logger.exception("%s", e)
+        sys.exit(1)
+    if not converted:
+        printer.warning(f"No tufup key file found in {source_dir}.")
+        return
+    printer.success(f"{len(converted)} key file(s) converted into {target_dir}")
+    printer.tip(f"Set tuf_keys_dir to {target_dir} in your configuration.")
+    logger.info("TUF keys migrated: %s -> %s", source_dir, target_dir)
+
+
 @tuf.command("refresh")
 def tuf_refresh(
     config: Annotated[
@@ -1673,7 +1714,7 @@ def tuf_refresh(
 ) -> None:
     """Re-sign TUF metadata to extend expiration without a new release.
 
-    Native tufup keep-alive for projects updated irregularly: repushes the
+    Native eztuf keep-alive for projects updated irregularly: repushes the
     expiration date of the short-lived roles so clients keep trusting the
     repository between releases. Requires signing keys (`tuf init`).
     """
@@ -1889,7 +1930,7 @@ def _release_refresh(
     tuf_refresh(config, pyproject, roles, days)
 
 
-updater = typer.Typer(help="Updater client generation (tufup).")
+updater = typer.Typer(help="Updater client generation (eztuf).")
 main.add_typer(updater, name="updater")
 
 

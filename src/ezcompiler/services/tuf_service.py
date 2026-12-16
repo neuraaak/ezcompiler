@@ -6,7 +6,7 @@
 """
 TUF service - Reads and manages the local signed TUF tree.
 
-Reads metadata as plain JSON (no tufup, no keys), keeps the list of
+Reads metadata as plain JSON (no eztuf, no keys), keeps the list of
 withdrawn versions in ``<repo>/withdrawn.json`` and enforces the rule that
 a new release must be higher than every withdrawn version: clients that
 installed a withdrawn version only leave it for a higher one.
@@ -175,7 +175,7 @@ class TufService:
     # ////////////////////////////////////////////////
 
     @staticmethod
-    def remove_latest(config: CompilerConfig, *, release_type: str = "tufup") -> str:
+    def remove_latest(config: CompilerConfig, *, release_type: str = "eztuf") -> str:
         """Remove the latest version from the local tree and record it.
 
         The signed tree (``metadata/``, ``targets/`` and ``withdrawn.json``) is
@@ -366,6 +366,7 @@ class TufService:
             if not isinstance(info, dict):
                 raise TypeError(f"entry {name!r} is not an object")
             custom = info.get("custom") or {}
+            # eztuf keeps tufup's on-disk name for its custom metadata key.
             required = bool((custom.get("tufup") or {}).get("required", False))
             found.append((parsed, TufVersion(raw, required, raw in patched)))
         found.sort(key=lambda item: item[0], reverse=True)
@@ -431,7 +432,7 @@ class TufService:
         """Highest ``<app>-<version>`` archive signed in ``repo_dir``.
 
         Returns:
-            str | None: The raw version spelling tufup used, or ``None`` when
+            str | None: The raw version spelling eztuf used, or ``None`` when
                 no signed ``targets.json`` exists or it names no archive.
 
         Raises:
@@ -447,7 +448,7 @@ class TufService:
             raise ReleaseError(f"{targets_meta} is unreadable: {e}") from e
 
         pattern = re.compile(rf"^{re.escape(app_name)}-(.+)\.tar\.gz$")
-        # tufup names the archive with the raw config string: return it as
+        # eztuf names the archive with the raw config string: return it as
         # is (1.2.3-rc.1, not its normalized form 1.2.3rc1).
         versions: list[tuple[Version, str]] = []
         for name in names:
@@ -464,7 +465,7 @@ class TufService:
     def needs_full_archive(repo_dir: Path, app_name: str) -> bool:
         """True for the first release after a withdrawal.
 
-        tufup builds the patch from the latest archive still in the tree.
+        eztuf builds the patch from the latest archive still in the tree.
         Clients on a withdrawn version above it hold another archive: the
         patch would fail its hash check, so the release ships without one.
         """

@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from ezcompiler.adapters._tufup_releaser import TufupReleaser
+from ezcompiler.adapters._eztuf_releaser import EztufReleaser
 from ezcompiler.shared.exceptions import ReleaseError, SigningKeyError
 
 
@@ -25,24 +25,24 @@ def _make_initialized_repo(repo_dir: Path) -> None:
     (metadata / "root.json").write_bytes(b"{}")
 
 
-def test_release_raises_when_tufup_missing(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setitem(sys.modules, "tufup.repo", None)  # type: ignore[arg-type]
+def test_release_raises_when_eztuf_missing(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setitem(sys.modules, "eztuf.repo", None)  # type: ignore[arg-type]
     bundle = _make_bundle(tmp_path)
     keys = tmp_path / "keystore"
     keys.mkdir()
-    releaser = TufupReleaser({"keys_dir": keys})
-    with pytest.raises(ReleaseError, match="tufup"):
+    releaser = EztufReleaser({"keys_dir": keys})
+    with pytest.raises(ReleaseError, match="eztuf"):
         releaser.release(bundle, "MyApp", "1.0.0", tmp_path / "repo")
 
 
 def test_release_raises_when_keys_dir_missing(tmp_path: Path) -> None:
     bundle = _make_bundle(tmp_path)
-    releaser = TufupReleaser({"keys_dir": tmp_path / "absent"})
+    releaser = EztufReleaser({"keys_dir": tmp_path / "absent"})
     with pytest.raises(SigningKeyError):
         releaser.release(bundle, "MyApp", "1.0.0", tmp_path / "repo")
 
 
-def test_release_calls_tufup_and_returns_repository(
+def test_release_calls_eztuf_and_returns_repository(
     monkeypatch, tmp_path: Path
 ) -> None:
     calls: dict[str, Any] = {}
@@ -66,10 +66,10 @@ def test_release_calls_tufup_and_returns_repository(
         def compose_filename(name, version, **_):
             return f"{name}-{version}.tar.gz"
 
-    fake_repo_mod = _types.ModuleType("tufup.repo")
+    fake_repo_mod = _types.ModuleType("eztuf.repo")
     fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
     fake_repo_mod.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "tufup.repo", fake_repo_mod)
+    monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
 
     bundle = _make_bundle(tmp_path)
     keys = tmp_path / "keystore"
@@ -77,7 +77,7 @@ def test_release_calls_tufup_and_returns_repository(
     repo_dir = tmp_path / "repo"
     _make_initialized_repo(repo_dir)
 
-    result = TufupReleaser({"keys_dir": keys}).release(
+    result = EztufReleaser({"keys_dir": keys}).release(
         bundle, "MyApp", "1.0.0", repo_dir
     )
 
@@ -103,10 +103,10 @@ def test_release_fails_fast_when_version_already_released(
         def compose_filename(name, version, **_):
             return f"{name}-{version}.tar.gz"
 
-    fake_repo_mod = _types.ModuleType("tufup.repo")
+    fake_repo_mod = _types.ModuleType("eztuf.repo")
     fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
     fake_repo_mod.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "tufup.repo", fake_repo_mod)
+    monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
 
     bundle = _make_bundle(tmp_path)
     keys = tmp_path / "keystore"
@@ -118,7 +118,7 @@ def test_release_fails_fast_when_version_already_released(
     targets.mkdir(parents=True)
     (targets / "MyApp-1.0.0.tar.gz").write_bytes(b"old")
 
-    releaser = TufupReleaser({"keys_dir": keys})
+    releaser = EztufReleaser({"keys_dir": keys})
     with pytest.raises(ReleaseError, match="already released"):
         releaser.release(bundle, "MyApp", "1.0.0", repo_dir)
 
@@ -133,24 +133,24 @@ def test_release_fails_fast_when_repo_not_initialized(
             self.targets_dir = Path(kwargs["repo_dir"]) / "targets"
 
         def _load_keys_and_roles(self, create_keys=True):
-            raise AssertionError("must fail before touching tufup roles")
+            raise AssertionError("must fail before touching eztuf roles")
 
     class _FakeTargetMeta:
         @staticmethod
         def compose_filename(name, version, **_):
             return f"{name}-{version}.tar.gz"
 
-    fake_repo_mod = _types.ModuleType("tufup.repo")
+    fake_repo_mod = _types.ModuleType("eztuf.repo")
     fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
     fake_repo_mod.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "tufup.repo", fake_repo_mod)
+    monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
 
     bundle = _make_bundle(tmp_path)
     keys = tmp_path / "keystore"
     keys.mkdir()
     repo_dir = tmp_path / "repo"  # no metadata/root.json
 
-    releaser = TufupReleaser({"keys_dir": keys})
+    releaser = EztufReleaser({"keys_dir": keys})
     with pytest.raises(ReleaseError, match="not initialized"):
         releaser.release(bundle, "MyApp", "1.0.0", repo_dir)
 
@@ -177,10 +177,10 @@ def test_release_forwards_expiration_days(monkeypatch, tmp_path: Path) -> None:
         def compose_filename(name, version, **_):
             return f"{name}-{version}.tar.gz"
 
-    fake_repo_mod = _types.ModuleType("tufup.repo")
+    fake_repo_mod = _types.ModuleType("eztuf.repo")
     fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
     fake_repo_mod.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "tufup.repo", fake_repo_mod)
+    monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
 
     bundle = _make_bundle(tmp_path)
     keys = tmp_path / "keystore"
@@ -188,7 +188,7 @@ def test_release_forwards_expiration_days(monkeypatch, tmp_path: Path) -> None:
     repo_dir = tmp_path / "repo"
     _make_initialized_repo(repo_dir)
 
-    TufupReleaser({"keys_dir": keys, "expiration_days": {"timestamp": 30}}).release(
+    EztufReleaser({"keys_dir": keys, "expiration_days": {"timestamp": 30}}).release(
         bundle, "MyApp", "1.0.0", repo_dir
     )
 
@@ -213,16 +213,16 @@ def test_refresh_expiration_refreshes_roles_and_publishes(
         def publish_changes(self, private_key_dirs=None, **_):
             calls["publish"] = private_key_dirs
 
-    fake_repo_mod = _types.ModuleType("tufup.repo")
+    fake_repo_mod = _types.ModuleType("eztuf.repo")
     fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "tufup.repo", fake_repo_mod)
+    monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
 
     keys = tmp_path / "keystore"
     keys.mkdir()
     repo_dir = tmp_path / "repo"
     _make_initialized_repo(repo_dir)
 
-    result = TufupReleaser({"keys_dir": keys}).refresh_expiration(
+    result = EztufReleaser({"keys_dir": keys}).refresh_expiration(
         "MyApp", repo_dir, keys, roles=("timestamp", "snapshot"), days=45
     )
 
@@ -234,7 +234,7 @@ def test_refresh_expiration_refreshes_roles_and_publishes(
 
 def test_refresh_expiration_raises_when_keys_dir_missing(tmp_path: Path) -> None:
     with pytest.raises(SigningKeyError):
-        TufupReleaser().refresh_expiration(
+        EztufReleaser().refresh_expiration(
             "MyApp", tmp_path / "repo", tmp_path / "absent"
         )
 
@@ -242,13 +242,13 @@ def test_refresh_expiration_raises_when_keys_dir_missing(tmp_path: Path) -> None
 def test_refresh_expiration_raises_when_repo_not_initialized(tmp_path: Path) -> None:
     keys = tmp_path / "keystore"
     keys.mkdir()
-    releaser = TufupReleaser({"keys_dir": keys})
+    releaser = EztufReleaser({"keys_dir": keys})
     with pytest.raises(ReleaseError, match="not initialized"):
         releaser.refresh_expiration("MyApp", tmp_path / "repo", keys)
 
 
 def test_get_releaser_name() -> None:
-    assert TufupReleaser().get_releaser_name() == "Tufup"
+    assert EztufReleaser().get_releaser_name() == "Eztuf"
 
 
 def test_init_keys_skips_when_repo_fully_initialized(tmp_path: Path) -> None:
@@ -258,7 +258,7 @@ def test_init_keys_skips_when_repo_fully_initialized(tmp_path: Path) -> None:
     repo_dir = tmp_path / "repo"
     _make_initialized_repo(repo_dir)
 
-    result = TufupReleaser().init_keys("MyApp", repo_dir, keys)
+    result = EztufReleaser().init_keys("MyApp", repo_dir, keys)
 
     assert result is False
 
@@ -280,16 +280,16 @@ def test_init_keys_initializes_when_keys_present_but_metadata_missing(
         def initialize(self) -> None:
             calls["initialize"] = True
 
-    fake_repo_mod = _types.ModuleType("tufup.repo")
+    fake_repo_mod = _types.ModuleType("eztuf.repo")
     fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "tufup.repo", fake_repo_mod)
+    monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
 
     keys = tmp_path / "keystore"
     keys.mkdir()
     (keys / "root.pem").write_bytes(b"fake-key")  # keys already present
     repo_dir = tmp_path / "repo"  # but no metadata/root.json
 
-    result = TufupReleaser().init_keys("MyApp", repo_dir, keys)
+    result = EztufReleaser().init_keys("MyApp", repo_dir, keys)
 
     assert result is True
     assert calls.get("initialize") is True
@@ -309,10 +309,10 @@ def test_init_keys_raises_signing_key_error_when_keys_dir_not_creatable(
 
     monkeypatch.setattr(Path, "mkdir", _bad_mkdir)
     with pytest.raises(SigningKeyError, match="keystore"):
-        TufupReleaser().init_keys("MyApp", tmp_path / "repo", keys)
+        EztufReleaser().init_keys("MyApp", tmp_path / "repo", keys)
 
 
-def test_init_keys_calls_tufup_repository_and_returns_true(
+def test_init_keys_calls_eztuf_repository_and_returns_true(
     monkeypatch, tmp_path: Path
 ) -> None:
     calls: dict[str, Any] = {}
@@ -327,21 +327,21 @@ def test_init_keys_calls_tufup_repository_and_returns_true(
         def initialize(self) -> None:
             calls["initialize"] = True
 
-    fake_repo_mod = _types.ModuleType("tufup.repo")
+    fake_repo_mod = _types.ModuleType("eztuf.repo")
     fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "tufup.repo", fake_repo_mod)
+    monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
 
     keys = tmp_path / "keystore"
     repo_dir = tmp_path / "repo"
 
-    result = TufupReleaser().init_keys("MyApp", repo_dir, keys)
+    result = EztufReleaser().init_keys("MyApp", repo_dir, keys)
 
     assert result is True
     assert calls.get("save_config") is True
     assert calls.get("initialize") is True
 
 
-def test_init_keys_wraps_tufup_exception_as_release_error(
+def test_init_keys_wraps_eztuf_exception_as_release_error(
     monkeypatch, tmp_path: Path
 ) -> None:
     class _BadRepo:
@@ -354,10 +354,10 @@ def test_init_keys_wraps_tufup_exception_as_release_error(
         def initialize(self) -> None:
             pass
 
-    fake_repo_mod = _types.ModuleType("tufup.repo")
+    fake_repo_mod = _types.ModuleType("eztuf.repo")
     fake_repo_mod.Repository = _BadRepo  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "tufup.repo", fake_repo_mod)
+    monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
 
     keys = tmp_path / "keystore"
     with pytest.raises(ReleaseError, match="disk full"):
-        TufupReleaser().init_keys("MyApp", tmp_path / "repo", keys)
+        EztufReleaser().init_keys("MyApp", tmp_path / "repo", keys)

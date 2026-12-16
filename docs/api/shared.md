@@ -250,7 +250,7 @@ Exception raised when installer configuration is invalid or incomplete.
 
 ### Release exceptions
 
-Exceptions raised by secure-release (TUF/tufup) operations.
+Exceptions raised by secure-release (TUF/eztuf) operations.
 
 ```python
 from ezcompiler.shared.exceptions import (

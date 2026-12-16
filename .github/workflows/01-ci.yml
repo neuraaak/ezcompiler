@@ -89,16 +89,8 @@ jobs:
       #
       #   1. bandit — SAST of the package's own code.
       #   2. pip-audit — CVEs in the locked dependencies: this package signs
-      #      TUF releases, so a CVE in tufup/cryptography/boto3 hits the
+      #      TUF releases, so a CVE in eztuf/tuf/cryptography/boto3 hits the
       #      chain itself.
-      #
-      # The task pins `--ignore-vuln GHSA-qp9x-wp8f-qgjj` (python-tuf 4.0.0,
-      # fixed in 7.0.0): tufup 0.10.0 pins `tuf==4.0.*`, so the upgrade is not
-      # ours to make. The impact is limited to the updater client on Windows
-      # and assumes a repository whose delegations differ only by case — which
-      # this project does not generate (a single `targets` role).
-      # Exit condition: drop that ignore as soon as tufup relaxes its bound
-      # on tuf.
       - run: uv run --frozen --no-build poe security
 
   test:
@@ -122,7 +114,7 @@ jobs:
       # Without the extras, the TUF/R2 tests would be skipped silently:
       # the guard in tests/conftest.py turns the omission into a failure.
       EZCOMPILER_REQUIRE_EXTRAS: "1"
-      # bsdiff4 (tufup's patch engine) only ships cp313 wheels: newer
+      # bsdiff4 (eztuf's patch engine) only ships cp313 wheels: newer
       # interpreters have to build it from source.
       UV_NO_BINARY_PACKAGE: ${{ matrix.python == '3.13' && 'nuitka' || 'nuitka bsdiff4' }}
     steps:

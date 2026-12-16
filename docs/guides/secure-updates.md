@@ -1,6 +1,6 @@
-# How to set up secure updates with tufup
+# How to set up secure updates with eztuf
 
-This guide explains how to integrate **tufup** (Trust Updates for Python) into your ezcompiler build pipeline to produce signed, TUF-compliant update repositories for your compiled applications.
+This guide explains how to integrate **eztuf** (the [tufup](https://github.com/dennisvang/tufup) fork built on python-tuf 7) into your ezcompiler build pipeline to produce signed, TUF-compliant update repositories for your compiled applications.
 
 > **Scope.** This guide covers the full loop: packaging a compiled bundle into a signed TUF tree, uploading it, **and** wiring the self-updating client into your app. For background on the pipeline design and publish layout, see [Release pipeline](../concepts/about-release-pipeline.md).
 
@@ -11,10 +11,14 @@ This guide explains how to integrate **tufup** (Trust Updates for Python) into y
 Install the optional extra:
 
 ```bash
-pip install ezcompiler[tufup]
+pip install ezcompiler[eztuf]
 ```
 
-tufup requires Python ≥ 3.13 and depends on `python-tuf` and `cryptography`.
+eztuf requires Python ≥ 3.13 and depends on `python-tuf` 7 and `securesystemslib` 1.
+
+!!! note "Upgrading from ezcompiler 4.x"
+    Existing keystores use the tufup format: convert them once with
+    `ezcompiler tuf migrate-keys`. See [Upgrade to ezcompiler 5](upgrade-to-v5.md).
 
 ---
 
@@ -96,7 +100,7 @@ repository_path = compiler.release(bundle_dir=Path("dist/MyApp"))
 print(f"Signed repository written to: {repository_path}")
 ```
 
-`release()` calls `tufup.repo.Repository.add_bundle()` + `publish_changes()` and returns the path to the local TUF repository (`tuf_repo_dir`).
+`release()` calls `eztuf.repo.Repository.add_bundle()` + `publish_changes()` and returns the path to the local TUF repository (`tuf_repo_dir`).
 
 ---
 
@@ -173,7 +177,7 @@ This produces three files in `output_dir` (defaults to the project root):
 
 | File          | Description                                                    |
 | :------------ | :------------------------------------------------------------- |
-| `update.py`   | Client update logic — checks for and applies updates via tufup |
+| `update.py`   | Client update logic — checks for and applies updates via eztuf |
 | `settings.py` | Update settings, including `repo_public_url`                   |
 | `root.json`   | Copy of the TUF root metadata, bundled with the app            |
 
@@ -197,7 +201,7 @@ ezcompiler updater generate --output-dir src/updater
 
 Call `update.main()` at the very top of your app's entry point. It checks the
 repository once, and if a newer version is available it downloads and applies it,
-then exits so tufup can swap the files and relaunch. It never blocks startup: a
+then exits so eztuf can swap the files and relaunch. It never blocks startup: a
 failed check is reported and ignored.
 
 An unreachable repository is a failed check, never "up to date": the client
@@ -235,7 +239,7 @@ On Windows, applying an update relaunches the app automatically once the
 files are swapped, matching the existing macOS behavior.
 
 !!! tip "Calling the updater from a GUI thread"
-    `update.main()` and `check_and_apply()` assume the main thread: tufup's
+    `update.main()` and `check_and_apply()` assume the main thread: eztuf's
     installer ends the process with `sys.exit(0)` once the swap script is
     launched, which only terminates the calling thread if called from
     elsewhere (e.g. a pywebview worker thread). Call `update.apply_and_quit()`
@@ -261,18 +265,18 @@ The steps above cover the regular release loop. The cases below apply only under
 
 ### Metadata expiration on irregularly-updated projects
 
-TUF metadata carries an expiration date **per role**. tufup's defaults are short
+TUF metadata carries an expiration date **per role**. eztuf's defaults are short
 for the online roles — `root=365`, `targets=7`, `snapshot=7`, `timestamp=1` (days).
 Once `timestamp`/`snapshot` expire, clients refuse to trust the repository **even
 if no new version was published**. For a project you release irregularly, that
 silently breaks updates between releases.
 
-Two native tufup mechanisms address this:
+Two native eztuf mechanisms address this:
 
 #### 1. Longer lifetimes via config
 
 Set `tuf_expiration_days` to raise the per-role
-lifetime (unset roles fall back to tufup defaults). It is applied on `tuf init`
+lifetime (unset roles fall back to eztuf defaults). It is applied on `tuf init`
 and every release:
 
 ```python
@@ -300,6 +304,30 @@ compiler.refresh_release_expiration(days=60)
 Both require the signing keys (`tuf init`). After a refresh, re-run
 `ezcompiler publish update` so the freshly-signed metadata reaches the clients.
 
+### Install through the GUI installer (experimental)
+
+eztuf 0.2 ships a native installer for Windows x86_64. It confirms the update,
+waits for the application to exit, copies the files with a rollback on error,
+then offers to restart the application. Enable it in the `release` section:
+
+```toml
+[tool.ezcompiler.release]
+tuf_enabled = true
+tuf_updater_gui = true
+tuf_updater_gui_theme = "dark"      # "light", "dark" or "system" (default)
+tuf_updater_gui_accent = "#1E90FF"  # #RRGGBB, default "#6C63FF"
+```
+
+The theme follows the OS setting with `system`. The accent colour is used for
+the progress bar and the other highlighted elements of the window. Both are
+checked when the configuration loads, against the values eztuf accepts, and
+written to the generated `settings.py` (`UPDATER_GUI`, `GUI_THEME`,
+`GUI_ACCENT`). The compilers embed `eztuf-updater-gui.exe` where eztuf looks for it inside the
+bundle; the build fails if the installed eztuf holds no such binary. Call
+`update.main()` or `check_and_apply()` from the main thread: the GUI cannot
+start from a worker thread, so `apply_and_quit()` keeps using the console
+installer.
+
 ### Withdraw a broken version
 
 When the latest published version turns out to be broken, withdraw it from the signed tree, then ship a mandatory fix:
@@ -318,7 +346,7 @@ Bump `version` in the config first: a build that keeps 1.2.3 is refused, because
 
 Clients never downgrade: withdrawing stops the version from reaching clients that do not have it yet; clients that installed it leave it only through a higher version, which `--required` makes mandatory.
 
-The first release after a withdrawal ships **without a patch**: tufup would build it from the latest archive left in the tree (1.2.2), which clients on the withdrawn version do not have. Clients on 1.2.3 therefore download the full archive of 1.2.4; patches resume from the next release.
+The first release after a withdrawal ships **without a patch**: eztuf would build it from the latest archive left in the tree (1.2.2), which clients on the withdrawn version do not have. Clients on 1.2.3 therefore download the full archive of 1.2.4; patches resume from the next release.
 
 Only the latest version can be withdrawn. The archive and patch stay on the remote storage, unusable because no signed metadata references them.
 
@@ -328,7 +356,7 @@ Only the latest version can be withdrawn. The archive and patch stay on the remo
 
 | Exception                | Raised when                                  |
 | ------------------------ | -------------------------------------------- |
-| `ReleaseError`           | General release failure (wraps tufup errors) |
+| `ReleaseError`           | General release failure (wraps eztuf errors) |
 | `SigningKeyError`        | `keys_dir` is missing or inaccessible        |
 | `BundleBuildError`       | `bundle_dir` is missing or empty             |
 | `ReleaserTypeError`      | Unknown releaser backend requested           |
@@ -360,5 +388,5 @@ Your build produces a signed TUF tree that `ezcompiler publish update` transfers
 
 The generated client covers the common check-download-apply loop. For advanced
 scenarios — custom pre-release channels, patch (delta) updates, or bespoke
-confirmation UI — see the [tufup documentation](https://dennisvang.github.io/tufup/)
+confirmation UI — see the [eztuf documentation](https://neuraaak.github.io/eztuf/)
 and adapt the generated `update.py` to your needs.

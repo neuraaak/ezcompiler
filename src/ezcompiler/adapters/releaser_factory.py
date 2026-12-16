@@ -10,11 +10,12 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
+import warnings
 from typing import Any
 
 from .._types import ReleaserPort
 from ..shared.exceptions import ReleaserTypeError
-from ._tufup_releaser import TufupReleaser
+from ._eztuf_releaser import EztufReleaser
 
 # ///////////////////////////////////////////////////////////////
 # CLASSES
@@ -35,7 +36,8 @@ class ReleaserFactory:
         """Create a releaser instance for the given type.
 
         Args:
-            release_type: Type of releaser ("tufup")
+            release_type: Type of releaser ("eztuf"; "tufup" is a
+                deprecated alias)
             config: Configuration dictionary for the releaser
 
         Returns:
@@ -46,10 +48,18 @@ class ReleaserFactory:
         """
         normalized = release_type.lower()
         if normalized == "tufup":
-            return TufupReleaser(config)
+            warnings.warn(
+                "release type 'tufup' is deprecated, use 'eztuf' "
+                "(the alias is removed in ezcompiler 6.0)",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            normalized = "eztuf"
+        if normalized == "eztuf":
+            return EztufReleaser(config)
         raise ReleaserTypeError(f"Unsupported release type: {release_type}")
 
     @staticmethod
     def get_supported_types() -> list[str]:
         """Return the list of supported release backend names."""
-        return ["tufup"]
+        return ["eztuf"]

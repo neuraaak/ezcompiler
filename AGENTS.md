@@ -13,7 +13,8 @@ few places where the project narrows them.
 executables, then versions, packages (ZIP), builds a Windows installer, signs a
 TUF release and distributes them. It exposes a unified interface over three
 compilers (Cx_Freeze, PyInstaller, Nuitka), an Inno Setup installer builder, a
-tufup releaser, and generates a client-side updater script.
+eztuf releaser (the tufup fork on python-tuf 7), and generates a client-side
+updater script.
 
 - **Package:** `ezcompiler` (PyPI), entry point `EzCompiler` facade + `ezcompiler` CLI
 - **Python:** >= 3.13 (do **not** target 3.12 or below; uses PEP 695 `type` aliases)
@@ -64,22 +65,22 @@ Five structural contracts that decouple services from concrete adapters:
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CompilerPort`  | `compile()`, `get_compiler_name()`, `zip_needed`, `config`                                                                                                     |
 | `UploaderPort`  | `upload(source_path, destination)`, `get_uploader_name()`                                                                                                      |
-| `ReleaserPort`  | `release(bundle_dir, app_name, version, repo_dir, *, patch, required)`, `init_keys(...)`, `remove_latest(app_name, repo_dir, keys_dir)`, `get_releaser_name()` |
+| `ReleaserPort`  | `release(bundle_dir, app_name, version, repo_dir, *, patch, required)`, `init_keys(...)`, `remove_latest(app_name, repo_dir, keys_dir)`, `migrate_keys(source_dir, target_dir)`, `get_releaser_name()` |
 | `InstallerPort` | `build(bundle_dir, app_name, version, output_dir, *, company_name, icon, main_file)`, `get_installer_name()`                                                   |
 | `PublisherPort` | `exists(tag)`, `publish(assets, *, tag, title, notes, prerelease, draft)`, `get_publisher_name()`                                                              |
 
-`TufService` reads the local TUF tree without tufup (`status()` returns a
+`TufService` reads the local TUF tree without eztuf (`status()` returns a
 `TufStatus` of `TufVersion` entries and role expirations, from `metadata/*.json`),
 owns `<tuf_repo_dir>/withdrawn.json` (`withdrawn_versions`, `record_withdrawn`,
 `remove_latest` via `ReleaserPort.remove_latest`) and holds the shared tree
 helpers `read_tree_version` / `same_version`. `ReleaseService` calls
 `TufService.ensure_releasable()` before any release: a version not strictly
 above every withdrawn version raises `ReleaseError`, from the CLI and the Python
-API alike. The `ezcompiler tuf` group (`init`, `refresh`, `status`,
+API alike. The `ezcompiler tuf` group (`init`, `refresh`, `status`, `migrate-keys`,
 `remove-latest`) only prints and confirms; `release init` / `release refresh`
 remain as hidden deprecated aliases.
 
-Concrete implementations live in `adapters/` with a `_` prefix (`_cx_freeze_compiler.py`, `_disk_uploader.py`, `_tufup_releaser.py`, `_innosetup_installer.py`). Always go through the factories — never instantiate adapters directly.
+Concrete implementations live in `adapters/` with a `_` prefix (`_cx_freeze_compiler.py`, `_disk_uploader.py`, `_eztuf_releaser.py`, `_innosetup_installer.py`). Always go through the factories — never instantiate adapters directly.
 
 ### Pipeline flow
 
@@ -220,7 +221,8 @@ task runner has to be reachable from there.
 - **Dev tooling is in `[dependency-groups]`** (PEP 735), not in
   `[project.optional-dependencies]`: `pip install ezcompiler[dev]` is no longer
   valid and only the product extras (`cx-freeze`, `pyinstaller`, `nuitka`,
-  `all-compilers`, `tufup`, `r2`) are published. Use `--group dev|test|docs`.
+  `all-compilers`, `eztuf`, `r2`, and `tufup` as a deprecated alias of
+  `eztuf` until 6.0) are published. Use `--group dev|test|docs`.
 - **CI** runs the test matrix on `ubuntu-24.04` **and** `windows-latest` with
   `--all-extras`, and sets `EZCOMPILER_REQUIRE_EXTRAS=1` so a missing optional
   extra fails the collection instead of skipping the TUF/R2 tests silently.
@@ -228,9 +230,8 @@ task runner has to be reachable from there.
   as a supported platform: keep the `Operating System :: Microsoft :: Windows`
   classifier as the only OS one.
   `bandit` and `pip-audit` run in a dedicated `security` job, and `bandit` is
-  also a pre-commit hook. One `pip-audit` ignore is documented in the workflow:
-  `GHSA-qp9x-wp8f-qgjj` (python-tuf 4.0.0) cannot be fixed here because
-  tufup 0.10.0 pins `tuf==4.0.*`; drop the ignore when tufup relaxes that bound.
+  also a pre-commit hook. `pip-audit` runs without any ignore since the move to
+  eztuf (python-tuf 7).
 - **`T201`, `S101` and `S603` are no longer ignored globally** in `[tool.ruff]`,
   and `B101` is no longer skipped by bandit — the AGENTS.md rules "never
   `print()` in library code" and "no invariant `assert` in production" are
@@ -246,7 +247,7 @@ task runner has to be reachable from there.
   `--marker <name>`, `--verbose`. Use `pytest` directly for a single file or
   `-k` keyword filter.
 - **Coverage exclusions** (TUF signing / interactive TTY):
-  `_tufup_releaser.py`, `cli_interface.py`. The compiler adapters are
+  `_eztuf_releaser.py`, `cli_interface.py`. The compiler adapters are
   **measured**, including `_nuitka_compiler.py` and `_pyinstaller_compiler.py`
   — their command-line construction is testable code (see
   `_cx_freeze_compiler.py`, which extracts `_run_setup_subprocess()` as a

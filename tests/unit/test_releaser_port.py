@@ -35,6 +35,9 @@ class _Conforming:
     def remove_latest(self, app_name: str, repo_dir: Path, keys_dir: Path) -> str:
         return "1.0.0"
 
+    def migrate_keys(self, source_dir: Path, target_dir: Path) -> list[Path]:
+        return []
+
     def get_releaser_name(self) -> str:
         return "fake"
 

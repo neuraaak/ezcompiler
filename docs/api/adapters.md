@@ -91,11 +91,11 @@ Abstract base class defining the secure-release packager interface.
 
 ---
 
-### TufupReleaser
+### EztufReleaser
 
-tufup (TUF) releaser implementation, packaging a compiled bundle into a signed TUF repository.
+eztuf (TUF) releaser implementation, packaging a compiled bundle into a signed TUF repository.
 
-::: ezcompiler.adapters._tufup_releaser.TufupReleaser
+::: ezcompiler.adapters._eztuf_releaser.EztufReleaser
 
 ---
 

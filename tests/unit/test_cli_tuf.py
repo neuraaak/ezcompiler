@@ -11,7 +11,7 @@ from typer.testing import CliRunner
 from ezcompiler import CompilerConfig
 from ezcompiler.interfaces.cli_interface import main
 from ezcompiler.shared import TufStatus, TufVersion
-from ezcompiler.shared.exceptions import ReleaseError
+from ezcompiler.shared.exceptions import ReleaseError, SigningKeyError
 
 _CLI = "ezcompiler.interfaces.cli_interface"
 
@@ -299,3 +299,44 @@ def test_init_and_refresh_should_accept_config_and_pyproject(
 
     assert result.exit_code == 0, result.output
     build.assert_called_once_with(config_path=cfg_file, pyproject_path=pyproject)
+
+
+# ///////////////////////////////////////////////////////////////
+# MIGRATE-KEYS
+# ///////////////////////////////////////////////////////////////
+
+
+def test_migrate_keys_should_report_the_converted_files(tmp_path: Path) -> None:
+    source = tmp_path / "old"
+    source.mkdir()
+    target = tmp_path / "new"
+    with patch(
+        f"{_CLI}.ReleaseService.migrate_keys",
+        return_value=[target / "root", target / "root.pub"],
+    ) as migrate:
+        result = CliRunner().invoke(
+            main, ["tuf", "migrate-keys", str(source), str(target)]
+        )
+    assert result.exit_code == 0, result.output
+    migrate.assert_called_once_with(source, target)
+    assert "2 key file(s) converted" in result.output
+
+
+def test_migrate_keys_should_warn_when_nothing_was_converted(tmp_path: Path) -> None:
+    with patch(f"{_CLI}.ReleaseService.migrate_keys", return_value=[]):
+        result = CliRunner().invoke(
+            main, ["tuf", "migrate-keys", str(tmp_path), str(tmp_path / "new")]
+        )
+    assert result.exit_code == 0, result.output
+    assert "No tufup key file found" in result.output
+
+
+def test_migrate_keys_should_exit_1_on_failure(tmp_path: Path) -> None:
+    with patch(
+        f"{_CLI}.ReleaseService.migrate_keys",
+        side_effect=SigningKeyError("target files already exist"),
+    ):
+        result = CliRunner().invoke(
+            main, ["tuf", "migrate-keys", str(tmp_path), str(tmp_path / "new")]
+        )
+    assert result.exit_code == 1

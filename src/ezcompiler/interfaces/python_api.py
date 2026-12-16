@@ -648,7 +648,7 @@ class EzCompiler:
     ) -> Path:
         """Package a compiled bundle into a signed TUF repository.
 
-        Reads app name, version and tufup directories from the config.
+        Reads app name, version and eztuf directories from the config.
         When ``publish`` is True, the repository tree is transferred via the
         configured uploader (``update_repo_url`` + repo_destination).
 
@@ -661,7 +661,7 @@ class EzCompiler:
             required: Mark this version as mandatory for TUF clients.
 
         Returns:
-            Path: The local ``repository/`` tree produced by tufup.
+            Path: The local ``repository/`` tree produced by eztuf.
 
         Raises:
             ConfigurationError: If project not initialized.
@@ -731,14 +731,14 @@ class EzCompiler:
     ) -> Path:
         """Re-sign TUF metadata to extend expiration without a new release.
 
-        Native tufup keep-alive for projects updated irregularly: bumps the
+        Native eztuf keep-alive for projects updated irregularly: bumps the
         expiration date of the short-lived roles and re-publishes, so clients
         keep trusting the repository between releases.
 
         Args:
             roles: Role names to refresh (default: targets/snapshot/timestamp).
             days: Days from now. None → the config's ``tuf_expiration_days``
-                (or tufup defaults) for each role.
+                (or eztuf defaults) for each role.
 
         Returns:
             Path: The local TUF repository directory.

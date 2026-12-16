@@ -54,7 +54,7 @@ The installer stage runs after `zip` and before `release`. This example produces
 The default system-wide installation uses `{autopf}\MyApp` and requires admin
 rights. Set `per_user = true` for `%LOCALAPPDATA%\Programs\MyApp` with
 `PrivilegesRequired=lowest`. Per-user installation allows a
-[tufup updater](secure-updates-tufup.md) running as the logged-in user to replace
+[eztuf updater](secure-updates.md) running as the logged-in user to replace
 application files without elevation.
 
 The CLI can scaffold the enabled section:

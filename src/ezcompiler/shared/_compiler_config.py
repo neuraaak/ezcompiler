@@ -36,6 +36,11 @@ if TYPE_CHECKING:
 # CONSTANTS
 # ///////////////////////////////////////////////////////////////
 
+# Appearance accepted by eztuf's GUI installer (eztuf.updater checks the
+# same values at runtime, after the build).
+UPDATER_GUI_THEMES = frozenset({"light", "dark", "system"})
+_UPDATER_GUI_ACCENT = re.compile(r"#?[0-9a-fA-F]{6}")
+
 # Mapping compiler name -> per-compiler config section key.
 # Only the section matching config.compiler is applied; the others may
 # coexist in the file as ready-to-use alternative configurations.
@@ -62,7 +67,15 @@ SECTION_SCHEMA: dict[str, frozenset[str]] = {
     ),
     "advanced": frozenset({"debug"}),
     "release": frozenset(
-        {"tuf_enabled", "tuf_repo_dir", "tuf_keys_dir", "tuf_expiration_days"}
+        {
+            "tuf_enabled",
+            "tuf_repo_dir",
+            "tuf_keys_dir",
+            "tuf_expiration_days",
+            "tuf_updater_gui",
+            "tuf_updater_gui_theme",
+            "tuf_updater_gui_accent",
+        }
     ),
 }
 
@@ -76,7 +89,7 @@ REMOVED_KEYS: dict[str, str] = {
     "r2_bucket": "'r2_bucket' was removed. Use 'upload.repo_endpoint' in \"bucket/prefix\" form.",
     "r2_remote_prefix": "'r2_remote_prefix' was removed. See 'upload.repo_endpoint' (\"bucket/prefix\" form).",
     "release_needed": "'release_needed' was renamed to 'tuf_enabled'.",
-    "release_type": "'release_type' was removed. tufup is the only release backend.",
+    "release_type": "'release_type' was removed. eztuf is the only release backend.",
     "repo_needed": "'repo_needed' was removed. Use 'release.tuf_enabled'.",
     "structure": "'upload.structure' / 'upload_structure' was removed. "
     "Use 'upload.repo_destination' and 'upload.release_destination'.",
@@ -205,17 +218,25 @@ class CompilerConfig:
     debug: bool = False
 
     # ////////////////////////////////////////////////
-    # SECURE RELEASE OPTIONS (tufup)
+    # SECURE RELEASE OPTIONS (eztuf)
     # ////////////////////////////////////////////////
 
     tuf_enabled: bool = False
     tuf_repo_dir: Path | None = None
     tuf_keys_dir: Path | None = None
     # Per-role metadata lifetimes (days). Maps TUF role names
-    # (root/targets/snapshot/timestamp) to expiration days. None → tufup
+    # (root/targets/snapshot/timestamp) to expiration days. None → eztuf
     # defaults (root=365, targets=7, snapshot=7, timestamp=1). Raise these for
     # projects updated irregularly so metadata does not expire between releases.
     tuf_expiration_days: dict[str, int] | None = None
+    # Install updates through eztuf's native GUI installer (experimental):
+    # the generated client passes gui=True and the compilers embed the
+    # Windows binary where eztuf looks for it inside the bundle.
+    tuf_updater_gui: bool = False
+    # GUI appearance: "light", "dark" or "system", and the accent colour
+    # (#RRGGBB) of the progress bar and other highlighted elements.
+    tuf_updater_gui_theme: str = "system"
+    tuf_updater_gui_accent: str = "#6C63FF"
 
     # ////////////////////////////////////////////////
     # INSTALLER OPTIONS (Inno Setup)
@@ -250,6 +271,29 @@ class CompilerConfig:
         self._validate_compile_timeout()
         self._validate_destinations()
         self._validate_installer_icon()
+        self._validate_updater_gui()
+
+    def _validate_updater_gui(self) -> None:
+        """
+        Validate the GUI installer appearance against what eztuf accepts.
+
+        Checked even when ``tuf_updater_gui`` is off, so turning it on later
+        cannot reveal a typo only on the end user's machine.
+
+        Raises:
+            ConfigurationError: If the theme or the accent colour is invalid
+        """
+        if self.tuf_updater_gui_theme not in UPDATER_GUI_THEMES:
+            raise ConfigurationError(
+                "tuf_updater_gui_theme must be one of: "
+                f"{', '.join(sorted(UPDATER_GUI_THEMES))} "
+                f"(got {self.tuf_updater_gui_theme!r})"
+            )
+        accent = self.tuf_updater_gui_accent
+        if not isinstance(accent, str) or not _UPDATER_GUI_ACCENT.fullmatch(accent):
+            raise ConfigurationError(
+                f"tuf_updater_gui_accent must be a #RRGGBB colour (got {accent!r})"
+            )
 
     def _validate_required_fields(self) -> None:
         """
@@ -565,6 +609,9 @@ class CompilerConfig:
                 "tuf_repo_dir": str(self.tuf_repo_dir) if self.tuf_repo_dir else None,
                 "tuf_keys_dir": str(self.tuf_keys_dir) if self.tuf_keys_dir else None,
                 "tuf_expiration_days": self.tuf_expiration_days,
+                "tuf_updater_gui": self.tuf_updater_gui,
+                "tuf_updater_gui_theme": self.tuf_updater_gui_theme,
+                "tuf_updater_gui_accent": self.tuf_updater_gui_accent,
             },
             "installer": self.installer.to_dict(),
         }

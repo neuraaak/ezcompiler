@@ -93,6 +93,14 @@ class BaseReleaser(ABC):
     def get_releaser_name(self) -> str:
         """Human-readable releaser name."""
 
+    def migrate_keys(self, source_dir: Path, target_dir: Path) -> list[Path]:  # noqa: ARG002
+        """Convert key files from an older format, once.
+
+        A backend without a legacy key format has nothing to convert:
+        it returns an empty list. Raises SigningKeyError on failure.
+        """
+        return []
+
     # ////////////////////////////////////////////////
     # VALIDATION METHODS
     # ////////////////////////////////////////////////

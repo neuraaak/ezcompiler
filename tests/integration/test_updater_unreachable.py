@@ -6,7 +6,7 @@
 """Run the generated update.py against a real repository, served from disk.
 
 An unreachable repository must surface as a failed check, never as
-"up to date" (tufup's check_for_updates() returns None for both).
+"up to date" (eztuf's check_for_updates() returns None for both).
 """
 
 from __future__ import annotations
@@ -117,3 +117,14 @@ def test_should_report_check_failure_when_repository_is_unreachable(
     out = capsys.readouterr().out
     assert "could not check for updates" in out
     assert "up to date" not in out
+
+
+def test_should_report_the_newer_version_when_one_is_published(
+    make_tuf_tree, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo_dir, _keys = make_tuf_tree(["1.0.0", "1.1.0"])
+    endpoint = tmp_path / "served"
+    _serve(repo_dir, endpoint)
+    update = _load_updater(tmp_path, monkeypatch, repo_dir, endpoint, "1.0.0")
+
+    assert update.get_latest_version() == "1.1.0"

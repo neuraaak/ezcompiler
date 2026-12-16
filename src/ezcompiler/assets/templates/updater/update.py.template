@@ -18,16 +18,28 @@ from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
-import requests
-from tuf.api.exceptions import DownloadHTTPError
-from tuf.ngclient import FetcherInterface
-from tufup.client import Client
-from tufup.utils.platform_specific import ON_WINDOWS, WIN_BATCH_TEMPLATE
+from eztuf.client import Client
 
-from settings import APP_NAME, CACHE_DIR, INSTALL_DIR, UPDATE_URL, VERSION
+# eztuf keeps tufup's Windows batch template in a private module; it is
+# imported for the relaunch line below, the only use made of it.
+from eztuf._utils.platform_specific import ON_WINDOWS, WIN_BATCH_TEMPLATE
+from tuf.api.exceptions import DownloadError, DownloadHTTPError
+from tuf.ngclient import FetcherInterface
+
+from settings import (
+    APP_NAME,
+    CACHE_DIR,
+    GUI_ACCENT,
+    GUI_THEME,
+    INSTALL_DIR,
+    UPDATE_URL,
+    UPDATER_GUI,
+    VERSION,
+)
 
 _CHUNK_SIZE = 64 * 1024
-_PROBE_TIMEOUT_SECONDS = 10
+# Upper bound on timestamp.json during the reachability probe.
+_PROBE_MAX_BYTES = 1024 * 1024
 
 
 class UpdateCheckError(RuntimeError):
@@ -37,7 +49,7 @@ class UpdateCheckError(RuntimeError):
     dead update channel does not go unnoticed.
     """
 
-# tufup's default Windows install script moves files via robocopy but never
+# eztuf's default Windows install script moves files via robocopy but never
 # relaunches the app afterwards (unlike its macOS counterpart, which does
 # Popen(sys.executable)). Inserting a "start" line before the self-delete
 # restores that behaviour on Windows.
@@ -49,11 +61,10 @@ _WIN_RESTART_BATCH_TEMPLATE = WIN_BATCH_TEMPLATE.replace(
 class _FileFetcher(FetcherInterface):
     """Serve ``file://`` URLs for the TUF client.
 
-    tufup's default (requests-based) fetcher cannot read ``file://`` and,
-    worse, fails the root-rotation probe instead of treating a missing
-    ``N.root.json`` as "no newer root". This fetcher raises a 404 for
-    missing files so tuf stops the probe cleanly, making disk-served
-    repositories usable client-side.
+    eztuf's default (urllib3-based) fetcher cannot read ``file://``. This
+    fetcher raises a 404 for missing files, so tuf treats a missing
+    ``N.root.json`` as "no newer root" and stops the rotation probe cleanly,
+    making disk-served repositories usable client-side.
     """
 
     def _fetch(self, url: str) -> Iterator[bytes]:
@@ -75,9 +86,9 @@ if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
 else:
     _BUNDLED_ROOT = Path(__file__).parent / "root.json"
 
-# Writable local caches required by tufup 0.10. tuf.ngclient loads the
-# trusted root from METADATA_DIR automatically, so the bundled root.json
-# is copied there on first run. Kept under CACHE_DIR (not INSTALL_DIR):
+# Writable local caches used by the TUF client. The bundled root.json is
+# passed to the client as its trust anchor (``bootstrap``) and also seeded
+# into METADATA_DIR, so a stale cache can be detected and reset. Kept under CACHE_DIR (not INSTALL_DIR):
 # INSTALL_DIR may require elevation to write to (e.g. Program Files), while
 # this cache is rewritten on every check.
 METADATA_DIR = CACHE_DIR / "metadata"
@@ -107,37 +118,31 @@ def _bootstrap_trust_root() -> None:
     shutil.copy(_BUNDLED_ROOT, cached_root)
 
 
-def _probe_repository() -> None:
+def _probe_repository(fetcher: FetcherInterface) -> None:
     """Fail with UpdateCheckError unless the repository's timestamp is reachable.
 
-    tufup's check_for_updates() swallows download errors and returns None,
+    eztuf's check_for_updates() swallows download errors and returns None,
     the value it also returns when no update exists. Fetching
-    ``timestamp.json`` first, outside the TUF client, tells the two apart
-    without touching the client's TrustedMetadataSet (an extra refresh() on
-    it raises "Cannot update timestamp after snapshot").
+    ``timestamp.json`` first, with the client's own fetcher (same proxy and
+    authentication settings) but outside its TrustedMetadataSet, tells the
+    two apart (an extra refresh() on the client raises "Cannot update
+    timestamp after snapshot").
     """
     url = f"{UPDATE_URL}/metadata/timestamp.json"
     try:
-        if UPDATE_URL.startswith("file://"):
-            path = Path(url2pathname(urlparse(url).path))
-            if not path.is_file():
-                raise FileNotFoundError(f"File not found: {path}")
-        else:
-            with requests.get(url, timeout=_PROBE_TIMEOUT_SECONDS, stream=True) as response:
-                response.raise_for_status()
-    except (OSError, requests.RequestException) as exc:
+        fetcher.download_bytes(url, _PROBE_MAX_BYTES)
+    except DownloadError as exc:
         raise UpdateCheckError(
             f"update repository unreachable ({url}): {exc}"
         ) from exc
 
 
 def _make_client() -> Client:
-    """Build a tufup Client, bootstrapping the trusted root on first run.
+    """Build an eztuf Client anchored on the bundled trusted root.
 
     Raises:
         UpdateCheckError: If the update repository is unreachable.
     """
-    _probe_repository()
     _bootstrap_trust_root()
     TARGET_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -149,18 +154,20 @@ def _make_client() -> Client:
         metadata_base_url=f"{UPDATE_URL}/metadata/",
         target_dir=TARGET_DIR,
         target_base_url=f"{UPDATE_URL}/targets/",
+        bootstrap=_BUNDLED_ROOT.read_bytes(),
     )
-    # tufup hardcodes a requests-based fetcher that cannot read file://.
-    # Swap it for a file fetcher when serving from disk.
+    # eztuf's urllib3 fetcher cannot read file://: swap it for a file
+    # fetcher when serving from disk.
     if UPDATE_URL.startswith("file://"):
         client._fetcher = _FileFetcher()
+    _probe_repository(client._fetcher)
     return client
 
 
 def _refresh_and_check(client: Client, pre: str | None):
     """Refresh TUF metadata (via check_for_updates) and return a newer target.
 
-    tufup's check_for_updates() already refreshes the client internally and
+    eztuf's check_for_updates() already refreshes the client internally and
     only swallows DownloadError/UnsignedMetadataError (repo unreachable or
     incomplete), returning None for those — indistinguishable from "no
     update". Any other failure (e.g. signature/format errors) still
@@ -230,6 +237,17 @@ def check_and_apply(
         print(f"[update] up to date (current version: {VERSION})")
         return False
     print(f"[update] new version available: {new_target.version} (current: {VERSION})")
+    if UPDATER_GUI:
+        # The GUI confirms (unless skipped), waits for this process to exit,
+        # copies the files with rollback on error, then offers the restart.
+        client.download_and_apply_update(
+            skip_confirmation=skip_confirmation,
+            gui=True,
+            gui_theme=GUI_THEME,
+            gui_accent=GUI_ACCENT,
+            restart_command=[sys.executable] if getattr(sys, "frozen", False) else None,
+        )
+        return True
     install_kwargs = {}
     if ON_WINDOWS:
         exe_name = Path(sys.executable).name if getattr(sys, "frozen", False) else f"{APP_NAME}.exe"
@@ -246,7 +264,7 @@ def check_and_apply(
 def apply_and_quit(*, pre: str | None = None, skip_confirmation: bool = True) -> bool:
     """GUI-safe variant of check_and_apply() for use off the main thread.
 
-    tufup's Windows/macOS installer launches the (non-blocking) install
+    eztuf's Windows/macOS installer launches the (non-blocking) install
     script, then raises SystemExit to end the current process. SystemExit
     does not inherit from Exception, and when raised from a non-main thread
     (e.g. a GUI worker thread, as in pywebview apps) it only terminates that
@@ -254,6 +272,7 @@ def apply_and_quit(*, pre: str | None = None, skip_confirmation: bool = True) ->
     the install script's robocopy loops on "ERROR 32 - file in use". Call
     this from a worker thread instead of check_and_apply() to force the
     whole process to exit once the install script has been launched.
+    Not for UPDATER_GUI: the GUI installer must start on the main thread.
 
     Returns:
         True if an update was downloaded and applied (never actually
@@ -276,7 +295,7 @@ def main(*, skip_confirmation: bool = False) -> None:
         import update
         update.main()
 
-    On success, tufup writes a script (robocopy on Windows) that replaces
+    On success, eztuf writes a script (robocopy on Windows) that replaces
     the installed files and relaunches the app, so the process exits here.
     Never blocks startup: a failed check is reported and ignored.
     """
