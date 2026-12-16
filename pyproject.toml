@@ -194,7 +194,7 @@ env = { PYTHONPATH = "src" }
 help = "Run Bandit and audit locked dependencies"
 sequence = [
     "bandit -r src/ezcompiler -ll",
-    "pip-audit --ignore-vuln GHSA-qp9x-wp8f-qgjj",
+    "pip-audit",
 ]
 default_item_type = "cmd"
 

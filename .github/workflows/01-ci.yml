@@ -24,9 +24,11 @@ concurrency:
 
 # Supply-chain hardening: every uv command runs with --no-build, so no
 # third-party build script executes during install. Nuitka (sdist only)
-# has no wheel and is the only package allowed to build from source.
+# has no wheel and is allowed to build from source, as is eztuf while it
+# comes from a git source (transitional: drop it once eztuf 0.2.0 is on
+# PyPI, with the [tool.uv.sources] entry).
 env:
-  UV_NO_BINARY_PACKAGE: nuitka
+  UV_NO_BINARY_PACKAGE: nuitka eztuf
 
 jobs:
   # Four consumers (quality, type-check, security, test): all four install,
@@ -89,16 +91,8 @@ jobs:
       #
       #   1. bandit — SAST of the package's own code.
       #   2. pip-audit — CVEs in the locked dependencies: this package signs
-      #      TUF releases, so a CVE in tufup/cryptography/boto3 hits the
+      #      TUF releases, so a CVE in eztuf/tuf/cryptography/boto3 hits the
       #      chain itself.
-      #
-      # The task pins `--ignore-vuln GHSA-qp9x-wp8f-qgjj` (python-tuf 4.0.0,
-      # fixed in 7.0.0): tufup 0.10.0 pins `tuf==4.0.*`, so the upgrade is not
-      # ours to make. The impact is limited to the updater client on Windows
-      # and assumes a repository whose delegations differ only by case — which
-      # this project does not generate (a single `targets` role).
-      # Exit condition: drop that ignore as soon as tufup relaxes its bound
-      # on tuf.
       - run: uv run --frozen --no-build poe security
 
   test:
@@ -122,9 +116,9 @@ jobs:
       # Without the extras, the TUF/R2 tests would be skipped silently:
       # the guard in tests/conftest.py turns the omission into a failure.
       EZCOMPILER_REQUIRE_EXTRAS: "1"
-      # bsdiff4 (tufup's patch engine) only ships cp313 wheels: newer
+      # bsdiff4 (eztuf's patch engine) only ships cp313 wheels: newer
       # interpreters have to build it from source.
-      UV_NO_BINARY_PACKAGE: ${{ matrix.python == '3.13' && 'nuitka' || 'nuitka bsdiff4' }}
+      UV_NO_BINARY_PACKAGE: ${{ matrix.python == '3.13' && 'nuitka eztuf' || 'nuitka eztuf bsdiff4' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2

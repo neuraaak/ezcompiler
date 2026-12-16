@@ -45,9 +45,11 @@ concurrency:
 
 # Supply-chain hardening: every uv command runs with --no-build, so no
 # third-party build script executes during install. Nuitka (sdist only)
-# has no wheel and is the only package allowed to build from source.
+# has no wheel and is allowed to build from source, as is eztuf while it
+# comes from a git source (transitional: drop it once eztuf 0.2.0 is on
+# PyPI, with the [tool.uv.sources] entry).
 env:
-  UV_NO_BINARY_PACKAGE: nuitka
+  UV_NO_BINARY_PACKAGE: nuitka eztuf
   PACKAGE_NAME: ezcompiler
 
 jobs:
