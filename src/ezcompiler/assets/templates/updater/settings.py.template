@@ -19,8 +19,11 @@ UPDATE_URL = "#UPDATE_URL#"
 # `release.tuf_updater_gui`: the compilers then embed the GUI binary.
 # The GUI must be started from the application's main thread.
 UPDATER_GUI = #UPDATER_GUI#
-GUI_THEME = "system"  # "light", "dark" or "system"
-GUI_ACCENT = "#6C63FF"
+# GUI appearance, from `release.tuf_updater_gui_theme` ("light", "dark" or
+# "system") and `release.tuf_updater_gui_accent` (#RRGGBB, used for the
+# progress bar and other highlighted elements).
+GUI_THEME = "#GUI_THEME#"
+GUI_ACCENT = "#GUI_ACCENT#"
 
 # Directory the app is actually installed in — wherever the user put it.
 # For a frozen bundle (PyInstaller, cx_Freeze, Nuitka), sys.executable is

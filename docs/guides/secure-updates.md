@@ -314,11 +314,15 @@ then offers to restart the application. Enable it in the `release` section:
 [tool.ezcompiler.release]
 tuf_enabled = true
 tuf_updater_gui = true
+tuf_updater_gui_theme = "dark"      # "light", "dark" or "system" (default)
+tuf_updater_gui_accent = "#1E90FF"  # #RRGGBB, default "#6C63FF"
 ```
 
-The generated `settings.py` then sets `UPDATER_GUI = True`; edit `GUI_THEME`
-(`light`, `dark` or `system`) and `GUI_ACCENT` there to match your app. The
-compilers embed `eztuf-updater-gui.exe` where eztuf looks for it inside the
+The theme follows the OS setting with `system`. The accent colour is used for
+the progress bar and the other highlighted elements of the window. Both are
+checked when the configuration loads, against the values eztuf accepts, and
+written to the generated `settings.py` (`UPDATER_GUI`, `GUI_THEME`,
+`GUI_ACCENT`). The compilers embed `eztuf-updater-gui.exe` where eztuf looks for it inside the
 bundle; the build fails if the installed eztuf holds no such binary. Call
 `update.main()` or `check_and_apply()` from the main thread: the GUI cannot
 start from a worker thread, so `apply_and_quit()` keeps using the console

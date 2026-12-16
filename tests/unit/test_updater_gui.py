@@ -22,6 +22,7 @@ from ezcompiler.adapters._nuitka_compiler import NuitkaCompiler
 from ezcompiler.adapters._pyinstaller_compiler import PyInstallerCompiler
 from ezcompiler.services.updater_service import UpdaterService
 from ezcompiler.shared import CompilerConfig
+from ezcompiler.shared.exceptions import ConfigurationError
 from ezcompiler.shared.exceptions.utils import CompilerNotAvailableError
 from ezcompiler.utils import BoundedRunResult, ProcessUtils
 from ezcompiler.utils._compiler_utils import UPDATER_GUI_BUNDLE_DIR, CompilerUtils
@@ -185,6 +186,57 @@ def test_settings_should_carry_the_gui_flag(tmp_path: Path, enabled: bool) -> No
 
 
 def test_should_accept_tuf_updater_gui_in_the_release_section(tmp_path: Path) -> None:
-    cfg = _config(tmp_path, tuf_updater_gui=True)
+    cfg = _config(
+        tmp_path,
+        tuf_updater_gui=True,
+        tuf_updater_gui_theme="dark",
+        tuf_updater_gui_accent="#FF8800",
+    )
     restored = CompilerConfig.from_dict(cfg.to_dict())
     assert restored.tuf_updater_gui is True
+    assert restored.tuf_updater_gui_theme == "dark"
+    assert restored.tuf_updater_gui_accent == "#FF8800"
+
+
+def test_should_default_to_the_eztuf_appearance(tmp_path: Path) -> None:
+    cfg = _config(tmp_path)
+    assert (cfg.tuf_updater_gui_theme, cfg.tuf_updater_gui_accent) == (
+        "system",
+        "#6C63FF",
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("tuf_updater_gui_theme", "blue", "tuf_updater_gui_theme"),
+        ("tuf_updater_gui_accent", "#FFF", "tuf_updater_gui_accent"),
+        ("tuf_updater_gui_accent", "orange", "tuf_updater_gui_accent"),
+    ],
+)
+def test_should_reject_an_appearance_eztuf_would_refuse(
+    tmp_path: Path, field: str, value: str, message: str
+) -> None:
+    with pytest.raises(ConfigurationError, match=message):
+        _config(tmp_path, **{field: value})
+
+
+def test_settings_should_carry_the_configured_appearance(tmp_path: Path) -> None:
+    meta = tmp_path / "repo" / "metadata"
+    meta.mkdir(parents=True)
+    (meta / "root.json").write_text("{}", encoding="utf-8")
+    cfg = _config(
+        tmp_path,
+        tuf_enabled=True,
+        tuf_repo_dir=tmp_path / "repo",
+        repo_destination="disk",
+        repo_endpoint=str(tmp_path / "served"),
+        tuf_updater_gui=True,
+        tuf_updater_gui_theme="light",
+        tuf_updater_gui_accent="1E90FF",
+    )
+    out = tmp_path / "updater"
+    UpdaterService.generate(cfg, out)
+    text = (out / "settings.py").read_text("utf-8")
+    assert 'GUI_THEME = "light"' in text
+    assert 'GUI_ACCENT = "1E90FF"' in text
