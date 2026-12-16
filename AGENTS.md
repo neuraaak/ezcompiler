@@ -231,9 +231,7 @@ task runner has to be reachable from there.
   classifier as the only OS one.
   `bandit` and `pip-audit` run in a dedicated `security` job, and `bandit` is
   also a pre-commit hook. `pip-audit` runs without any ignore since the move to
-  eztuf (python-tuf 7). While eztuf comes from a git source (`[tool.uv.sources]`,
-  until 0.2.0 is on PyPI), the workflows list it in `UV_NO_BINARY_PACKAGE` so it
-  may build under `--no-build`; drop both together.
+  eztuf (python-tuf 7).
 - **`T201`, `S101` and `S603` are no longer ignored globally** in `[tool.ruff]`,
   and `B101` is no longer skipped by bandit — the AGENTS.md rules "never
   `print()` in library code" and "no invariant `assert` in production" are

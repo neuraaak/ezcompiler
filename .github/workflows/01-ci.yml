@@ -24,11 +24,9 @@ concurrency:
 
 # Supply-chain hardening: every uv command runs with --no-build, so no
 # third-party build script executes during install. Nuitka (sdist only)
-# has no wheel and is allowed to build from source, as is eztuf while it
-# comes from a git source (transitional: drop it once eztuf 0.2.0 is on
-# PyPI, with the [tool.uv.sources] entry).
+# has no wheel and is the only package allowed to build from source.
 env:
-  UV_NO_BINARY_PACKAGE: nuitka eztuf
+  UV_NO_BINARY_PACKAGE: nuitka
 
 jobs:
   # Four consumers (quality, type-check, security, test): all four install,
@@ -118,7 +116,7 @@ jobs:
       EZCOMPILER_REQUIRE_EXTRAS: "1"
       # bsdiff4 (eztuf's patch engine) only ships cp313 wheels: newer
       # interpreters have to build it from source.
-      UV_NO_BINARY_PACKAGE: ${{ matrix.python == '3.13' && 'nuitka eztuf' || 'nuitka eztuf bsdiff4' }}
+      UV_NO_BINARY_PACKAGE: ${{ matrix.python == '3.13' && 'nuitka' || 'nuitka bsdiff4' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2

@@ -155,9 +155,6 @@ ezcompiler = "ezcompiler.interfaces.cli_interface:main"
 # `zensical build`; uv.lock pins the commit.
 [tool.uv.sources]
 mike = { git = "https://github.com/squidfunk/mike.git" }
-# Transitional: eztuf 0.2.0 is merged on main but not yet on PyPI.
-# Drop this line once the 0.2.0 release is published.
-eztuf = { git = "https://github.com/neuraaak/eztuf.git", rev = "38369bba53a895aafad2dfd843febeb1e2dddc4d" }
 
 # ///////////////////////////////////////////////////////////////
 # ⚡ POE TASKS

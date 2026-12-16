@@ -738,8 +738,8 @@ requires-dist = [
     { name = "cx-freeze", marker = "extra == 'all-compilers'", specifier = ">=8.0,<9" },
     { name = "cx-freeze", marker = "extra == 'cx-freeze'", specifier = ">=8.0,<9" },
     { name = "ezplog", specifier = ">=2.5.0,<3" },
-    { name = "eztuf", marker = "extra == 'eztuf'", git = "https://github.com/neuraaak/eztuf.git?rev=38369bba53a895aafad2dfd843febeb1e2dddc4d" },
-    { name = "eztuf", marker = "extra == 'tufup'", git = "https://github.com/neuraaak/eztuf.git?rev=38369bba53a895aafad2dfd843febeb1e2dddc4d" },
+    { name = "eztuf", marker = "extra == 'eztuf'", specifier = ">=0.2,<0.3" },
+    { name = "eztuf", marker = "extra == 'tufup'", specifier = ">=0.2,<0.3" },
     { name = "jinja2", specifier = ">=3.1.6,<4" },
     { name = "nuitka", marker = "extra == 'all-compilers'", specifier = ">=4.0,<5" },
     { name = "nuitka", marker = "extra == 'nuitka'", specifier = ">=4.0,<5" },
@@ -813,13 +813,17 @@ wheels = [
 [[package]]
 name = "eztuf"
 version = "0.2.0"
-source = { git = "https://github.com/neuraaak/eztuf.git?rev=38369bba53a895aafad2dfd843febeb1e2dddc4d#38369bba53a895aafad2dfd843febeb1e2dddc4d" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bsdiff4" },
     { name = "packaging" },
     { name = "securesystemslib", extra = ["crypto"] },
     { name = "tuf" },
     { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/07/46/0fbe5e3a4d68bd9ca32ce01fa7b8efee4437f01d39042b30bde2cef63707/eztuf-0.2.0.tar.gz", hash = "sha256:b3bdb96bae861ca2a2473fb3bfa57433697eece982c817e505c5542f4b202a0c", size = 6670117, upload-time = "2026-12-16T05:50:26.336Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9e/f7/f1d90c56a0b2ca7e7b17265ee089f65b160d3ef2276f532748e6c88928f9/eztuf-0.2.0-py3-none-any.whl", hash = "sha256:1868bd766609b700c8ca27a428107754a2836ef9dd9f08383e428bf932156482", size = 6566389, upload-time = "2026-12-16T05:50:24.657Z" },
 ]
 
 [[package]]
