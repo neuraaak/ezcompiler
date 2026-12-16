@@ -324,7 +324,7 @@ class PipelineService:
             ├── <App>.zip                     (if the file exists)
             └── <App>-<version>-setup.exe      (if installer.enabled=True)
 
-        The TUF tree (metadata/ + targets/) stays in tufup_repo_dir and is
+        The TUF tree (metadata/ + targets/) stays in tuf_repo_dir and is
         pushed straight to the update backend by upload().
 
         Artifact resolution is shared by both publication paths (see

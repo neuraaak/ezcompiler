@@ -4,11 +4,16 @@ import tomllib
 from pathlib import Path
 
 
-def test_tufup_extra_declared() -> None:
+def test_eztuf_extra_declared() -> None:
     data = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
     extras = data["project"]["optional-dependencies"]
-    assert "tufup" in extras
-    assert any(dep.startswith("tufup") for dep in extras["tufup"])
+    assert any(dep.startswith("eztuf") for dep in extras["eztuf"])
+
+
+def test_should_keep_tufup_extra_as_alias_of_eztuf() -> None:
+    data = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+    extras = data["project"]["optional-dependencies"]
+    assert extras["tufup"] == extras["eztuf"]
 
 
 def test_should_keep_dev_tooling_out_of_the_published_extras() -> None:
@@ -21,7 +26,7 @@ def test_should_keep_dev_tooling_out_of_the_published_extras() -> None:
     assert {"dev", "test", "docs"} <= set(groups)
 
 
-def test_tufup_adapter_excluded_from_coverage() -> None:
+def test_eztuf_adapter_excluded_from_coverage() -> None:
     data = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
     omit = data["tool"]["coverage"]["run"]["omit"]
-    assert any("_tufup_releaser.py" in entry for entry in omit)
+    assert any("_eztuf_releaser.py" in entry for entry in omit)

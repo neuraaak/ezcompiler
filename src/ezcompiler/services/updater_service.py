@@ -25,7 +25,7 @@ _ROOT_JSON = "root.json"
 
 
 class UpdaterService:
-    """Service that generates the tufup client update files."""
+    """Service that generates the eztuf client update files."""
 
     @staticmethod
     def generate(config: CompilerConfig, output_dir: Path) -> list[Path]:

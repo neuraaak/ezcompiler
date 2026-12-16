@@ -1,18 +1,20 @@
 # ///////////////////////////////////////////////////////////////
-# TUFUP_RELEASER - tufup (TUF) secure-release adapter
+# EZTUF_RELEASER - eztuf (TUF) secure-release adapter
 # Project: ezcompiler
 # ///////////////////////////////////////////////////////////////
 
 """
-Tufup releaser - Adapter packaging a compiled bundle into a signed TUF
-repository via the optional ``tufup`` dependency.
+eztuf releaser - Adapter packaging a compiled bundle into a signed TUF
+repository via the optional ``eztuf`` dependency.
 
-``tufup`` is imported lazily inside ``release`` so importing this module never
-requires the optional extra. This adapter only builds/signs the LOCAL
+``eztuf`` is imported lazily inside each operation so importing this module
+never requires the optional extra. This adapter only builds/signs the LOCAL
 repository tree; publishing it to a remote target is delegated to the existing
 uploaders by ``ReleaseService``.
 
-API pinned on tufup==0.10.0 (see _temp/tufup-audit.md).
+API pinned on eztuf 0.2 (the tufup fork ported to python-tuf 7). eztuf keeps
+tufup's on-disk layout, so repositories built by ezcompiler 4.x stay valid;
+only their key files need a one-time ``ezcompiler tuf migrate-keys``.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 import importlib
+import json
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +38,7 @@ from .base_releaser import BaseReleaser
 # fully initialized TUF tree.
 _ROOT_METADATA = Path("metadata") / "root.json"
 
-_TUFUP_MISSING = "tufup is not installed; install ezcompiler[tufup]"
+_EZTUF_MISSING = "eztuf is not installed; install ezcompiler[eztuf]"
 _TUF_INIT_HINT = "Run `ezcompiler tuf init` first."
 
 # ///////////////////////////////////////////////////////////////
@@ -59,12 +62,39 @@ def _require_initialized_repo(repo_dir: Path, hint: str) -> None:
         )
 
 
-def _import_tufup_repo() -> Any:
-    """Import ``tufup.repo`` lazily, as tufup is an optional extra."""
+def _require_eztuf_keys(keys_dir: Path) -> None:
+    """Raise SigningKeyError when the keystore still holds tufup key files.
+
+    tufup wrote public keys in the legacy securesystemslib JSON format,
+    without a ``keyid`` field; eztuf stores the key ID and cannot read the old
+    files (it fails with a bare ``KeyError: 'keyid'``). Detecting them here
+    turns that into an actionable message.
+    """
+    for public_key in sorted(keys_dir.glob("*.pub")):
+        try:
+            key_dict = json.loads(public_key.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(key_dict, dict) and "keyid" not in key_dict:
+            raise SigningKeyError(
+                f"Key files in {keys_dir} use the tufup format, which eztuf "
+                "cannot read. Convert them once with `ezcompiler tuf "
+                "migrate-keys <old_keys_dir> <new_keys_dir>`, then point "
+                "`release.tuf_keys_dir` at the new directory."
+            )
+
+
+def _import_eztuf_module(name: str) -> Any:
+    """Import an ``eztuf`` module lazily, as eztuf is an optional extra."""
     try:
-        return importlib.import_module("tufup.repo")
+        return importlib.import_module(name)
     except ImportError as exc:
-        raise ReleaseError(_TUFUP_MISSING) from exc
+        raise ReleaseError(_EZTUF_MISSING) from exc
+
+
+def _import_eztuf_repo() -> Any:
+    """Import ``eztuf.repo`` lazily."""
+    return _import_eztuf_module("eztuf.repo")
 
 
 # ///////////////////////////////////////////////////////////////
@@ -72,8 +102,8 @@ def _import_tufup_repo() -> Any:
 # ///////////////////////////////////////////////////////////////
 
 
-class TufupReleaser(BaseReleaser):
-    """Releaser backed by the ``tufup`` TUF framework."""
+class EztufReleaser(BaseReleaser):
+    """Releaser backed by the ``eztuf`` TUF framework."""
 
     # ////////////////////////////////////////////////
     # RELEASE
@@ -97,25 +127,26 @@ class TufupReleaser(BaseReleaser):
             keys_dir,
             "Initialize keys first (admin operation, never part of automated build).",
         )
+        _require_eztuf_keys(keys_dir)
 
         # Fail fast on a half-initialized repo (keys present but metadata tree
-        # missing): tufup would otherwise prompt interactively to create the
+        # missing): eztuf would otherwise prompt interactively to create the
         # metadata directory (input("Create directory ...?")), hanging the build.
         _require_initialized_repo(
             repo_dir,
             "Run key/repo initialization first (e.g. `ezcompiler tuf init`).",
         )
 
-        tufup_repo = _import_tufup_repo()
+        eztuf_repo = _import_eztuf_repo()
 
         try:
-            repository = self._open_repository(tufup_repo, app_name, repo_dir, keys_dir)
+            repository = self._open_repository(eztuf_repo, app_name, repo_dir, keys_dir)
             # Fail fast on an already-released version: TUF versions are immutable
-            # once published, and tufup would otherwise prompt interactively
+            # once published, and eztuf would otherwise prompt interactively
             # (input("Overwrite?")), hanging the automated build.
             archive_path = (
                 repository.targets_dir
-                / tufup_repo.TargetMeta.compose_filename(
+                / eztuf_repo.TargetMeta.compose_filename(
                     name=app_name, version=version, is_archive=True
                 )
             )
@@ -138,7 +169,7 @@ class TufupReleaser(BaseReleaser):
         except (ReleaseError, SigningKeyError):
             raise
         except Exception as exc:
-            raise ReleaseError(f"tufup release failed: {exc}") from exc
+            raise ReleaseError(f"eztuf release failed: {exc}") from exc
 
         return repo_dir
 
@@ -160,21 +191,22 @@ class TufupReleaser(BaseReleaser):
         # the metadata tree exists. Keys and metadata live in separate dirs, so
         # checking keys alone would skip initialize() on a repo whose metadata
         # was never created (or was cleaned), leaving release() to hang on
-        # tufup's interactive metadata-dir prompt. tufup.initialize() is safe to
+        # eztuf's interactive metadata-dir prompt. eztuf.initialize() is safe to
         # call for existing keys (it never regenerates them).
         if any(keys_dir.iterdir()) and (repo_dir / _ROOT_METADATA).exists():
             return False
+        _require_eztuf_keys(keys_dir)
 
-        tufup_repo = _import_tufup_repo()
+        eztuf_repo = _import_eztuf_repo()
 
         try:
-            repository = self._open_repository(tufup_repo, app_name, repo_dir, keys_dir)
+            repository = self._open_repository(eztuf_repo, app_name, repo_dir, keys_dir)
             repository.save_config()
             repository.initialize()
         except (ReleaseError, SigningKeyError):
             raise
         except Exception as exc:
-            raise ReleaseError(f"tufup init failed: {exc}") from exc
+            raise ReleaseError(f"eztuf init failed: {exc}") from exc
 
         return True
 
@@ -193,7 +225,7 @@ class TufupReleaser(BaseReleaser):
     ) -> Path:
         """Re-sign metadata to push out expiration without a new release.
 
-        Native tufup keep-alive for projects updated irregularly: bumps the
+        Native eztuf keep-alive for projects updated irregularly: bumps the
         expiration date of the short-lived roles (``targets``/``snapshot``/
         ``timestamp`` by default) and re-publishes. ``root`` is long-lived
         (365 days) and left untouched unless explicitly requested.
@@ -204,7 +236,7 @@ class TufupReleaser(BaseReleaser):
             keys_dir: Directory holding the private signing keys.
             roles: Role names whose expiration should be refreshed.
             days: Number of days from now. None → the repo's configured
-                per-role ``expiration_days`` (or tufup defaults).
+                per-role ``expiration_days`` (or eztuf defaults).
 
         Returns:
             Path: The local repository directory.
@@ -214,11 +246,12 @@ class TufupReleaser(BaseReleaser):
             ReleaseError: If the repo is not initialized or refresh fails.
         """
         _require_keys_dir(keys_dir, "Initialize keys first (admin operation).")
+        _require_eztuf_keys(keys_dir)
         _require_initialized_repo(repo_dir, _TUF_INIT_HINT)
-        tufup_repo = _import_tufup_repo()
+        eztuf_repo = _import_eztuf_repo()
 
         try:
-            repository = self._open_repository(tufup_repo, app_name, repo_dir, keys_dir)
+            repository = self._open_repository(eztuf_repo, app_name, repo_dir, keys_dir)
             repository._load_keys_and_roles(create_keys=False)
             for role_name in roles:
                 repository.refresh_expiration_date(role_name=role_name, days=days)
@@ -226,7 +259,7 @@ class TufupReleaser(BaseReleaser):
         except (ReleaseError, SigningKeyError):
             raise
         except Exception as exc:
-            raise ReleaseError(f"tufup expiration refresh failed: {exc}") from exc
+            raise ReleaseError(f"eztuf expiration refresh failed: {exc}") from exc
 
         return repo_dir
 
@@ -237,7 +270,7 @@ class TufupReleaser(BaseReleaser):
     def remove_latest(self, app_name: str, repo_dir: Path, keys_dir: Path) -> str:
         """Remove the latest archive and its patch, then re-sign the tree.
 
-        Native tufup ``remove_latest_bundle``: only the latest version can be
+        Native eztuf ``remove_latest_bundle``: only the latest version can be
         removed, intermediate ones would break the patch chain. The change is
         local; ``ezcompiler publish update`` publishes it.
 
@@ -252,14 +285,15 @@ class TufupReleaser(BaseReleaser):
         Raises:
             SigningKeyError: If the keys directory is missing.
             ReleaseError: If the repo is not initialized, holds no version,
-                or tufup fails.
+                or eztuf fails.
         """
         _require_keys_dir(keys_dir, "Initialize keys first (`ezcompiler tuf init`).")
+        _require_eztuf_keys(keys_dir)
         _require_initialized_repo(repo_dir, _TUF_INIT_HINT)
-        tufup_repo = _import_tufup_repo()
+        eztuf_repo = _import_eztuf_repo()
 
         try:
-            repository = self._open_repository(tufup_repo, app_name, repo_dir, keys_dir)
+            repository = self._open_repository(eztuf_repo, app_name, repo_dir, keys_dir)
             repository._load_keys_and_roles(create_keys=False)
             if repository.roles is None:
                 # Under python -O an assert would vanish and the error
@@ -280,19 +314,50 @@ class TufupReleaser(BaseReleaser):
         except (ReleaseError, SigningKeyError):
             raise
         except Exception as exc:
-            raise ReleaseError(f"tufup remove-latest failed: {exc}") from exc
+            raise ReleaseError(f"eztuf remove-latest failed: {exc}") from exc
 
         return version
+
+    # ////////////////////////////////////////////////
+    # MIGRATE KEYS
+    # ////////////////////////////////////////////////
+
+    def migrate_keys(self, source_dir: Path, target_dir: Path) -> list[Path]:
+        """Convert tufup key files to the eztuf format, once.
+
+        Thin wrapper over ``eztuf.repo.migrate.migrate_keys``: key IDs are
+        kept, so the published root metadata still verifies and installed
+        clients keep trusting the repository. Originals are never modified
+        and existing target files are never overwritten. Encrypted keys
+        prompt for their password.
+
+        Args:
+            source_dir: Directory holding the tufup key files.
+            target_dir: Directory for the converted files; must lie outside
+                ``source_dir``.
+
+        Returns:
+            list[Path]: The converted key files.
+
+        Raises:
+            SigningKeyError: If the source is missing, the target is invalid
+                or already holds key files, or a key cannot be converted.
+        """
+        migrate = _import_eztuf_module("eztuf.repo.migrate")
+        try:
+            return list(migrate.migrate_keys(source_dir, target_dir))
+        except (OSError, ValueError) as exc:
+            raise SigningKeyError(f"Key migration failed: {exc}") from exc
 
     # ////////////////////////////////////////////////
     # PRIVATE HELPERS
     # ////////////////////////////////////////////////
 
     def _open_repository(
-        self, tufup_repo: Any, app_name: str, repo_dir: Path, keys_dir: Path
+        self, eztuf_repo: Any, app_name: str, repo_dir: Path, keys_dir: Path
     ) -> Any:
-        """Instantiate a tufup Repository bound to this releaser's config."""
-        return tufup_repo.Repository(
+        """Instantiate an eztuf Repository bound to this releaser's config."""
+        return eztuf_repo.Repository(
             app_name=app_name,
             repo_dir=str(repo_dir),
             keys_dir=str(keys_dir),
@@ -304,4 +369,8 @@ class TufupReleaser(BaseReleaser):
     # ////////////////////////////////////////////////
 
     def get_releaser_name(self) -> str:
-        return "Tufup"
+        return "Eztuf"
+
+
+# Deprecated alias kept for 5.x imports; removed in 6.0.
+TufupReleaser = EztufReleaser

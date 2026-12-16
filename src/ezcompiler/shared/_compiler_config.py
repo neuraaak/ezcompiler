@@ -76,7 +76,7 @@ REMOVED_KEYS: dict[str, str] = {
     "r2_bucket": "'r2_bucket' was removed. Use 'upload.repo_endpoint' in \"bucket/prefix\" form.",
     "r2_remote_prefix": "'r2_remote_prefix' was removed. See 'upload.repo_endpoint' (\"bucket/prefix\" form).",
     "release_needed": "'release_needed' was renamed to 'tuf_enabled'.",
-    "release_type": "'release_type' was removed. tufup is the only release backend.",
+    "release_type": "'release_type' was removed. eztuf is the only release backend.",
     "repo_needed": "'repo_needed' was removed. Use 'release.tuf_enabled'.",
     "structure": "'upload.structure' / 'upload_structure' was removed. "
     "Use 'upload.repo_destination' and 'upload.release_destination'.",
@@ -205,14 +205,14 @@ class CompilerConfig:
     debug: bool = False
 
     # ////////////////////////////////////////////////
-    # SECURE RELEASE OPTIONS (tufup)
+    # SECURE RELEASE OPTIONS (eztuf)
     # ////////////////////////////////////////////////
 
     tuf_enabled: bool = False
     tuf_repo_dir: Path | None = None
     tuf_keys_dir: Path | None = None
     # Per-role metadata lifetimes (days). Maps TUF role names
-    # (root/targets/snapshot/timestamp) to expiration days. None → tufup
+    # (root/targets/snapshot/timestamp) to expiration days. None → eztuf
     # defaults (root=365, targets=7, snapshot=7, timestamp=1). Raise these for
     # projects updated irregularly so metadata does not expire between releases.
     tuf_expiration_days: dict[str, int] | None = None

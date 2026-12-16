@@ -30,7 +30,7 @@ import pytest
 # ///////////////////////////////////////////////////////////////
 
 # Packages brought in by the optional extras, and the extra providing them.
-OPTIONAL_EXTRA_MODULES = {"tufup": "tufup", "boto3": "r2"}
+OPTIONAL_EXTRA_MODULES = {"eztuf": "eztuf", "boto3": "r2"}
 
 # Environment variable set by CI: a missing extra must then fail
 # collection, instead of silently disabling the tests.
@@ -116,16 +116,16 @@ def temp_file(temp_dir: Path) -> Path:
 
 @pytest.fixture
 def make_tuf_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    """Build a real, signed tufup repository under ``tmp_path``.
+    """Build a real, signed eztuf repository under ``tmp_path``.
 
-    tufup writes ``.tufup-repo-config`` in the current directory during
+    eztuf writes ``.tufup-repo-config`` in the current directory during
     init, so the test runs from ``tmp_path``.
     """
-    if _extras_are_required() and importlib.util.find_spec("tufup") is None:
-        pytest.fail(f"tufup absent alors que {REQUIRE_EXTRAS_ENV}=1")
-    pytest.importorskip("tufup")
+    if _extras_are_required() and importlib.util.find_spec("eztuf") is None:
+        pytest.fail(f"eztuf absent alors que {REQUIRE_EXTRAS_ENV}=1")
+    pytest.importorskip("eztuf")
     monkeypatch.chdir(tmp_path)
-    from ezcompiler.adapters._tufup_releaser import TufupReleaser  # noqa: PLC0415
+    from ezcompiler.adapters._eztuf_releaser import EztufReleaser  # noqa: PLC0415
 
     def _make(
         versions: list[str],
@@ -137,7 +137,7 @@ def make_tuf_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         repo_dir = tmp_path / "repo"
         # keys_in_repo: ezcompiler's default location (repo/keystore).
         keys_dir = repo_dir / "keystore" if keys_in_repo else tmp_path / "keystore"
-        releaser = TufupReleaser({"keys_dir": keys_dir})
+        releaser = EztufReleaser({"keys_dir": keys_dir})
         releaser.init_keys(app, repo_dir, keys_dir)
         for version in versions:
             bundle = tmp_path / f"bundle-{version}"

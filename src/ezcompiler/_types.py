@@ -74,10 +74,10 @@ Valid values: "disk", "server", "r2", "github", "gitlab"
 Used by: CompilerConfig.release_destination, `ezcompiler publish release`.
 """
 
-type ReleaseTarget = Literal["tufup"]
+type ReleaseTarget = Literal["eztuf", "tufup"]
 """Type alias for the secure-release backend selection.
 
-Valid values: "tufup"
+Valid values: "eztuf", "tufup" (deprecated alias of "eztuf", removed in 6.0)
 
 Used by: CompilerConfig.release_type, ReleaserFactory.
 """
@@ -184,7 +184,7 @@ class ReleaserPort(Protocol):
     ) -> Path:
         """Build and sign the local TUF repository for ``bundle_dir``.
 
-        ``required`` marks the version as mandatory for clients (tufup ``required``).
+        ``required`` marks the version as mandatory for clients (eztuf ``required``).
 
         Returns the path to the produced ``repository/`` tree.
         Raises ReleaseError on failure.
@@ -220,6 +220,14 @@ class ReleaserPort(Protocol):
 
         Returns the removed version as spelled in the archive name.
         Raises ReleaseError / SigningKeyError on failure.
+        """
+        ...
+
+    def migrate_keys(self, source_dir: Path, target_dir: Path) -> list[Path]:
+        """Convert key files written by an older backend, once.
+
+        Returns the converted key files.
+        Raises SigningKeyError on failure.
         """
         ...
 

@@ -47,7 +47,7 @@ class ReleaseService:
         version: str,
         repo_dir: Path,
         *,
-        release_type: str = "tufup",
+        release_type: str = "eztuf",
         publish: bool = False,
         pull_before: bool = False,
         upload_type: str | None = None,
@@ -60,10 +60,10 @@ class ReleaseService:
 
         Args:
             bundle_dir: Directory containing the compiled application.
-            app_name: Application name (used by tufup to name bundles).
+            app_name: Application name (used by eztuf to name bundles).
             version: Application version string.
             repo_dir: Root directory for the local TUF repository tree.
-            release_type: Release backend to use (default: "tufup").
+            release_type: Release backend to use (default: "eztuf").
             publish: When True, transfer the repository/ tree via an uploader.
             pull_before: When True, download the current remote tree into
                 ``repo_dir`` before releasing (R2 source-of-truth cycle).
@@ -136,7 +136,7 @@ class ReleaseService:
         repo_dir: Path,
         keys_dir: Path,
         *,
-        release_type: str = "tufup",
+        release_type: str = "eztuf",
         releaser_config: dict[str, Any] | None = None,
     ) -> bool:
         """Create the releaser through the factory and delegate to init_keys.
@@ -151,6 +151,20 @@ class ReleaseService:
         )
 
     @staticmethod
+    def migrate_keys(
+        source_dir: Path,
+        target_dir: Path,
+        *,
+        release_type: str = "eztuf",
+    ) -> list[Path]:
+        """Convert key files from the tufup format to the eztuf one, once.
+
+        Returns the converted key files.
+        """
+        releaser: ReleaserPort = ReleaserFactory.create_releaser(release_type)
+        return releaser.migrate_keys(source_dir=source_dir, target_dir=target_dir)
+
+    @staticmethod
     def refresh_expiration(
         app_name: str,
         repo_dir: Path,
@@ -158,12 +172,12 @@ class ReleaseService:
         *,
         roles: tuple[str, ...] = ("targets", "snapshot", "timestamp"),
         days: int | None = None,
-        release_type: str = "tufup",
+        release_type: str = "eztuf",
         releaser_config: dict[str, Any] | None = None,
     ) -> Path:
         """Re-sign the metadata to push back expiration without a new release.
 
-        Native tufup keep-alive for projects updated irregularly.
+        Native eztuf keep-alive for projects updated irregularly.
 
         Returns the local TUF repo directory.
         """

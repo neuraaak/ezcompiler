@@ -402,7 +402,7 @@ def test_should_restore_the_tree_when_the_releaser_fails_mid_removal(
         raise ReleaseError("publish_changes failed")
 
     monkeypatch.setattr(
-        "ezcompiler.adapters._tufup_releaser.TufupReleaser.remove_latest", _boom
+        "ezcompiler.adapters._eztuf_releaser.EztufReleaser.remove_latest", _boom
     )
 
     with pytest.raises(ReleaseError, match="restored"):

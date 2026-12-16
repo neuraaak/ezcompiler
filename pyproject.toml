@@ -67,7 +67,9 @@ cx-freeze = ["cx_Freeze>=8.0,<9"]
 pyinstaller = ["PyInstaller>=6.0,<7"]
 nuitka = ["Nuitka>=4.0,<5"]
 all-compilers = ["cx_Freeze>=8.0,<9", "PyInstaller>=6.0,<7", "Nuitka>=4.0,<5"]
-tufup = ["tufup>=0.10,<0.11"]
+eztuf = ["eztuf>=0.2,<0.3"]
+# Deprecated alias of `eztuf`, kept for 5.x installs (`ezcompiler[tufup]`).
+tufup = ["eztuf>=0.2,<0.3"]
 r2 = ["boto3>=1.40,<2"]
 
 # ///////////////////////////////////////////////////////////////
@@ -153,6 +155,9 @@ ezcompiler = "ezcompiler.interfaces.cli_interface:main"
 # `zensical build`; uv.lock pins the commit.
 [tool.uv.sources]
 mike = { git = "https://github.com/squidfunk/mike.git" }
+# Transitional: eztuf 0.2.0 is merged on main but not yet on PyPI.
+# Drop this line once the 0.2.0 release is published.
+eztuf = { git = "https://github.com/neuraaak/eztuf.git", rev = "38369bba53a895aafad2dfd843febeb1e2dddc4d" }
 
 # ///////////////////////////////////////////////////////////////
 # ⚡ POE TASKS
@@ -483,7 +488,7 @@ omit = [
     # Modules non testables unitairement (TUF signing / TTY interactif).
     # Les adaptateurs de compilation restent mesures : leur construction de
     # ligne de commande est du code testable (cf. _cx_freeze_compiler).
-    "*/adapters/_tufup_releaser.py",
+    "*/adapters/_eztuf_releaser.py",
     "*/interfaces/cli_interface.py",
 ]
 

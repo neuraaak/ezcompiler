@@ -76,7 +76,7 @@ def test_should_emit_nested_installer_config_when_generating_configuration(
         assert (
             "[tool.ezcompiler.installer]\n"
             f"enabled = {str(enabled).lower()}\n"
-            "# per_user = true                    # installs into %LOCALAPPDATA% (required for tufup auto-update)\n"
+            "# per_user = true                    # installs into %LOCALAPPDATA% (required for eztuf auto-update)\n"
             '# iss_path = "installer/MyApp.iss"   # script produced by `ezcompiler generate iss`\n'
             "# Full option set: `ezcompiler generate iss --help` and docs/guides/windows-installer.md\n"
         ) in content
