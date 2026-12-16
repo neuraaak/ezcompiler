@@ -17,7 +17,7 @@ UPDATE_URL = "#UPDATE_URL#"
 # Directory the app is actually installed in — wherever the user put it.
 # For a frozen bundle (PyInstaller, cx_Freeze, Nuitka), sys.executable is
 # the real .exe path, so its parent is the install folder. This is what
-# tufup replaces on update, so it must track the executable, not a fixed
+# eztuf replaces on update, so it must track the executable, not a fixed
 # %LOCALAPPDATA% location. In dev (not frozen), fall back to this file's dir.
 if getattr(sys, "frozen", False):
     INSTALL_DIR = Path(sys.executable).parent

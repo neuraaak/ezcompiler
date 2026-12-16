@@ -80,23 +80,28 @@ def test_output_dir_created_if_absent(cfg: CompilerConfig, tmp_path: Path) -> No
     assert out.exists()
 
 
-def test_update_py_uses_tufup_010_client_api(
+def test_update_py_uses_the_eztuf_client_api(
     cfg: CompilerConfig, tmp_path: Path
 ) -> None:
-    """Guard against regressing to the pre-0.10 tufup Client signature."""
+    """Guard the eztuf Client signature and the bundled trust anchor."""
     out = tmp_path / "updater_out"
     UpdaterService.generate(cfg, out)
     text = (out / "update.py").read_text(encoding="utf-8")
-    # tufup 0.10 requires local metadata/target caches.
+    # The client needs local metadata/target caches.
     assert "metadata_dir" in text
     assert "target_dir" in text
     # Removed in tufup 0.10 — their presence means the old API leaked back.
     assert "trusted_root_path" not in text
     assert "highest_version" not in text
+    # ezcompiler 5 clients run on eztuf, which no longer ships requests.
+    assert "from eztuf.client import Client" in text
+    assert "tufup" not in text.replace("tufup's", "")
+    assert "import requests" not in text
+    assert "bootstrap=_BUNDLED_ROOT.read_bytes()" in text
 
 
 def test_update_py_handles_file_url_scheme(cfg: CompilerConfig, tmp_path: Path) -> None:
-    """disk-served repos need a custom fetcher (tufup's default can't read
+    """disk-served repos need a custom fetcher (eztuf's default can't read
     file://). Guard that the file:// fetcher stays in the generated client."""
     out = tmp_path / "updater_out"
     UpdaterService.generate(cfg, out)
