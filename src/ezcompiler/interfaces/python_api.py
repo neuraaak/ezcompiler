@@ -914,26 +914,14 @@ class EzCompiler:
 
         pipeline_error: Exception | None = None
         with progress as dlp:
-            # Ordered (phase, step) pairs: the phase names the progress layer
-            # an error is reported on.
-            steps: list[tuple[str, Callable[[], None]]] = []
-            if skip_build:
-                steps.append(("compile", lambda: self._reuse_build_step(dlp, compiler)))
-            else:
-                steps.append(("version", lambda: self._version_step(dlp)))
-                steps.append(
-                    (
-                        "compile",
-                        lambda: self._compile_step(dlp, console, compiler, targets),
-                    )
-                )
-            if should_zip:
-                steps.append(("zip", lambda: self._zip_step(dlp)))
-            if should_installer:
-                steps.append(("installer", lambda: self._installer_step(dlp)))
-            if should_release:
-                steps.append(("release", lambda: self._release_step(dlp, required)))
-
+            steps = self._pipeline_steps(
+                dlp,
+                build=None if skip_build else (console, targets),
+                compiler=compiler,
+                zip_=should_zip,
+                installer=should_installer,
+                release=(required if should_release else None),
+            )
             current_phase = steps[0][0]
             try:
                 for phase, step in steps:
@@ -955,6 +943,43 @@ class EzCompiler:
     # ////////////////////////////////////////////////
     # PIPELINE STEPS
     # ////////////////////////////////////////////////
+
+    def _pipeline_steps(
+        self,
+        dlp: Any,
+        *,
+        build: tuple[bool, list[str] | None] | None,
+        compiler: str | None,
+        zip_: bool,
+        installer: bool,
+        release: bool | None,
+    ) -> list[tuple[str, Callable[[], None]]]:
+        """Ordered ``(phase, step)`` pairs of the pipeline.
+
+        The phase names the progress layer an error is reported on.
+        ``build`` is ``(console, targets)``, or None to reuse an existing
+        build; ``release`` is the ``required`` flag, or None to skip it.
+        """
+        steps: list[tuple[str, Callable[[], None]]] = []
+        if build is None:
+            steps.append(("compile", lambda: self._reuse_build_step(dlp, compiler)))
+        else:
+            console, targets = build
+            steps.append(("version", lambda: self._version_step(dlp)))
+            steps.append(
+                (
+                    "compile",
+                    lambda: self._compile_step(dlp, console, compiler, targets),
+                )
+            )
+        if zip_:
+            steps.append(("zip", lambda: self._zip_step(dlp)))
+        if installer:
+            steps.append(("installer", lambda: self._installer_step(dlp)))
+        if release is not None:
+            required = release
+            steps.append(("release", lambda: self._release_step(dlp, required)))
+        return steps
 
     def _reuse_build_step(self, dlp: Any, compiler: str | None) -> None:
         """Resume from a previous build: no version file, no compile."""
