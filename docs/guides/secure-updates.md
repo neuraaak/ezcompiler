@@ -306,9 +306,11 @@ Both require the signing keys (`tuf init`). After a refresh, re-run
 
 ### Install through the GUI installer (experimental)
 
-eztuf 0.2 ships a native installer for Windows x86_64. It confirms the update,
+eztuf 0.3 ships a native installer for Windows x86_64. It confirms the update,
 waits for the application to exit, copies the files with a rollback on error,
-then offers to restart the application. Enable it in the `release` section:
+then restarts the application automatically after a 3-second countdown.
+Closing the window during the countdown skips the restart. Enable it in the
+`release` section:
 
 ```toml
 [tool.ezcompiler.release]
@@ -327,6 +329,12 @@ bundle; the build fails if the installed eztuf holds no such binary. Call
 `update.main()` or `check_and_apply()` from the main thread: the GUI cannot
 start from a worker thread, so `apply_and_quit()` keeps using the console
 installer.
+
+The automatic restart relaunches the compiled executable. When `update.py`
+runs from a plain Python interpreter (not frozen), no restart command is
+passed and the window ends with **Fermer** instead. If the copy fails and
+every original file is restored, the window offers to reopen the previous
+version.
 
 ### Withdraw a broken version
 

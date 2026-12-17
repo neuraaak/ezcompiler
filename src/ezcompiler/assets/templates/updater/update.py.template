@@ -239,7 +239,8 @@ def check_and_apply(
     print(f"[update] new version available: {new_target.version} (current: {VERSION})")
     if UPDATER_GUI:
         # The GUI confirms (unless skipped), waits for this process to exit,
-        # copies the files with rollback on error, then offers the restart.
+        # copies the files with rollback on error, then restarts the frozen app
+        # automatically after a 3 s countdown (closing the window skips it).
         client.download_and_apply_update(
             skip_confirmation=skip_confirmation,
             gui=True,

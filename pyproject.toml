@@ -14,7 +14,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ezcompiler"
-version = "5.0.0"
+version = "5.1.0"
 description = "Project compilation and distribution framework for Python projects"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.13"
@@ -67,9 +67,9 @@ cx-freeze = ["cx_Freeze>=8.0,<9"]
 pyinstaller = ["PyInstaller>=6.0,<7"]
 nuitka = ["Nuitka>=4.0,<5"]
 all-compilers = ["cx_Freeze>=8.0,<9", "PyInstaller>=6.0,<7", "Nuitka>=4.0,<5"]
-eztuf = ["eztuf>=0.2.1,<0.3"]
+eztuf = ["eztuf>=0.3.0,<0.4"]
 # Deprecated alias of `eztuf`, kept for 5.x installs (`ezcompiler[tufup]`).
-tufup = ["eztuf>=0.2.1,<0.3"]
+tufup = ["eztuf>=0.3.0,<0.4"]
 r2 = ["boto3>=1.40,<2"]
 
 # ///////////////////////////////////////////////////////////////
