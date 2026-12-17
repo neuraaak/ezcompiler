@@ -18,8 +18,10 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
+import logging
+import shutil
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Literal
 
@@ -40,6 +42,17 @@ from ..utils.validators import validate_compiler_name
 # ///////////////////////////////////////////////////////////////
 
 _CompilerName = Literal["Cx_Freeze", "PyInstaller", "Nuitka"]
+
+_logger = logging.getLogger(__name__)
+
+
+def _union(lists: Iterable[list[str]]) -> list[str]:
+    """Merge lists, keeping the first occurrence order."""
+    merged: dict[str, None] = {}
+    for items in lists:
+        merged.update(dict.fromkeys(items))
+    return list(merged)
+
 
 # ///////////////////////////////////////////////////////////////
 # CLASSES
@@ -92,6 +105,7 @@ class CompilerService:
         self,
         console: bool = True,
         compiler: _CompilerName | None = None,
+        targets: Sequence[str] | None = None,
     ) -> CompilationResult:
         """
         Compile the project using specified or auto-selected compiler.
@@ -106,12 +120,15 @@ class CompilerService:
                 - "PyInstaller": Creates single executable
                 - "Nuitka": Creates standalone folder or single executable
                 - None: Use config compiler, or prompt user if none set
+            targets: For a project declaring targets, the ones to build
+                (None: all of them). Each target uses its own console mode,
+                so ``console`` only applies to a single-executable project.
 
         Returns:
             CompilationResult: Result with zip_needed flag and compiler instance
 
         Raises:
-            ConfigurationError: If project not initialized
+            ConfigurationError: If project not initialized, or a target is unknown
             CompilationError: If compilation fails
 
         Example:
@@ -130,6 +147,11 @@ class CompilerService:
 
             # Ensure output directory exists (moved out of CompilerConfig to avoid side effects)
             self._config.output_folder.mkdir(parents=True, exist_ok=True)
+
+            if self._config.targets:
+                return self._compile_targets(compiler_choice, targets)
+            if targets:
+                self._config.select_targets(list(targets))  # raises: no targets
 
             # Create and execute compiler
             self._compiler_instance = self._create_compiler(compiler_choice)
@@ -187,8 +209,10 @@ class CompilerService:
         self._compiler_instance = self._create_compiler(compiler_choice)
         # Mirror the compilers' runtime rule: Cx_Freeze always produces a
         # folder; PyInstaller/Nuitka only skip zipping in single-file mode.
+        # A bundle of several executables is always a folder.
         zip_needed = (
-            compiler_choice == "Cx_Freeze"
+            bool(self._config.targets)
+            or compiler_choice == "Cx_Freeze"
             or not CompilerUtils.resolve_onefile_mode(self._config.compiler_options)
         )
 
@@ -196,6 +220,132 @@ class CompilerService:
             zip_needed=zip_needed,
             compiler_name=compiler_choice,
             compiler_instance=self._compiler_instance,
+        )
+
+    # ////////////////////////////////////////////////
+    # MULTI-TARGET COMPILATION
+    # ////////////////////////////////////////////////
+
+    def _compile_targets(
+        self, compiler_choice: str, targets: Sequence[str] | None
+    ) -> CompilationResult:
+        """
+        Build the selected targets and assemble them into the bundle.
+
+        cx_Freeze builds every executable in one run (one shared module
+        analysis). PyInstaller and Nuitka compile each target alone into its
+        staging folder, then the folders are merged into ``output_folder``;
+        a file two targets produce differently stops the merge. Staging folders are removed after a successful merge and kept
+        after a failure, for inspection.
+
+        Args:
+            compiler_choice: Resolved compiler name
+            targets: Targets to build (None: all)
+
+        Returns:
+            CompilationResult: Result for the bundle (always zipped)
+
+        Raises:
+            ConfigurationError: If a requested target is unknown
+            CompilationError: If a compilation or the merge fails
+        """
+        names = self._config.select_targets(list(targets) if targets else None)
+        target_configs = [
+            self._config.for_target(name, compiler_choice) for name in names
+        ]
+
+        if compiler_choice == "Cx_Freeze":
+            return self._compile_cx_freeze_together(target_configs)
+
+        staging: dict[str, Path] = {}
+        compiler_instance: CompilerPort | None = None
+        for name, target_config in zip(names, target_configs, strict=True):
+            staging_dir = Path(target_config.output_folder)
+            # The staging folder belongs to ezcompiler: start it clean so a
+            # file left by an older build cannot reach the bundle.
+            if staging_dir.exists():
+                shutil.rmtree(staging_dir)
+            staging_dir.mkdir(parents=True)
+            compiler_instance = self._create_compiler(compiler_choice, target_config)
+            compiler_instance.compile(console=target_config.console)
+            staging[name] = staging_dir
+
+        if compiler_instance is None:  # select_targets never returns an empty list
+            raise CompilationError("No target to compile")
+        CompilerUtils.merge_target_outputs(staging, self._config.output_folder)
+        for staging_dir in staging.values():
+            shutil.rmtree(staging_dir, ignore_errors=True)
+        staging_root = self._config.staging_root
+        if staging_root.is_dir() and not any(staging_root.iterdir()):
+            staging_root.rmdir()
+
+        self._compiler_instance = compiler_instance
+        return CompilationResult(
+            zip_needed=True,
+            compiler_name=compiler_choice,
+            compiler_instance=compiler_instance,
+        )
+
+    def _compile_cx_freeze_together(
+        self, target_configs: list[CompilerConfig]
+    ) -> CompilationResult:
+        """
+        Build every target with one cx_Freeze ``setup()`` (shared libs).
+
+        One build means one module analysis and one ``lib/library.zip`` for
+        all executables, so building targets apart and merging them would
+        always conflict on that file. When the targets' module lists differ,
+        the build takes the union of ``packages`` and ``includes`` and only
+        the ``excludes`` every target shares (a module one target needs
+        cannot be left out), with a warning.
+
+        Raises:
+            CompilationError: If the targets' cx_Freeze options differ (they
+                are build-wide)
+        """
+        from dataclasses import replace  # noqa: PLC0415
+
+        from ..adapters._cx_freeze_compiler import CxFreezeCompiler  # noqa: PLC0415
+
+        first = target_configs[0]
+        bundle_config = replace(first, output_folder=self._config.output_folder)
+        if not CxFreezeCompiler.can_build_together(target_configs):
+            if any(
+                t.compiler_options != first.compiler_options
+                or t.optimize != first.optimize
+                for t in target_configs
+            ):
+                raise CompilationError(
+                    "cx_Freeze builds every target in one run: its options "
+                    "(the cx_freeze section, optimize) must be the same for all "
+                    "targets. Move them to the project's cx_freeze section."
+                )
+            excludes = [
+                module
+                for module in first.excludes
+                if all(module in t.excludes for t in target_configs)
+            ]
+            bundle_config = replace(
+                bundle_config,
+                packages=_union(t.packages for t in target_configs),
+                includes=_union(t.includes for t in target_configs),
+                excludes=excludes,
+            )
+            _logger.warning(
+                "cx_Freeze builds all targets together: packages/includes are "
+                "merged and only the excludes shared by every target apply "
+                "(%s).",
+                ", ".join(excludes) or "none",
+            )
+        compiler_instance = self._create_compiler("Cx_Freeze", bundle_config)
+        if not isinstance(compiler_instance, CxFreezeCompiler):
+            raise CompilationError("Cx_Freeze factory returned an unexpected compiler")
+        compiler_instance.compile_executables(target_configs)
+        self._compiler_instance = compiler_instance
+        return CompilationResult(
+            zip_needed=True,
+            compiler_name="Cx_Freeze",
+            compiler_instance=compiler_instance,
         )
 
     # ////////////////////////////////////////////////
@@ -265,12 +415,15 @@ class CompilerService:
         except Exception as e:
             raise CompilationError(f"Failed to choose compiler: {e}") from e
 
-    def _create_compiler(self, compiler_name: str) -> CompilerPort:
+    def _create_compiler(
+        self, compiler_name: str, config: CompilerConfig | None = None
+    ) -> CompilerPort:
         """
         Create compiler instance for the specified compiler.
 
         Args:
             compiler_name: Name of the compiler to create
+            config: Configuration to compile (default: the service's own)
 
         Returns:
             CompilerPort: Compiler instance
@@ -279,7 +432,7 @@ class CompilerService:
             CompilationError: If compiler name is unsupported
         """
         return CompilerFactory.create_compiler(
-            config=self._config,
+            config=config or self._config,
             compiler_name=compiler_name,
         )
 

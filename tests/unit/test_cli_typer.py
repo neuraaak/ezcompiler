@@ -1,6 +1,7 @@
 """CLI compatibility checks for the Typer migration."""
 
 import logging
+import re
 import webbrowser
 from pathlib import Path
 
@@ -12,6 +13,15 @@ from typer.testing import CliRunner
 from ezcompiler import __version__
 from ezcompiler.interfaces.cli_interface import main
 from ezcompiler.shared.exceptions import ConfigurationError
+
+
+def _plain(output: str) -> str:
+    """CLI output without the Rich error box, whitespace collapsed.
+
+    Rich wraps the box to the terminal width, so a long path can split a
+    message across lines.
+    """
+    return " ".join(re.sub(r"[│╭╮╰╯─]", " ", output).split())
 
 
 def test_should_preserve_traceback_when_command_logs_configuration_error(
@@ -113,7 +123,7 @@ def test_should_reject_missing_config_before_running_command(command, tmp_path) 
         main, [*command, "--config", str(tmp_path / "missing.yaml")]
     )
     assert result.exit_code == 2
-    assert "does not exist" in result.output
+    assert "does not exist" in _plain(result.output)
 
 
 @pytest.mark.parametrize(
@@ -127,7 +137,7 @@ def test_should_reject_missing_config_before_running_command(command, tmp_path) 
 def test_should_reject_missing_pyproject_before_running_command(command, tmp_path):
     result = CliRunner().invoke(main, [*command, str(tmp_path / "pyproject.toml")])
     assert result.exit_code == 2
-    assert "does not exist" in result.output
+    assert "does not exist" in _plain(result.output)
 
 
 @pytest.mark.parametrize(

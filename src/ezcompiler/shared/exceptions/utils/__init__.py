@@ -37,6 +37,7 @@ from ._compiler_exceptions import (
     IncludeFilesFormatError,
     MainFileNotFoundError,
     OutputDirectoryError,
+    TargetMergeConflictError,
 )
 
 # ///////////////////////////////////////////////////////////////
@@ -185,6 +186,7 @@ __all__ = [
     "IncludeFilesFormatError",
     "CompilerNotAvailableError",
     "CompilationExecutionError",
+    "TargetMergeConflictError",
     # Release exceptions
     "ReleaseError",
     "ReleaserTypeError",

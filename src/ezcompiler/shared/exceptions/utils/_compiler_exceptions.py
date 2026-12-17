@@ -48,3 +48,7 @@ class CompilerNotAvailableError(CompilerError):
 
 class CompilationExecutionError(CompilerError):
     """Raised when the actual compilation execution fails."""
+
+
+class TargetMergeConflictError(CompilerError):
+    """Raised when two targets put different files at the same bundle path."""

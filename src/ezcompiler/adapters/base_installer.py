@@ -17,6 +17,7 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from pathlib import Path
 
 from ..shared import InstallerConfig
@@ -52,6 +53,9 @@ class BaseInstaller(ABC):
         company_name: str = "",
         icon: str = "",
         main_file: str = "",
+        main_exe: str = "",
+        shortcuts: Sequence[tuple[str, str]] = (),
+        path_task: bool = False,
     ) -> Path:
         """Build the installer executable. Raises InstallerError on failure."""
 

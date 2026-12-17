@@ -16,7 +16,7 @@
   #define OutputDir "."
 #endif
 #ifndef MainExe
-  #define MainExe "<< project_name | iss >>.exe"
+  #define MainExe "<< (main_exe or project_name ~ '.exe') | iss >>"
 #endif
 <% endif %>
 #define MyAppName "<< project_name | iss >>"
@@ -84,12 +84,18 @@ Name: "<< lang >>"; MessagesFile: "compiler:Languages\<< lang | capitalize >>.is
 <% if config.desktop_icon %>
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 <% endif %>
+<% if path_task %>
+Name: "addtopath"; Description: "Add the command-line tools to PATH"; Flags: unchecked
+<% endif %>
 
 [Files]
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MainExe}"
+<% for shortcut_name, shortcut_exe in shortcuts %>
+Name: "{group}\<< shortcut_name | iss >>"; Filename: "{app}\<< shortcut_exe | iss >>"
+<% endfor %>
 <% if config.desktop_icon %>
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MainExe}"; Tasks: desktopicon
 <% endif %>
@@ -98,10 +104,11 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MainExe}"; Tasks: desktop
 [Run]
 Filename: "{app}\{#MainExe}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 <% endif %>
-<% if config.add_to_path %>
+<% if config.add_to_path or path_task %>
 
 [Registry]
-Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Flags: preservestringtype; Check: NeedsAddPath(ExpandConstant('{app}'))
+Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Flags: preservestringtype; Check: NeedsAddPath(ExpandConstant('{app}'))<% if not config.add_to_path %>; Tasks: addtopath<% endif %>
+
 <% endif %>
 <% if config.uninstall_delete %>
 
@@ -120,10 +127,10 @@ Type: filesandordirs; Name: "<< entry >>"
 <% endif %>
 <% endfor %>
 <%- set user_code = config.extra_sections.get("Code", []) %>
-<% if config.add_to_path or user_code %>
+<% if config.add_to_path or path_task or user_code %>
 
 [Code]
-<% if config.add_to_path %>
+<% if config.add_to_path or path_task %>
 // Anti-duplicate guard for the [Registry] Path entry: without it every
 // reinstall re-appends the app directory and Environment\Path truncates.
 function NeedsAddPath(Param: string): Boolean;

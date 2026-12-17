@@ -27,6 +27,7 @@ Running `ezcompiler` without arguments displays the help, just like `ezcompiler 
 | :------------------ | :---------------------------------------------------------------------------- |
 | `init`              | Create a configuration file in the given format (`yaml`, `json`, `pyproject`) |
 | `compile`           | Compile the project (version → compile → zip)                                 |
+| `targets`           | List the build targets as resolved from the configuration                     |
 | `docs`              | Open the online documentation in the default browser                          |
 | `generate config`   | Generate a configuration file                                                 |
 | `generate build`    | Generate a `build.py` script from a configuration file                        |
@@ -94,12 +95,32 @@ ezcompiler compile --compiler PyInstaller --no-console
 | `--skip-release`             | No       | `False` | Skip the TUF release stage even if `tuf_enabled=True`                                                                |
 | `--skip-build`               | No       | `False` | Skip version + compile; resume from the existing build in `output_folder`                                            |
 | `--required`                 | No       | `False` | Mark this version as mandatory for TUF clients. Requires the TUF release stage (`tuf_enabled`, no `--skip-release`). |
+| `--target`, `-t`             | No       | all     | Build only this target (repeatable). A partial selection skips the zip, installer and release stages.               |
 
 !!! note "Pipeline stages"
     `compile` runs `version → compile → zip`, plus the installer and TUF release stages when enabled in the config (same behaviour as the Python API's `run_pipeline()`). Publication is a separate step: run `ezcompiler publish update` and `ezcompiler publish release` afterwards.
 
 !!! tip "Resuming after a build"
     If the project was already compiled, `ezcompiler compile --skip-build` reuses the existing `output_folder` and only runs the remaining stages (zip, installer and TUF release when enabled). It fails if `output_folder` is missing or empty.
+
+!!! note "Several executables"
+    A project declaring targets builds every executable into one bundle (see [How to build several executables](../guides/multiple-executables.md)). With targets, `--console/--no-console` needs a single `--target`, and `--skip-build` cannot be combined with `--target`.
+
+---
+
+### `targets`
+
+List the build targets as resolved from the configuration: name, executable, console mode and entry point, the primary target marked with `*`. Read-only.
+
+```bash
+ezcompiler targets
+ezcompiler targets --config ezcompiler.yaml
+```
+
+| Option        | Required | Default | Description                    |
+| :------------ | :------- | :------ | :----------------------------- |
+| `--config`    | No       | —       | Config file path (YAML, JSON)  |
+| `--pyproject` | No       | —       | Explicit `pyproject.toml` path |
 
 ---
 
@@ -111,6 +132,7 @@ Create a configuration file.
 ezcompiler generate config -n myproject
 ezcompiler generate config --from-pyproject pyproject.toml --format json
 ezcompiler generate config --from-pyproject pyproject.toml -I
+ezcompiler generate config -n myapp -t gui=src/gui.py -t cli=src/cli.py
 ```
 
 Sources are merged with the following priority (highest first): CLI options >
@@ -147,6 +169,7 @@ Sources are merged with the following priority (highest first): CLI options >
 | `--optimize`            | `-opt`  | `True`  | Optimize compilation                                        |
 | `--strip`               | `-s`    | `False` | Strip symbols                                               |
 | `--debug`               | `-dbg`  | `False` | Debug mode                                                  |
+| `--target`              | `-t`    | —       | Declare a target, `NAME` or `NAME=MAIN_FILE` (repeatable; the first is primary; default main file `NAME.py`). Replaces the root `main_file` |
 | `--output`              | `-out`  | `.`     | Output **directory** for generated files                    |
 
 ---

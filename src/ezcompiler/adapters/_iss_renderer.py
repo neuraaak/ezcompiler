@@ -22,6 +22,7 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 import re
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
 
 import jinja2
@@ -121,16 +122,33 @@ def render_iss(
     company_name: str,
     icon: str,
     standalone: bool,
+    main_exe: str = "",
+    shortcuts: Sequence[tuple[str, str]] = (),
+    path_task: bool = False,
 ) -> str:
     """Render the .iss script for ``config``.
 
     Deliberately excludes ``version``, ``bundle_dir``, ``output_dir`` and
     ``main_exe``: those volatile values reach ISCC as ``/D`` command-line
     defines (Task 5), so the rendered script stays committable and never
-    bakes in a stale build.
+    bakes in a stale build. ``main_exe`` here is only the default of a
+    standalone script.
+
+    A project with several executables adds ``shortcuts`` (Start menu name,
+    executable file name) next to the main one, and ``path_task`` offers an
+    unchecked "Add to PATH" task for its command-line executables.
     """
     env = build_environment()
     _validate_escaped_fields(config, project_name, company_name, icon)
+    for shortcut_name, shortcut_exe in shortcuts:
+        for label, value in (
+            ("shortcut name", shortcut_name),
+            ("executable", shortcut_exe),
+        ):
+            try:
+                escape_iss(value)
+            except ValueError as exc:
+                raise InstallerRenderError(f"invalid {label} {value!r}: {exc}") from exc
     try:
         template = env.get_template(_TEMPLATE_NAME)
         app_id = resolve_app_id(config.app_id, company_name, project_name)
@@ -141,6 +159,9 @@ def render_iss(
             icon=icon,
             standalone=standalone,
             app_id=app_id,
+            main_exe=main_exe,
+            shortcuts=list(shortcuts),
+            path_task=path_task and not config.add_to_path,
         )
     except jinja2.TemplateError as exc:
         raise InstallerRenderError(f"failed to render .iss template: {exc}") from exc

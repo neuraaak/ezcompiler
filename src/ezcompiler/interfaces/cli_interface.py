@@ -18,6 +18,7 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
+import dataclasses
 import json
 import math
 import sys
@@ -269,48 +270,115 @@ def _prompt_project_metadata(config_dict: dict[str, Any]) -> None:
             config_dict[key] = typer.prompt(label, default=default)
 
 
+def _targets_from_option(values: list[str] | None) -> dict[str, dict[str, Any]]:
+    """Turn ``--target NAME[=MAIN_FILE]`` values into a targets table.
+
+    The first target is the primary one when there are several.
+
+    Raises:
+        typer.BadParameter: If a name is empty or given twice
+    """
+    targets: dict[str, dict[str, Any]] = {}
+    for value in values or []:
+        name, _, main_file = value.partition("=")
+        name = name.strip()
+        if not name:
+            raise typer.BadParameter(f"Invalid --target {value!r}: missing name")
+        if name in targets:
+            raise typer.BadParameter(f"Target '{name}' given twice")
+        targets[name] = {"main_file": main_file.strip() or f"{name}.py"}
+    if len(targets) > 1:
+        first = next(iter(targets.values()))
+        first["primary"] = True
+    return targets
+
+
+def _without_main_file_line(content: str) -> str:
+    """Drop a generated template's root main_file line: targets replace it."""
+    kept = (
+        line
+        for line in content.splitlines()
+        if not line.lstrip().startswith(("main_file:", '"main_file":'))
+    )
+    return "\n".join(kept) + "\n"
+
+
+def _generated_pyproject(
+    config_dict: dict[str, Any],
+    target: Path,
+    targets: dict[str, dict[str, Any]] | None,
+) -> str:
+    """Write the [tool.ezcompiler] tables into ``target``; return its content."""
+    generated = dict(config_dict)
+    generated.pop("installer")
+    if targets:
+        generated.pop("main_file", None)
+        generated["targets"] = targets
+    compiler_name = generated["compilation"].get("compiler") or "PyInstaller"
+    generated["compilation"]["compiler"] = compiler_name
+    compiler_key = COMPILER_SECTION_KEYS[compiler_name]
+    compiler_options = dict(generated.get(compiler_key, {}))
+    for option in ("optimize", "strip"):
+        compiler_options.setdefault(option, generated.pop(option))
+    generated[compiler_key] = compiler_options
+    _create_or_update_pyproject(target, generated)
+    installer_block = tomli_w.dumps(
+        {"tool": {"ezcompiler": {"installer": config_dict["installer"]}}}
+    )
+    content = target.read_text(encoding="utf-8") + "\n" + installer_block
+    content += (
+        "# per_user = true                    # installs into %LOCALAPPDATA% "
+        "(required for eztuf auto-update)\n"
+        '# iss_path = "installer/MyApp.iss"   # script produced by '
+        "`ezcompiler generate iss`\n"
+        "# Full option set: `ezcompiler generate iss --help` and "
+        "docs/guides/windows-installer.md\n"
+    )
+    return content
+
+
+def _generated_config_file(
+    config_dict: dict[str, Any],
+    output_format: str,
+    targets: dict[str, dict[str, Any]] | None,
+) -> str:
+    """Render the YAML or JSON configuration, installer and targets included."""
+    content = _get_template_service().process_config_template(
+        output_format, config_dict
+    )
+    extra = {"installer": config_dict["installer"]}
+    if targets:
+        content = _without_main_file_line(content)
+        extra["targets"] = targets
+    if output_format == "json":
+        # Extend the existing template without changing its other fields.
+        content = content.rstrip().removesuffix("}").rstrip()
+        for key, value in extra.items():
+            content += f',\n  "{key}": ' + json.dumps(value)
+        return content + "\n}\n"
+    return content + "\n" + yaml.safe_dump(extra, sort_keys=False)
+
+
 def _write_generated_config(
-    config_dict: dict[str, Any], output_path: Path, output_format: str
+    config_dict: dict[str, Any],
+    output_path: Path,
+    output_format: str,
+    targets: dict[str, dict[str, Any]] | None = None,
 ) -> Path:
-    """Write configuration in the requested format, including installer options."""
-    template_service = _get_template_service()
+    """Write configuration in the requested format, including installer options.
+
+    With ``targets``, the root ``main_file`` gives way to a ``targets``
+    table: a configuration cannot declare both.
+    """
     if output_format == "pyproject":
-        generated = dict(config_dict)
-        generated.pop("installer")
-        compiler_name = generated["compilation"].get("compiler") or "PyInstaller"
-        generated["compilation"]["compiler"] = compiler_name
-        compiler_key = COMPILER_SECTION_KEYS[compiler_name]
-        compiler_options = dict(generated.get(compiler_key, {}))
-        for option in ("optimize", "strip"):
-            compiler_options.setdefault(option, generated.pop(option))
-        generated[compiler_key] = compiler_options
         target = output_path / "pyproject.toml"
-        _create_or_update_pyproject(target, generated)
-        installer_block = tomli_w.dumps(
-            {"tool": {"ezcompiler": {"installer": config_dict["installer"]}}}
-        )
-        content = target.read_text(encoding="utf-8") + "\n" + installer_block
-        content += (
-            "# per_user = true                    # installs into %LOCALAPPDATA% "
-            "(required for eztuf auto-update)\n"
-            '# iss_path = "installer/MyApp.iss"   # script produced by '
-            "`ezcompiler generate iss`\n"
-            "# Full option set: `ezcompiler generate iss --help` and "
-            "docs/guides/windows-installer.md\n"
-        )
+        content = _generated_pyproject(config_dict, target, targets)
     else:
-        content = template_service.process_config_template(output_format, config_dict)
         filename = (
             _YAML_CONFIG_FILENAME if output_format == "yaml" else _JSON_CONFIG_FILENAME
         )
         target = output_path / filename
-        if output_format == "json":
-            # Extend the existing template without changing its other fields.
-            content = content.rstrip().removesuffix("}").rstrip()
-            content += ',\n  "installer": ' + json.dumps(config_dict["installer"])
-            content += "\n}\n"
-        else:
-            content += "\n" + yaml.safe_dump({"installer": config_dict["installer"]})
+        content = _generated_config_file(config_dict, output_format, targets)
     target.write_text(content, encoding="utf-8")
     return target
 
@@ -488,6 +556,15 @@ def config(
     debug: Annotated[
         bool, typer.Option("--debug", "-dbg", help="Debug mode (default: False)")
     ] = False,
+    target: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--target",
+            "-t",
+            help="Declare a build target, NAME or NAME=MAIN_FILE (repeatable; "
+            "the first one is primary). Default main file: NAME.py",
+        ),
+    ] = None,
     output: _GeneratedOutputOption = ".",
 ) -> None:
     """
@@ -502,6 +579,7 @@ def config(
         ezcompiler generate config -n myproject
         ezcompiler generate config --from-pyproject pyproject.toml --format json
         ezcompiler generate config --from-pyproject pyproject.toml -I
+        ezcompiler generate config -n myproject -t gui=app/gui.py -t cli=app/cli.py
     """
 
     # Snapshot of the CLI options, taken before any other local exists.
@@ -591,9 +669,12 @@ def config(
         output_path = Path(output)
         output_path.mkdir(parents=True, exist_ok=True)
 
-        target = _write_generated_config(config_dict, output_path, format)
-        printer.success(f"Configuration file generated: {target}")
-        logger.info(f"Configuration file generated: {target}")
+        targets = _targets_from_option(target)
+        generated_file = _write_generated_config(
+            config_dict, output_path, format, targets
+        )
+        printer.success(f"Configuration file generated: {generated_file}")
+        logger.info(f"Configuration file generated: {generated_file}")
 
     except (TemplateError, ConfigError) as e:
         printer.error(str(e))
@@ -913,6 +994,15 @@ def compile_project(
             "--required", help="Mark the produced version as mandatory for TUF clients"
         ),
     ] = False,
+    target: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--target",
+            "-t",
+            help="Build only this target (repeatable). A partial selection skips "
+            "the zip, installer and release stages",
+        ),
+    ] = None,
 ) -> None:
     """
     Compile the project (full build pipeline).
@@ -925,6 +1015,9 @@ def compile_project(
     Publication is a separate step: run `ezcompiler publish` afterwards.
     Use --skip-build to resume after a previous compile (zip, installer and
     release run against the existing output_folder).
+
+    A project declaring targets (one tool.ezcompiler.targets table per
+    executable) builds them all into one bundle; --target builds only some.
 
     Examples:
 
@@ -941,6 +1034,7 @@ def compile_project(
         ezcompiler compile --skip-build
 
         ezcompiler compile --required
+        ezcompiler compile --target cli
     """
     printer = _get_printer()
     logger = _get_logger()
@@ -950,13 +1044,11 @@ def compile_project(
         # Build CLI overrides (only explicitly provided values)
         cli_overrides: dict[str, Any] = {}
         if compiler is not None:
-            cli_overrides["compiler"] = compiler
-        if console is not None:
-            cli_overrides["console"] = console
+            cli_overrides["compilation"] = {"compiler": compiler}
         if output_folder is not None:
             cli_overrides["output_folder"] = output_folder
         if debug:
-            cli_overrides["debug"] = True
+            cli_overrides["advanced"] = {"debug": True}
 
         # Load config with cascade
         config_obj = ConfigService.build_compiler_config(
@@ -964,6 +1056,8 @@ def compile_project(
             pyproject_path=Path(pyproject) if pyproject else None,
             cli_overrides=cli_overrides or None,
         )
+        if console is not None:
+            config_obj = _apply_console_override(config_obj, console, target)
     except ConfigurationError as e:
         printer.error(str(e))
         logger.exception("%s", e)
@@ -989,6 +1083,7 @@ def compile_project(
             skip_release=skip_release,
             skip_build=skip_build,
             required=required,
+            targets=list(target) if target else None,
         )
     except (
         ConfigurationError,
@@ -1004,6 +1099,84 @@ def compile_project(
         printer.error(str(e))
         logger.exception("%s", e)
         sys.exit(1)
+
+
+def _apply_console_override(
+    config_obj: CompilerConfig, console: bool, target: list[str] | None
+) -> CompilerConfig:
+    """Apply --console/--no-console to the project or to one target.
+
+    Each target has its own console mode, so with targets the flag only
+    makes sense for a single selected target.
+
+    Raises:
+        ConfigurationError: If several targets would be affected
+    """
+    if not config_obj.targets:
+        return dataclasses.replace(config_obj, console=console)
+    selected = config_obj.select_targets(target)
+    if len(selected) != 1:
+        raise ConfigurationError(
+            "--console/--no-console applies to one target: select it with "
+            "--target, or set 'console' in each target."
+        )
+    name = selected[0]
+    targets = dict(config_obj.targets)
+    targets[name] = dataclasses.replace(targets[name], console=console)
+    config_obj.targets = targets
+    return config_obj
+
+
+@main.command(name="targets")
+def targets_command(
+    config: Annotated[
+        Path | None,
+        typer.Option(
+            "--config", "-c", exists=True, help="Config file path (YAML, JSON)"
+        ),
+    ] = None,
+    pyproject: Annotated[
+        Path | None,
+        typer.Option(
+            "--pyproject", "-p", exists=True, help="Explicit pyproject.toml path"
+        ),
+    ] = None,
+) -> None:
+    """List the build targets as resolved from the configuration (read-only).
+
+    Shows each target's executable, entry point and console mode, the
+    primary target first marked with '*'.
+
+    Example:
+
+        ezcompiler targets
+    """
+    printer = _get_printer()
+    logger = _get_logger()
+    try:
+        cfg = ConfigService.build_compiler_config(
+            config_path=Path(config) if config else None,
+            pyproject_path=Path(pyproject) if pyproject else None,
+        )
+    except ConfigurationError as e:
+        printer.error(str(e))
+        logger.exception("%s", e)
+        sys.exit(1)
+
+    if not cfg.targets:
+        printer.info(
+            f"No targets: single executable {cfg.executable_name}.exe "
+            f"from {cfg.main_file}."
+        )
+        return
+    printer.info(f"Targets of {cfg.project_name} (* = primary)")
+    for target in cfg.targets.values():
+        marker = "*" if target.primary else " "
+        mode = "console" if target.console else "windowed"
+        printer.info(
+            f" {marker} {target.name:<12} {target.exe_name + '.exe':<24} "
+            f"{mode:<9} {target.main_file}"
+        )
 
 
 @main.command(name="upload")

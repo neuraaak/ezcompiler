@@ -110,16 +110,25 @@ class PipelineService:
         config: CompilerConfig,
         console: bool = True,
         compiler: str | None = None,
+        targets: list[str] | None = None,
     ) -> tuple[CompilerService, CompilationResult]:
-        """Compile a project and return service + result."""
+        """Compile a project and return service + result.
+
+        ``targets`` selects the targets to build in a multi-executable
+        project (None: all of them).
+        """
         compiler_service = self._compiler_service_factory(config)
-        compilation_result = compiler_service.compile(
-            console=console,
-            compiler=cast(
-                Literal["Cx_Freeze", "PyInstaller", "Nuitka"] | None,
-                compiler,
-            ),
+        compiler_name = cast(
+            Literal["Cx_Freeze", "PyInstaller", "Nuitka"] | None, compiler
         )
+        if targets:
+            compilation_result = compiler_service.compile(
+                console=console, compiler=compiler_name, targets=targets
+            )
+        else:
+            compilation_result = compiler_service.compile(
+                console=console, compiler=compiler_name
+            )
         return compiler_service, compilation_result
 
     def reuse_build(
@@ -518,4 +527,5 @@ class PipelineService:
             company_name=config.company_name,
             icon=config.icon,
             main_file=config.main_file,
+            **InstallerService.target_layout(config),
         )

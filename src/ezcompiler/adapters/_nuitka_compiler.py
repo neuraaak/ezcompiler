@@ -127,7 +127,7 @@ class NuitkaCompiler(BaseCompiler):
             "--assume-yes-for-downloads",
             "--remove-output",
             f"--output-dir={config.output_folder}",
-            f"--output-filename={config.project_name}",
+            f"--output-filename={config.executable_name}",
             "--onefile" if onefile else "--standalone",
         ]
 

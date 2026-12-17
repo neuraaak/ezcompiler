@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import sys
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -106,7 +107,7 @@ class CxFreezeCompiler(BaseCompiler):
             CompilationError: If compilation fails
 
         Note:
-            On Windows with console=False, uses Win32GUI base.
+            On Windows with console=False, uses the "gui" base.
             Runs in subprocess to preserve DLP rendering in main process.
 
         Example:
@@ -114,6 +115,56 @@ class CxFreezeCompiler(BaseCompiler):
             >>> compiler = CxFreezeCompiler(config)
             >>> compiler.compile(console=False)
         """
+        self._compile_executables([(self._config, console)])
+
+    @staticmethod
+    def can_build_together(targets: Sequence[CompilerConfig]) -> bool:
+        """
+        Tell whether several targets fit in a single cx_Freeze build.
+
+        One ``setup()`` call runs one module analysis, so its ``build_exe``
+        options are shared by every executable. Building the targets
+        together is only faithful when they agree on everything those
+        options carry.
+
+        Args:
+            targets: Per-target configurations (``CompilerConfig.for_target``)
+
+        Returns:
+            bool: True when one build can produce every executable
+        """
+
+        def _signature(config: CompilerConfig) -> tuple[Any, ...]:
+            return (
+                tuple(sorted(config.packages)),
+                tuple(sorted(config.includes)),
+                tuple(sorted(config.excludes)),
+                json.dumps(config.compiler_options, sort_keys=True, default=str),
+                config.optimize,
+            )
+
+        return len({_signature(t) for t in targets}) <= 1
+
+    def compile_executables(self, targets: Sequence[CompilerConfig]) -> None:
+        """
+        Build several executables in one cx_Freeze run (shared libraries).
+
+        Each target brings its entry point, console mode, executable name
+        and icon; the shared ``build_exe`` options come from this compiler's
+        own configuration. Call ``can_build_together`` first.
+
+        Args:
+            targets: Per-target configurations (``CompilerConfig.for_target``)
+
+        Raises:
+            CompilationError: If compilation fails
+        """
+        self._compile_executables([(t, t.console) for t in targets])
+
+    def _compile_executables(
+        self, executables: Sequence[tuple[CompilerConfig, bool]]
+    ) -> None:
+        """Run one cx_Freeze build producing every ``(config, console)`` pair."""
         try:
             # Validate and prepare
             self._validate_config()
@@ -122,7 +173,7 @@ class CxFreezeCompiler(BaseCompiler):
             # Prepare include files data
             data: list[str | tuple[str, str]] = list(self._get_include_files_data())
 
-            # Determine base for executable (Win32GUI for no-console on Windows)
+            # Determine base for executable ("gui" for no-console on Windows)
             from ..utils._compiler_utils import UPDATER_GUI_BUNDLE_DIR, CompilerUtils
 
             # cx_Freeze lays packages out under lib/ (not zipped by default).
@@ -134,8 +185,6 @@ class CxFreezeCompiler(BaseCompiler):
                         f"lib/{UPDATER_GUI_BUNDLE_DIR}/{gui_binary.name}",
                     )
                 )
-
-            base = CompilerUtils.get_windows_base_for_console(console)
 
             # Normalize version to PEP 440 format to avoid setuptools warning
             from packaging.version import Version
@@ -157,18 +206,30 @@ class CxFreezeCompiler(BaseCompiler):
             if self._config.compiler_options:
                 build_exe_options.update(self._config.compiler_options)
 
+            entries = [
+                {
+                    "main_file": config.main_file,
+                    "base": CompilerUtils.get_windows_base_for_console(console),
+                    "target_name": f"{config.executable_name}.exe",
+                    "icon": config.icon if config.icon else None,
+                }
+                for config, console in executables
+            ]
+            first = entries[0]
+
             # Build setup script configuration
             setup_config = {
                 "name": self._config.project_name,
                 "version": normalized_version,
                 "description": self._config.project_description,
                 "author": self._config.author,
-                "main_file": self._config.main_file,
-                "target_name": f"{self._config.project_name}.exe",
-                "base": base,
-                "icon": self._config.icon if self._config.icon else None,
+                "main_file": first["main_file"],
+                "target_name": first["target_name"],
+                "base": first["base"],
+                "icon": first["icon"],
                 "debug": self._config.debug,
                 "build_exe_options": build_exe_options,
+                "executables": entries,
             }
 
             # Generate and execute temporary setup script
@@ -198,14 +259,16 @@ config = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 # Get build_exe_options directly from config (already merged with compiler_options)
 build_exe_options = config["build_exe_options"]
 
+entries = config.get("executables") or [config]
 executables = [
     Executable(
-        config["main_file"],
-        base=config["base"],
-        target_name=config["target_name"],
-        icon=config["icon"],
-        init_script=config.get("init_script"),
+        entry["main_file"],
+        base=entry["base"],
+        target_name=entry["target_name"],
+        icon=entry["icon"],
+        init_script=entry.get("init_script"),
     )
+    for entry in entries
 ]
 
 sys.argv = [sys.argv[0], "build_exe"]
@@ -258,10 +321,14 @@ with warnings.catch_warnings():
                 f.write(self._SETUP_SCRIPT)
 
             # Run cx_Freeze in subprocess, output streamed to a log file
+            # The script sits next to the entry point (its folder is on
+            # sys.path), but runs from the current directory: every path in
+            # the config (entry points, build_exe, include files, icons) is
+            # relative to it.
             self._run_compiler_process(
                 [sys.executable, str(script_file), str(config_file)],
                 "Cx_Freeze",
-                cwd=project_dir,
+                cwd=Path.cwd(),
             )
 
         finally:

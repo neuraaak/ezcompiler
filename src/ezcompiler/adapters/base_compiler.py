@@ -283,6 +283,13 @@ class BaseCompiler(ABC):
         """
         if not nested.is_dir():
             return
+        # Without an extension (Linux), the executable has the subfolder's
+        # own name: move the subfolder aside first so it cannot collide.
+        staged = nested.with_name(f"{nested.name}.ezcompiler-flatten")
+        if staged.exists():
+            shutil.rmtree(staged)
+        nested.rename(staged)
+        nested = staged
         for item in nested.iterdir():
             dest = self._config.output_folder / item.name
             if dest.is_dir():

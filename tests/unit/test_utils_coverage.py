@@ -120,7 +120,7 @@ class TestCompilerUtilsFormatIncludes:
 class TestCompilerUtilsHelpers:
     def test_should_return_win32gui_when_no_console_on_windows(self) -> None:
         with patch.object(sys, "platform", "win32"):
-            assert CompilerUtils.get_windows_base_for_console(False) == "Win32GUI"
+            assert CompilerUtils.get_windows_base_for_console(False) == "gui"
 
     def test_should_return_none_when_console_is_true(self) -> None:
         with patch.object(sys, "platform", "win32"):

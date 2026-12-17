@@ -172,6 +172,7 @@ class TemplateLoader:
         company_name: str,
         project_description: str,
         project_name: str,
+        exe_name: str | None = None,
     ) -> str:
         """
         Process a version template.
@@ -182,13 +183,19 @@ class TemplateLoader:
             company_name: Company name
             project_description: Project description
             project_name: Project name
+            exe_name: Executable name, when it differs from the project name
 
         Returns:
             str: Processed template string
         """
         template = self.load_template("version", format_type)
         return self._processor.process_version_template(
-            template, version, company_name, project_description, project_name
+            template,
+            version,
+            company_name,
+            project_description,
+            project_name,
+            exe_name=exe_name,
         )
 
     def process_setup_template(self, format_type: str, config: dict[str, Any]) -> str:

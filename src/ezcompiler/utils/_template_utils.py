@@ -157,6 +157,7 @@ class TemplateProcessor:
         company_name: str,
         project_description: str,
         project_name: str,
+        exe_name: str | None = None,
     ) -> str:
         """
         Process version info template with project-specific values.
@@ -197,9 +198,9 @@ class TemplateProcessor:
                 _COMPANY_NAME_PLACEHOLDER: company_name,
                 "#FILE_DESCRIPTION#": project_description,
                 "#PRODUCT_NAME#": project_name,
-                "#INTERNAL_NAME#": project_name,
+                "#INTERNAL_NAME#": exe_name or project_name,
                 "#LEGAL_COPYRIGHT#": company_name,
-                "#ORIGINAL_FILENAME#": project_name,
+                "#ORIGINAL_FILENAME#": exe_name or project_name,
                 "#YEAR#": current_year,
             }
 

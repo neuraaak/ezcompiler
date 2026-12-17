@@ -32,6 +32,12 @@ from ..shared.exceptions.utils import (
 from ..utils._config_utils import ConfigUtils
 
 # ///////////////////////////////////////////////////////////////
+# CONSTANTS
+# ///////////////////////////////////////////////////////////////
+
+_TOML_SUFFIX = ".toml"
+
+# ///////////////////////////////////////////////////////////////
 # CLASSES
 # ///////////////////////////////////////////////////////////////
 
@@ -234,6 +240,9 @@ class ConfigService:
 
         toml_data = ConfigUtils.load_toml_config(toml_path)
         pyproject_config = ConfigUtils.extract_pyproject_config(toml_data)
+        pyproject_config = ConfigService._resolve_target_files(
+            pyproject_config, toml_path.parent
+        )
         if pyproject_config:
             merged = ConfigUtils.merge_config_dicts(merged, pyproject_config)
         return merged
@@ -255,17 +264,86 @@ class ConfigService:
         Returns:
             dict[str, Any]: Updated merged config
         """
-        if config_path:
-            overlay = ConfigService._load_file_by_extension(config_path)
-            return ConfigUtils.merge_config_dicts(merged, overlay)
+        path = config_path
+        if path is None:
+            # Auto-discover (YAML/JSON only, pyproject already handled)
+            discovered = ConfigUtils.discover_config_file(search_dir)
+            if discovered and discovered.suffix.lower() != _TOML_SUFFIX:
+                path = discovered
+        if path is None:
+            return merged
 
-        # Auto-discover (YAML/JSON only, pyproject already handled)
-        discovered = ConfigUtils.discover_config_file(search_dir)
-        if discovered and discovered.suffix.lower() != ".toml":
-            overlay = ConfigService._load_file_by_extension(discovered)
-            return ConfigUtils.merge_config_dicts(merged, overlay)
+        overlay = ConfigService._load_file_by_extension(path)
+        overlay = ConfigService._resolve_target_files(overlay, Path(path).parent)
+        return ConfigUtils.merge_config_dicts(merged, overlay)
 
-        return merged
+    @staticmethod
+    def _resolve_target_files(layer: dict[str, Any], base_dir: Path) -> dict[str, Any]:
+        """
+        Replace each ``file = "..."`` target by the content of that file.
+
+        A relative path is read from the directory of the file declaring the
+        target. Keys written next to ``file`` win over the file's content,
+        with the same merge rules as the config layers.
+
+        Args:
+            layer: One config layer (pyproject or YAML/JSON overlay)
+            base_dir: Directory of the file the layer comes from
+
+        Returns:
+            dict[str, Any]: The layer, its target files loaded
+
+        Raises:
+            ConfigurationError: If ``file`` is not a string, the file cannot be
+                read, or it declares a ``file`` of its own
+        """
+        targets = layer.get("targets")
+        if not isinstance(targets, dict):
+            return layer
+
+        resolved: dict[str, Any] = {}
+        for name, target in targets.items():
+            if not isinstance(target, dict) or "file" not in target:
+                resolved[name] = target
+                continue
+            inline = dict(target)
+            file_value = inline.pop("file")
+            if not isinstance(file_value, str) or not file_value.strip():
+                raise ConfigurationError(
+                    f"Target '{name}': 'file' must be a path to a YAML, JSON "
+                    "or TOML file."
+                )
+            target_path = Path(file_value)
+            if not target_path.is_absolute():
+                target_path = base_dir / target_path
+            content = ConfigService._load_target_file(name, target_path)
+            resolved[name] = ConfigUtils.merge_config_dicts(content, inline)
+        return {**layer, "targets": resolved}
+
+    @staticmethod
+    def _load_target_file(name: str, path: Path) -> dict[str, Any]:
+        """Load one target file (YAML, JSON, or a TOML table)."""
+        suffix = path.suffix.lower()
+        try:
+            if suffix in (".yaml", ".yml"):
+                content = ConfigUtils.load_yaml_config(path)
+            elif suffix == ".json":
+                content = ConfigUtils.load_json_config(path)
+            elif suffix == _TOML_SUFFIX:
+                content = ConfigUtils.load_toml_config(path)
+            else:
+                raise ConfigurationError(
+                    f"Target '{name}': unsupported file format '{suffix}' "
+                    f"({path}). Use .yaml, .json or .toml."
+                )
+        except (ConfigFileNotFoundError, ConfigFileParseError) as e:
+            raise ConfigurationError(f"Target '{name}': {e}") from e
+        if "file" in content:
+            raise ConfigurationError(
+                f"Target '{name}': {path} declares 'file' itself; a target "
+                "file cannot point to another one."
+            )
+        return content
 
     @staticmethod
     def _load_file_by_extension(path: Path) -> dict[str, Any]:
@@ -288,7 +366,7 @@ class ConfigService:
             return ConfigUtils.load_yaml_config(path)
         if suffix == ".json":
             return ConfigUtils.load_json_config(path)
-        if suffix == ".toml":
+        if suffix == _TOML_SUFFIX:
             toml_data = ConfigUtils.load_toml_config(path)
             return ConfigUtils.extract_pyproject_config(toml_data)
         raise ConfigurationError(f"Unsupported config file format: {suffix}")

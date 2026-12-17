@@ -170,3 +170,46 @@ def test_compile_should_refuse_required_without_release_stage(
     assert ("\x1b[" in result.output) == color
     assert "--required" in Text.from_ansi(result.output).plain
     assert calls == []
+
+
+def test_should_override_config_sections_when_compiler_and_debug_given(
+    monkeypatch, tmp_path: Path
+) -> None:
+    # Arrange: the config already sets compilation.compiler and advanced.debug
+    (tmp_path / "main.py").write_text("# m", encoding="utf-8")
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(
+        '[project]\nname = "MyApp"\nversion = "1.0.0"\n\n'
+        "[tool.ezcompiler]\n"
+        f"main_file = {str(tmp_path / 'main.py')!r}\n"
+        f"output_folder = {str(tmp_path / 'dist')!r}\n\n"
+        "[tool.ezcompiler.include_files]\nfiles = []\nfolders = []\n\n"
+        '[tool.ezcompiler.compilation]\ncompiler = "PyInstaller"\n\n'
+        "[tool.ezcompiler.advanced]\ndebug = false\n",
+        encoding="utf-8",
+    )
+    configs: list[CompilerConfig] = []
+    monkeypatch.setattr(
+        "ezcompiler.interfaces.python_api.EzCompiler.run_pipeline",
+        lambda self, **_kw: configs.append(self._config),
+    )
+
+    # Act
+    result = CliRunner().invoke(
+        main,
+        [
+            "compile",
+            "--pyproject",
+            str(pyproject),
+            "--compiler",
+            "Nuitka",
+            "--debug",
+            "--skip-installer",
+            "--skip-release",
+        ],
+    )
+
+    # Assert: the CLI values win instead of clashing with the config
+    assert result.exit_code == 0, result.output
+    assert configs[0].compiler == "Nuitka"
+    assert configs[0].debug is True
