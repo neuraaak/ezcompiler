@@ -107,7 +107,7 @@ class CxFreezeCompiler(BaseCompiler):
             CompilationError: If compilation fails
 
         Note:
-            On Windows with console=False, uses Win32GUI base.
+            On Windows with console=False, uses the "gui" base.
             Runs in subprocess to preserve DLP rendering in main process.
 
         Example:
@@ -173,7 +173,7 @@ class CxFreezeCompiler(BaseCompiler):
             # Prepare include files data
             data: list[str | tuple[str, str]] = list(self._get_include_files_data())
 
-            # Determine base for executable (Win32GUI for no-console on Windows)
+            # Determine base for executable ("gui" for no-console on Windows)
             from ..utils._compiler_utils import UPDATER_GUI_BUNDLE_DIR, CompilerUtils
 
             # cx_Freeze lays packages out under lib/ (not zipped by default).

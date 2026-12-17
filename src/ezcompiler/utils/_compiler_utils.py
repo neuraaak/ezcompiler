@@ -221,7 +221,7 @@ class CompilerUtils:
             console: Whether to show console window
 
         Returns:
-            str | None: "Win32GUI" if console=False on Windows, None otherwise
+            str | None: "gui" if console=False on Windows, None otherwise
 
         Note:
             Used by Cx_Freeze to determine executable base type.
@@ -229,12 +229,12 @@ class CompilerUtils:
         Example:
             >>> base = CompilerUtils.get_windows_base_for_console(False)
             >>> print(base)
-            'Win32GUI'  # On Windows
+            'gui'  # On Windows
         """
         import sys
 
         if sys.platform == "win32" and not console:
-            return "Win32GUI"
+            return "gui"
         return None
 
     @staticmethod
