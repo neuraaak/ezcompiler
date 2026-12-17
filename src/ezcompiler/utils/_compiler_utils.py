@@ -19,6 +19,9 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
+import hashlib
+import shutil
+import zipfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -30,6 +33,7 @@ from ..shared.exceptions.utils import (
     CompilerNotAvailableError,
     MainFileNotFoundError,
     OutputDirectoryError,
+    TargetMergeConflictError,
 )
 from ._file_utils import FileUtils
 
@@ -306,3 +310,85 @@ class CompilerUtils:
             for key, value in (compiler_options or {}).items()
             if key not in _MODE_OPTIONS
         }
+
+    # ////////////////////////////////////////////////
+    # MULTI-TARGET MERGE
+    # ////////////////////////////////////////////////
+
+    @staticmethod
+    def merge_target_outputs(sources: Mapping[str, Path], destination: Path) -> int:
+        """
+        Merge each target's build folder into one bundle.
+
+        Files shared by several targets (the Python runtime, common
+        libraries, data files) must be identical: the first copy is kept,
+        the others are checked against it. Two zip archives holding the same
+        members with the same content count as identical, since compilers
+        rebuild them (PyInstaller's ``base_library.zip``) with different
+        bytes on each run. Two targets putting
+        different content at the same relative path is a conflict, never
+        resolved silently, since one executable would then run with the
+        other's file.
+
+        Args:
+            sources: Build folder of each target, in merge order
+            destination: Bundle folder (created when missing)
+
+        Returns:
+            int: Number of files copied into ``destination``
+
+        Raises:
+            TargetMergeConflictError: If two targets produce different files
+                at the same path; nothing is copied in that case
+        """
+        owners: dict[Path, tuple[str, Path, str]] = {}
+        conflicts: list[str] = []
+        for name, source in sources.items():
+            for path in sorted(p for p in Path(source).rglob("*") if p.is_file()):
+                relative = path.relative_to(source)
+                digest = CompilerUtils._file_digest(path)
+                previous = owners.get(relative)
+                if previous is None:
+                    owners[relative] = (name, path, digest)
+                elif previous[2] != digest and not CompilerUtils._same_archive(
+                    previous[1], path
+                ):
+                    conflicts.append(f"{relative} ({previous[0]} / {name})")
+        if conflicts:
+            shown = ", ".join(conflicts[:10])
+            more = f" and {len(conflicts) - 10} more" if len(conflicts) > 10 else ""
+            raise TargetMergeConflictError(
+                f"Targets produce different files at the same path: {shown}{more}. "
+                "Align their packages/includes/excludes, or check that they are "
+                "built from the same environment."
+            )
+
+        destination.mkdir(parents=True, exist_ok=True)
+        for relative, (_, path, _) in owners.items():
+            target = destination / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target)
+        return len(owners)
+
+    @staticmethod
+    def _same_archive(first: Path, second: Path) -> bool:
+        """True when two zip archives hold the same members, byte for byte."""
+        if not (zipfile.is_zipfile(first) and zipfile.is_zipfile(second)):
+            return False
+        try:
+            with zipfile.ZipFile(first) as a, zipfile.ZipFile(second) as b:
+                names = sorted(a.namelist())
+                if names != sorted(b.namelist()):
+                    return False
+                return all(a.read(name) == b.read(name) for name in names)
+        except (zipfile.BadZipFile, OSError):
+            return False
+
+    @staticmethod
+    def _file_digest(path: Path) -> str:
+        """SHA-256 of a file, read in chunks."""
+        digest = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return digest.hexdigest()

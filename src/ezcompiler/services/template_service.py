@@ -173,6 +173,8 @@ class TemplateService:
         config: dict[str, Any],
         output_path: Path | None = None,
         format_type: str = "txt",
+        *,
+        exe_name: str | None = None,
     ) -> Path:
         """
         Generate a version information file from template.
@@ -181,6 +183,8 @@ class TemplateService:
             config: Project configuration dictionary
             output_path: Path where to save the version file (optional)
             format_type: Template format type (default: "txt")
+            exe_name: Executable name written as OriginalFilename and
+                InternalName (default: the project name)
 
         Returns:
             Path: Path to the generated version file
@@ -226,6 +230,7 @@ class TemplateService:
                 company_name=company_name,
                 project_description=project_description,
                 project_name=project_name,
+                exe_name=exe_name,
             )
 
             # Write file

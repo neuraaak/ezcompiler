@@ -13,13 +13,13 @@ packaging, and distribution.
 
 from __future__ import annotations
 
-import math
-import re
-
 # ///////////////////////////////////////////////////////////////
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
+import dataclasses
+import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Any
 # Local imports
 from ._constants import TUF_PUBLIC_DIRS
 from ._installer_config import InstallerConfig, raise_on_legacy_installer_keys
+from ._target_config import TargetConfig
 from .exceptions import ConfigurationError
 
 if TYPE_CHECKING:
@@ -105,6 +106,28 @@ REMOVED_KEYS: dict[str, str] = {
 DEFAULT_COMPILE_TIMEOUT_SECONDS = 3600
 
 _OWNER_REPO_RE = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
+
+# Folder, next to the output folder, where each target is compiled before
+# the outputs are merged into the bundle.
+STAGING_DIRNAME = ".ezcompiler-staging"
+
+
+def project_setting_keys() -> frozenset[str]:
+    """Keys that describe the whole bundle, refused inside a target.
+
+    Every configuration field and section, except the per-executable keys a
+    target may refine. Used to tell a misplaced project setting apart from a
+    plain typo in a target table.
+    """
+    from ._target_config import TARGET_KEYS  # noqa: PLC0415
+
+    keys = {f.name for f in dataclasses.fields(CompilerConfig)}
+    keys |= set(SECTION_SCHEMA)
+    for section_keys in SECTION_SCHEMA.values():
+        keys |= section_keys
+    keys |= {"installer", "version_file"}
+    return frozenset(keys - TARGET_KEYS)
+
 
 # ///////////////////////////////////////////////////////////////
 # CLASSES
@@ -197,6 +220,8 @@ class CompilerConfig:
 
     console: bool = True
     compiler: str = ""  # "" (unset -> prompt), "Cx_Freeze", "PyInstaller", "Nuitka"
+    # Executable name without extension; "" means project_name.
+    exe_name: str = ""
     compile_timeout: float = DEFAULT_COMPILE_TIMEOUT_SECONDS
 
     # ////////////////////////////////////////////////
@@ -251,6 +276,14 @@ class CompilerConfig:
     compiler_options: dict[str, Any] = field(default_factory=dict)
 
     # ////////////////////////////////////////////////
+    # BUILD TARGETS (several executables in one bundle)
+    # ////////////////////////////////////////////////
+
+    # Ordered by declaration. Empty: a single executable built from
+    # main_file, exactly as before targets existed.
+    targets: dict[str, TargetConfig] = field(default_factory=dict)
+
+    # ////////////////////////////////////////////////
     # INITIALIZATION AND VALIDATION
     # ////////////////////////////////////////////////
 
@@ -264,6 +297,7 @@ class CompilerConfig:
         Raises:
             ConfigurationError: If any validation fails
         """
+        self._resolve_targets()
         self._validate_required_fields()
         self._validate_include_files()
         self._validate_paths()
@@ -272,6 +306,76 @@ class CompilerConfig:
         self._validate_destinations()
         self._validate_installer_icon()
         self._validate_updater_gui()
+
+    def _resolve_targets(self) -> None:
+        """
+        Resolve every target: primary, executable name and console mode.
+
+        The primary target gives ``main_file`` its value, so code that knows
+        nothing about targets keeps reading the main entry point there.
+
+        Raises:
+            ConfigurationError: If the primary target is missing or not
+                unique, two targets produce the same executable, a target's
+                main file is missing, or ``main_file`` names another script
+        """
+        if not self.targets:
+            return
+        if not isinstance(self.targets, dict):
+            raise ConfigurationError("targets must be a mapping of name -> target")
+
+        targets = list(self.targets.values())
+        primaries = [t.name for t in targets if t.primary]
+        if len(targets) == 1:
+            primary_name = targets[0].name
+        elif len(primaries) == 1:
+            primary_name = primaries[0]
+        elif not primaries:
+            raise ConfigurationError(
+                f"Several targets ({', '.join(self.targets)}) and none is "
+                "primary: set 'primary = true' on the main executable."
+            )
+        else:
+            raise ConfigurationError(
+                f"Only one target can be primary, got: {', '.join(primaries)}."
+            )
+
+        resolved: dict[str, TargetConfig] = {}
+        seen_exes: dict[str, str] = {}
+        for target in targets:
+            is_primary = target.name == primary_name
+            exe_name = target.exe_name or (
+                self.project_name
+                if is_primary
+                else f"{self.project_name}-{target.name}"
+            )
+            # Windows file names are case-insensitive.
+            key = exe_name.lower()
+            if key in seen_exes:
+                raise ConfigurationError(
+                    f"Targets '{seen_exes[key]}' and '{target.name}' both "
+                    f"produce '{exe_name}': set a distinct 'exe_name'."
+                )
+            seen_exes[key] = target.name
+            if not Path(target.main_file).exists():
+                raise ConfigurationError(
+                    f"Target '{target.name}': main file not found: {target.main_file}"
+                )
+            resolved[target.name] = dataclasses.replace(
+                target,
+                exe_name=exe_name,
+                primary=is_primary,
+                console=self.console if target.console is None else target.console,
+            )
+        self.targets = resolved
+
+        primary_main = resolved[primary_name].main_file
+        if self.main_file and self.main_file != primary_main:
+            raise ConfigurationError(
+                f"main_file ({self.main_file}) differs from the primary target's "
+                f"({primary_main}). With targets, declare main_file in each target."
+            )
+        self.main_file = primary_main
 
     def _validate_updater_gui(self) -> None:
         """
@@ -538,6 +642,106 @@ class CompilerConfig:
         """
         return self.output_folder.parent / f"{self.project_name}.zip"
 
+    @property
+    def executable_name(self) -> str:
+        """Executable name without extension (``exe_name`` or project name)."""
+        return self.exe_name or self.project_name
+
+    # ////////////////////////////////////////////////
+    # TARGET HELPERS
+    # ////////////////////////////////////////////////
+
+    @property
+    def primary_target(self) -> TargetConfig | None:
+        """The primary target, or None for a single-executable project."""
+        return next((t for t in self.targets.values() if t.primary), None)
+
+    @property
+    def staging_root(self) -> Path:
+        """Folder holding each target's own build before the merge."""
+        return Path(self.output_folder).parent / STAGING_DIRNAME
+
+    def target_version_filename(self, name: str) -> str:
+        """Version resource file of one target (``version_info.<name>.txt``)."""
+        path = Path(self.version_filename)
+        return str(path.with_name(f"{path.stem}.{name}{path.suffix}"))
+
+    def select_targets(self, names: list[str] | None) -> list[str]:
+        """
+        Validate a target selection and return it in declaration order.
+
+        Args:
+            names: Requested target names, or None/empty for all of them
+
+        Returns:
+            list[str]: Selected target names (all of them when ``names`` is empty)
+
+        Raises:
+            ConfigurationError: If the project has no targets or a name is unknown
+        """
+        if not names:
+            return list(self.targets)
+        if not self.targets:
+            raise ConfigurationError(
+                "This project declares no targets: [tool.ezcompiler.targets.<name>]."
+            )
+        unknown = [n for n in names if n not in self.targets]
+        if unknown:
+            raise ConfigurationError(
+                f"Unknown target(s): {', '.join(unknown)}. "
+                f"Declared: {', '.join(self.targets)}."
+            )
+        return [n for n in self.targets if n in names]
+
+    def for_target(self, name: str, compiler: str | None = None) -> CompilerConfig:
+        """
+        Return the single-executable configuration of one target.
+
+        The project values are the base; the target replaces its own keys
+        and its compiler section is merged key by key over the project's.
+        The result compiles into the target's staging folder, with its own
+        version file, and holds no targets.
+
+        Args:
+            name: Target name
+            compiler: Compiler whose section applies (default: ``compiler``)
+
+        Returns:
+            CompilerConfig: Configuration compiling that target alone
+
+        Raises:
+            KeyError: If ``name`` is not a declared target
+        """
+        target = self.targets[name]
+        compiler = compiler or self.compiler
+        section_key = COMPILER_SECTION_KEYS.get(compiler)
+        section = (
+            dict(target.compiler_sections.get(section_key, {})) if section_key else {}
+        )
+        optimize = section.pop("optimize", self.optimize)
+        strip = section.pop("strip", self.strip)
+
+        def _pick(value: list[str] | None, base: list[str]) -> list[str]:
+            return list(base) if value is None else list(value)
+
+        return dataclasses.replace(
+            self,
+            main_file=target.main_file,
+            exe_name=target.exe_name,
+            console=bool(target.console),
+            icon=self.icon if target.icon is None else target.icon,
+            packages=_pick(target.packages, self.packages),
+            includes=_pick(target.includes, self.includes),
+            excludes=_pick(target.excludes, self.excludes),
+            compiler=compiler,
+            compiler_options={**self.compiler_options, **section},
+            optimize=optimize,
+            strip=strip,
+            output_folder=self.staging_root / name,
+            version_filename=self.target_version_filename(name),
+            targets={},
+        )
+
     # ////////////////////////////////////////////////
     # RELEASE HELPER PROPERTIES
     # ////////////////////////////////////////////////
@@ -582,6 +786,7 @@ class CompilerConfig:
             "company_name": self.company_name,
             "author": self.author,
             "main_file": self.main_file,
+            "exe_name": self.exe_name,
             "icon": self.icon,
             "version_filename": self.version_filename,
             "output_folder": str(self.output_folder),
@@ -624,7 +829,14 @@ class CompilerConfig:
                 "strip": self.strip,
                 **self.compiler_options,
             }
-
+        if not self.exe_name:
+            del result["exe_name"]
+        if self.targets:
+            # main_file lives in each target: from_dict refuses both.
+            del result["main_file"]
+            result["targets"] = {
+                name: target.to_dict() for name, target in self.targets.items()
+            }
         return result
 
     @classmethod
@@ -719,6 +931,8 @@ class CompilerConfig:
         """
         config_copy = config_dict.copy()
 
+        targets = cls._parse_targets(config_copy)
+
         # Pop per-compiler sections before flattening; only the one matching
         # the selected compiler is applied (the others may coexist as
         # ready-to-use alternatives and are ignored).
@@ -801,4 +1015,34 @@ class CompilerConfig:
                 "Check your config file for typos or removed keys."
             )
 
+        if targets:
+            config_copy["targets"] = targets
+            config_copy["main_file"] = ""
         return cls(**config_copy)
+
+    @staticmethod
+    def _parse_targets(config: dict[str, Any]) -> dict[str, TargetConfig]:
+        """
+        Pop and parse the ``targets`` table.
+
+        Raises:
+            ConfigurationError: If ``targets`` is not a non-empty table, a
+                target is invalid, or ``main_file`` is also set at the root
+        """
+        raw = config.pop("targets", None)
+        if raw is None:
+            return {}
+        if not isinstance(raw, dict) or not raw:
+            raise ConfigurationError(
+                "'targets' must be a table of named targets: "
+                "[tool.ezcompiler.targets.<name>]."
+            )
+        if config.get("main_file"):
+            raise ConfigurationError(
+                "'main_file' and 'targets' are both set. With targets, move "
+                "main_file into each target."
+            )
+        config.pop("main_file", None)
+        return {
+            name: TargetConfig.from_dict(name, value) for name, value in raw.items()
+        }

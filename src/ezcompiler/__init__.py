@@ -67,6 +67,7 @@ from .shared import (
     EzCompilerError,
     FileOperationError,
     ReleaseError,
+    TargetConfig,
     TemplateError,
     UpdaterError,
     UploadError,
@@ -101,6 +102,7 @@ __all__ = [
     "EzCompiler",
     # Configuration
     "CompilerConfig",
+    "TargetConfig",
     # Type aliases
     "FilePath",
     "CompilerName",

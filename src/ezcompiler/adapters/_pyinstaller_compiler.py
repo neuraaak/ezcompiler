@@ -131,10 +131,10 @@ class PyInstallerCompiler(BaseCompiler):
             self._run_compiler_process(cmd, "PyInstaller")
 
             # PyInstaller --onedir creates a subfolder named after the
-            # project inside distpath.
+            # executable inside distpath.
             if not onefile:
                 self._flatten_output(
-                    self._config.output_folder / self._config.project_name
+                    self._config.output_folder / self._config.executable_name
                 )
 
         except Exception as e:
@@ -161,7 +161,7 @@ class PyInstallerCompiler(BaseCompiler):
             "--clean",
             "-y",
             f"--distpath={config.output_folder}",
-            f"--name={config.project_name}",
+            f"--name={config.executable_name}",
         ]
 
         # Add version file if it exists

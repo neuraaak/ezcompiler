@@ -16,8 +16,9 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 import logging
+from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..adapters import InstallerFactory
 from ..adapters._iss_renderer import render_iss
@@ -32,6 +33,21 @@ if TYPE_CHECKING:
 # ///////////////////////////////////////////////////////////////
 
 _logger = logging.getLogger(__name__)
+
+
+def _target_kwargs(
+    main_exe: str, shortcuts: Sequence[tuple[str, str]], path_task: bool
+) -> dict[str, Any]:
+    """The multi-target keyword arguments of ``InstallerPort.build`` that are set."""
+    kwargs: dict[str, Any] = {}
+    if main_exe:
+        kwargs["main_exe"] = main_exe
+    if shortcuts:
+        kwargs["shortcuts"] = tuple(shortcuts)
+    if path_task:
+        kwargs["path_task"] = True
+    return kwargs
+
 
 # ///////////////////////////////////////////////////////////////
 # CLASSES
@@ -57,6 +73,9 @@ class InstallerService:
         company_name: str = "",
         icon: str = "",
         main_file: str = "",
+        main_exe: str = "",
+        shortcuts: Sequence[tuple[str, str]] = (),
+        path_task: bool = False,
     ) -> Path:
         """Build the installer executable for a compiled bundle.
 
@@ -74,6 +93,9 @@ class InstallerService:
             icon: Path to the setup wizard icon.
             main_file: Entry-point script; disambiguates the main executable
                 when the bundle holds several and none matches ``app_name``.
+            main_exe: Main executable file name, when known (targets).
+            shortcuts: Extra Start menu entries (name, executable file name).
+            path_task: Offer an unchecked "Add to PATH" task.
 
         Returns:
             Path: The produced setup.exe path.
@@ -90,7 +112,38 @@ class InstallerService:
             company_name=company_name,
             icon=icon,
             main_file=main_file,
+            # Passed only when set, so an installer adapter written before
+            # targets existed keeps working for single-executable projects.
+            **_target_kwargs(main_exe, shortcuts, path_task),
         )
+
+    @staticmethod
+    def target_layout(config: CompilerConfig) -> dict[str, Any]:
+        """
+        Installer settings derived from a project's targets.
+
+        The primary target is the main executable. Each other windowed
+        target gets its own Start menu entry; command-line targets get none,
+        and their presence offers the unchecked "Add to PATH" task instead.
+
+        Args:
+            config: Project configuration
+
+        Returns:
+            dict: ``main_exe``, ``shortcuts`` and ``path_task`` keyword
+            arguments (empty values for a single-executable project)
+        """
+        primary = config.primary_target
+        if primary is None:
+            return {"main_exe": "", "shortcuts": (), "path_task": False}
+        others = [t for t in config.targets.values() if not t.primary]
+        return {
+            "main_exe": f"{primary.exe_name}.exe",
+            "shortcuts": tuple(
+                (t.exe_name, f"{t.exe_name}.exe") for t in others if not t.console
+            ),
+            "path_task": any(t.console for t in config.targets.values()),
+        }
 
     @staticmethod
     def generate_iss_script(
@@ -145,6 +198,7 @@ class InstallerService:
             company_name=config.company_name,
             icon=config.icon,
             standalone=True,
+            **InstallerService.target_layout(config),
         )
 
         output_path.parent.mkdir(parents=True, exist_ok=True)

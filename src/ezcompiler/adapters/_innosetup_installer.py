@@ -25,6 +25,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
 from ..shared.exceptions import (
@@ -116,6 +117,9 @@ class InnoSetupInstaller(BaseInstaller):
         company_name: str = "",
         icon: str = "",
         main_file: str = "",
+        main_exe: str = "",
+        shortcuts: Sequence[tuple[str, str]] = (),
+        path_task: bool = False,
     ) -> Path:
         """Detect the main executable, resolve the .iss, and compile it.
 
@@ -126,9 +130,19 @@ class InnoSetupInstaller(BaseInstaller):
         ``main_file`` is the entry-point script: it disambiguates a bundle
         holding several executables when none matches ``app_name`` (a bundle
         built from ``main.py`` for project ``MyApp`` emits ``main.exe``).
+        ``main_exe`` names the main executable outright (a project declaring
+        targets knows it), ``shortcuts`` adds Start menu entries for the
+        other executables and ``path_task`` offers to add the install folder
+        to PATH (see ``render_iss``).
         """
         self._validate_bundle_dir(bundle_dir)
-        main_exe = detect_main_exe(bundle_dir, app_name, main_file or app_name)
+        if main_exe:
+            if not (bundle_dir / main_exe).is_file():
+                raise InstallerConfigError(
+                    f"Main executable {main_exe} not found in {bundle_dir}"
+                )
+        else:
+            main_exe = detect_main_exe(bundle_dir, app_name, main_file or app_name)
 
         iscc_path = self._config.iscc_path or self._find_iscc()
         if not iscc_path:
@@ -144,7 +158,11 @@ class InnoSetupInstaller(BaseInstaller):
         # still resolves once render_iss threads it through.
         resolved_icon = str(Path(icon).resolve()) if icon else ""
         iss_path, tmp_dir = self._resolve_iss_path(
-            app_name, company_name, resolved_icon
+            app_name,
+            company_name,
+            resolved_icon,
+            shortcuts=shortcuts,
+            path_task=path_task,
         )
 
         argv = self._build_argv(
@@ -191,7 +209,13 @@ class InnoSetupInstaller(BaseInstaller):
     # ////////////////////////////////////////////////
 
     def _resolve_iss_path(
-        self, app_name: str, company_name: str, icon: str
+        self,
+        app_name: str,
+        company_name: str,
+        icon: str,
+        *,
+        shortcuts: Sequence[tuple[str, str]] = (),
+        path_task: bool = False,
     ) -> tuple[Path, str | None]:
         """Return the .iss path to compile, and its temp dir if ephemeral.
 
@@ -222,6 +246,8 @@ class InnoSetupInstaller(BaseInstaller):
             company_name=company_name,
             icon=icon,
             standalone=False,
+            shortcuts=shortcuts,
+            path_task=path_task,
         )
         tmp_dir = tempfile.mkdtemp()
         iss_path = Path(tmp_dir) / f"{app_name}.iss"

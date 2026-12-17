@@ -824,6 +824,7 @@ class EzCompiler:
         skip_installer: bool = False,
         skip_build: bool = False,
         required: bool = False,
+        targets: list[str] | None = None,
     ) -> None:
         """
         Run the build pipeline with visual progress tracking.
@@ -844,6 +845,9 @@ class EzCompiler:
                 from the existing build in ``output_folder``
             required: Mark the released version as mandatory (needs the TUF
                 release stage)
+            targets: In a project declaring targets, the ones to build (None:
+                all). A partial selection gives an incomplete bundle: the zip,
+                installer and release stages are then skipped.
 
         Raises:
             ConfigurationError: If project or logging is not initialized, the
@@ -865,9 +869,25 @@ class EzCompiler:
             raise ConfigurationError(_MSG_NOT_INITIALIZED)
 
         # Determine which optional stages to include
-        should_zip = not skip_zip
-        should_release = not skip_release and self._config.tuf_enabled
-        should_installer = not skip_installer and self._config.installer.enabled
+        partial = self._check_target_selection(targets, skip_build)
+        if partial and required:
+            raise ConfigurationError(
+                "required=True needs the release stage, which does not run "
+                "when only some targets are built."
+            )
+        if partial:
+            message = (
+                "Only some targets are built: the bundle is incomplete, so the "
+                "zip, installer and release stages are skipped."
+            )
+            self._printer.warning(message)
+            self._logger.warning(message)
+
+        should_zip = not skip_zip and not partial
+        should_release = not skip_release and self._config.tuf_enabled and not partial
+        should_installer = (
+            not skip_installer and self._config.installer.enabled and not partial
+        )
 
         if required and not should_release:
             raise ConfigurationError(
@@ -913,7 +933,10 @@ class EzCompiler:
             else:
                 steps.append(("version", lambda: self._version_step(dlp)))
                 steps.append(
-                    ("compile", lambda: self._compile_step(dlp, console, compiler))
+                    (
+                        "compile",
+                        lambda: self._compile_step(dlp, console, compiler, targets),
+                    )
                 )
             if should_zip:
                 steps.append(("zip", lambda: self._zip_step(dlp)))
@@ -954,17 +977,56 @@ class EzCompiler:
         self._logger.info(f"Reusing existing build in {config.output_folder}")
         dlp.complete_layer("compile")
 
+    def _check_target_selection(
+        self, targets: list[str] | None, skip_build: bool
+    ) -> bool:
+        """Validate ``targets`` and tell whether the selection is partial.
+
+        Raises:
+            ConfigurationError: If a target is unknown, the project has no
+                targets, or a selection is combined with ``skip_build``
+        """
+        if not targets:
+            return False
+        config = cast("CompilerConfig", self._config)
+        selected = config.select_targets(targets)
+        if skip_build:
+            raise ConfigurationError(
+                "skip_build reuses the whole bundle: it cannot be combined "
+                "with a target selection."
+            )
+        return len(selected) < len(config.targets)
+
     def _version_step(self, dlp: Any) -> None:
-        """Generate the version file from the project configuration."""
+        """Generate the version file(s) from the project configuration.
+
+        A project declaring targets gets one file per target, since the
+        original file name differs from one executable to the next.
+        """
         config = cast("CompilerConfig", self._config)
         dlp.update_layer("version", 0, "Processing template...")
-        self._template_service.generate_version_file(
-            config.to_dict(), Path(config.version_filename)
-        )
+        if config.targets:
+            for name in config.targets:
+                target_config = config.for_target(name)
+                self._template_service.generate_version_file(
+                    target_config.to_dict(),
+                    Path(target_config.version_filename),
+                    exe_name=target_config.executable_name,
+                )
+        else:
+            self._template_service.generate_version_file(
+                config.to_dict(), Path(config.version_filename)
+            )
         self._logger.info(_MSG_VERSION_OK)
         dlp.complete_layer("version")
 
-    def _compile_step(self, dlp: Any, console: bool, compiler: str | None) -> None:
+    def _compile_step(
+        self,
+        dlp: Any,
+        console: bool,
+        compiler: str | None,
+        targets: list[str] | None = None,
+    ) -> None:
         """Compile the project."""
         dlp.update_layer("compile", 0, "Initializing compiler...")
         self._compiler_service, self._compilation_result = (
@@ -972,6 +1034,7 @@ class EzCompiler:
                 config=cast("CompilerConfig", self._config),
                 console=console,
                 compiler=compiler,
+                targets=targets,
             )
         )
         self._logger.info(_MSG_COMPILED_OK)

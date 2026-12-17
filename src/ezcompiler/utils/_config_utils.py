@@ -43,6 +43,24 @@ from ._file_utils import FileUtils
 from .validators import validate_string_length
 
 # ///////////////////////////////////////////////////////////////
+# CONSTANTS
+# ///////////////////////////////////////////////////////////////
+
+# Sections merged key by key when two config layers both define them.
+_NESTED_SECTIONS = frozenset(
+    {
+        "compilation",
+        "upload",
+        "advanced",
+        "release",
+        "installer",
+        "pyinstaller",
+        "cx_freeze",
+        "nuitka",
+    }
+)
+
+# ///////////////////////////////////////////////////////////////
 # CLASSES
 # ///////////////////////////////////////////////////////////////
 
@@ -365,9 +383,11 @@ class ConfigUtils:
         Merge two configuration dictionaries.
 
         Override replaces base values. For known nested sections
-        (compilation, upload, advanced, release, installer), keys are merged
-        within the section. All other values (including include_files, lists)
-        are replaced entirely.
+        (compilation, upload, advanced, release, installer and the
+        per-compiler sections pyinstaller, cx_freeze, nuitka), keys are
+        merged within the section. ``targets`` is merged target by target,
+        each target with the same rules. All other values (including
+        include_files, lists) are replaced entirely.
 
         Args:
             base: Base configuration dictionary
@@ -377,16 +397,21 @@ class ConfigUtils:
             dict[str, Any]: Merged configuration dictionary
         """
         result = base.copy()
-        nested_sections = {"compilation", "upload", "advanced", "release", "installer"}
 
         for key, value in override.items():
-            if (
-                key in nested_sections
-                and key in result
-                and isinstance(result[key], dict)
-                and isinstance(value, dict)
-            ):
-                result[key] = {**result[key], **value}
+            current = result.get(key)
+            if not (isinstance(current, dict) and isinstance(value, dict)):
+                result[key] = value
+            elif key == "targets":
+                merged_targets = dict(current)
+                for name, target in value.items():
+                    previous = merged_targets.get(name)
+                    if isinstance(previous, dict) and isinstance(target, dict):
+                        target = ConfigUtils.merge_config_dicts(previous, target)
+                    merged_targets[name] = target
+                result[key] = merged_targets
+            elif key in _NESTED_SECTIONS:
+                result[key] = {**current, **value}
             else:
                 result[key] = value
 
