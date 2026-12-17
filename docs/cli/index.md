@@ -28,7 +28,7 @@ Running `ezcompiler` without arguments displays the help, just like `ezcompiler 
 | `init`              | Create a configuration file in the given format (`yaml`, `json`, `pyproject`) |
 | `compile`           | Compile the project (version → compile → zip)                                 |
 | `targets`           | List the build targets as resolved from the configuration                     |
-| `docs`              | Open the online documentation in the default browser                          |
+| `docs`              | Open documentation for the installed package version                          |
 | `generate config`   | Generate a configuration file                                                 |
 | `generate build`    | Generate a `build.py` script from a configuration file                        |
 | `generate iss`      | Generate an editable Inno Setup script from the configuration                 |
@@ -46,8 +46,10 @@ Running `ezcompiler` without arguments displays the help, just like `ezcompiler 
 
 ### `docs`
 
-Run `ezcompiler docs` to open the [online documentation](https://neuraaak.github.io/ezcompiler/)
-in your default browser. If no browser can be opened, the command prints the URL.
+`ezcompiler docs` opens `https://neuraaak.github.io/ezcompiler/<version>/`,
+using the installed package version. If no browser is available, it prints the
+same URL. The matching docs must already be published; there is no fallback to
+`latest` or `unreleased`.
 
 ### `init`
 

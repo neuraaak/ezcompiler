@@ -451,8 +451,8 @@ def _main(
 
 @main.command("docs")
 def docs_command() -> None:
-    """Open the documentation in the default browser."""
-    url = "https://neuraaak.github.io/ezcompiler/"
+    """Open documentation for the installed version in the default browser."""
+    url = f"https://neuraaak.github.io/ezcompiler/{__version__}/"
     try:
         opened = webbrowser.open(url, new=2)
     except (OSError, RuntimeError, webbrowser.Error) as e:
