@@ -25,6 +25,10 @@ output_folder = "dist/MyApp"
 icon = "assets/app.ico"
 packages = ["myapp"]
 
+[tool.ezcompiler.include_files]   # required, as in any project
+files = []
+folders = []
+
 [tool.ezcompiler.compilation]
 compiler = "PyInstaller"
 console = false
