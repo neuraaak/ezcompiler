@@ -738,8 +738,8 @@ requires-dist = [
     { name = "cx-freeze", marker = "extra == 'all-compilers'", specifier = ">=8.0,<9" },
     { name = "cx-freeze", marker = "extra == 'cx-freeze'", specifier = ">=8.0,<9" },
     { name = "ezplog", specifier = ">=2.5.0,<3" },
-    { name = "eztuf", marker = "extra == 'eztuf'", specifier = ">=0.2.1,<0.3" },
-    { name = "eztuf", marker = "extra == 'tufup'", specifier = ">=0.2.1,<0.3" },
+    { name = "eztuf", marker = "extra == 'eztuf'", specifier = ">=0.3.0,<0.4" },
+    { name = "eztuf", marker = "extra == 'tufup'", specifier = ">=0.3.0,<0.4" },
     { name = "jinja2", specifier = ">=3.1.6,<4" },
     { name = "nuitka", marker = "extra == 'all-compilers'", specifier = ">=4.0,<5" },
     { name = "nuitka", marker = "extra == 'nuitka'", specifier = ">=4.0,<5" },
@@ -812,7 +812,7 @@ wheels = [
 
 [[package]]
 name = "eztuf"
-version = "0.2.1"
+version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bsdiff4" },
@@ -821,9 +821,9 @@ dependencies = [
     { name = "tuf" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/82/6d/94340f368bf738d7bcf9eac26a7b01f151767c38ec96d89fd82dad099296/eztuf-0.2.1.tar.gz", hash = "sha256:2b7d368c6f5f947fff16cd11a3076c2ba544bd430d32c34ee393c200a11eaeb1", size = 6674963, upload-time = "2026-12-16T17:49:11.091Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/60/30/b3240bb6cd63ec73e7eda9262af169cabbe63aaf126410477d0b78fe087f/eztuf-0.3.0.tar.gz", hash = "sha256:6de6dc2816fdfbcef08b30b49b45ffbbee0916923379b9362e1c570e7b7c638c", size = 6552563, upload-time = "2026-12-17T14:29:42.511Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6c/fd/e2e1a5152d7e484071f605e831e9fb4846f1afd31317dc659d5acf74bc40/eztuf-0.2.1-py3-none-any.whl", hash = "sha256:9ae945a477f05df460c5f3947b41fb077090601f3a52f1cf9c59ecd127d52e66", size = 6570508, upload-time = "2026-12-16T17:49:09.072Z" },
+    { url = "https://files.pythonhosted.org/packages/30/c3/779c6b03522dccda880f42f70138e64844a23935a66b62ba6a4f41105e67/eztuf-0.3.0-py3-none-any.whl", hash = "sha256:ce9762b340945118800107a3f105d7160b268a3769a76ac8411d0ac8acfa9d90", size = 6450632, upload-time = "2026-12-17T14:29:40.818Z" },
 ]
 
 [[package]]

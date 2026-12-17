@@ -240,3 +240,57 @@ def test_settings_should_carry_the_configured_appearance(tmp_path: Path) -> None
     text = (out / "settings.py").read_text("utf-8")
     assert 'GUI_THEME = "light"' in text
     assert 'GUI_ACCENT = "1E90FF"' in text
+
+
+def _load_generated_update(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Generate a GUI-enabled client and import its update.py."""
+    import importlib.util
+
+    meta = tmp_path / "repo" / "metadata"
+    meta.mkdir(parents=True)
+    (meta / "root.json").write_text("{}", encoding="utf-8")
+    cfg = _config(
+        tmp_path,
+        tuf_enabled=True,
+        tuf_repo_dir=tmp_path / "repo",
+        repo_destination="disk",
+        repo_endpoint=str(tmp_path / "served"),
+        tuf_updater_gui=True,
+    )
+    out = tmp_path / "updater"
+    UpdaterService.generate(cfg, out)
+    monkeypatch.syspath_prepend(str(out))
+    monkeypatch.delitem(sys.modules, "settings", raising=False)
+    spec = importlib.util.spec_from_file_location("generated_update", out / "update.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.delitem(sys.modules, "settings", raising=False)
+    return module
+
+
+@pytest.mark.parametrize("frozen", [False, True])
+def test_gui_install_should_pass_the_restart_command_only_when_frozen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, frozen: bool
+) -> None:
+    # eztuf >= 0.3 restarts automatically when given an argv list, and ends
+    # on "Fermer" without one: a plain interpreter must not be relaunched.
+    update = _load_generated_update(tmp_path, monkeypatch)
+    calls: list[dict[str, Any]] = []
+    client = types.SimpleNamespace(
+        download_and_apply_update=lambda **kwargs: calls.append(kwargs)
+    )
+    monkeypatch.setattr(update, "_make_client", lambda: client)
+    monkeypatch.setattr(
+        update,
+        "_refresh_and_check",
+        lambda _client, _pre: types.SimpleNamespace(version="2.0.0"),
+    )
+    monkeypatch.setattr(sys, "frozen", frozen, raising=False)
+
+    assert update.check_and_apply(skip_confirmation=True) is True
+
+    assert len(calls) == 1
+    assert calls[0]["gui"] is True
+    expected = [sys.executable] if frozen else None
+    assert calls[0]["restart_command"] == expected

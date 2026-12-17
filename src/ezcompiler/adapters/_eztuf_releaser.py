@@ -12,7 +12,7 @@ never requires the optional extra. This adapter only builds/signs the LOCAL
 repository tree; publishing it to a remote target is delegated to the existing
 uploaders by ``ReleaseService``.
 
-API pinned on eztuf 0.2 (the tufup fork ported to python-tuf 7). eztuf keeps
+API pinned on eztuf 0.3 (the tufup fork ported to python-tuf 7). eztuf keeps
 tufup's on-disk layout, so repositories built by ezcompiler 4.x stay valid;
 only their key files need a one-time ``ezcompiler tuf migrate-keys``.
 """
