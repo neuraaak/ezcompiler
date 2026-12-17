@@ -10,6 +10,10 @@ Full symbol listings generated from source docstrings via mkdocstrings.
 
 ::: ezcompiler.CompilerConfig
 
+## TargetConfig
+
+::: ezcompiler.TargetConfig
+
 ## Ports
 
 ::: ezcompiler.CompilerPort
