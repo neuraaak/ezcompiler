@@ -266,7 +266,8 @@ def _load_generated_update(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.syspath_prepend(str(out))
     monkeypatch.delitem(sys.modules, "settings", raising=False)
     spec = importlib.util.spec_from_file_location("generated_update", out / "update.py")
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     monkeypatch.delitem(sys.modules, "settings", raising=False)
