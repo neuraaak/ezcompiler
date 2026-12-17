@@ -49,6 +49,7 @@ def test_should_preserve_traceback_when_command_logs_configuration_error(
 
 @pytest.mark.parametrize("opened", [True, False])
 def test_should_open_documentation_when_docs_is_invoked(monkeypatch, opened) -> None:
+    monkeypatch.setattr("ezplog.Ezpl", lambda: None)
     calls = []
 
     def open_browser(url, *, new):
@@ -59,7 +60,7 @@ def test_should_open_documentation_when_docs_is_invoked(monkeypatch, opened) -> 
         "ezcompiler.interfaces.cli_interface.webbrowser.open", open_browser
     )
     result = CliRunner().invoke(main, ["docs"])
-    url = "https://neuraaak.github.io/ezcompiler/"
+    url = f"https://neuraaak.github.io/ezcompiler/{__version__}/"
     assert result.exit_code == 0
     assert calls == [(url, 2)]
     assert result.output.strip() == (f"Opened documentation: {url}" if opened else url)
@@ -67,6 +68,8 @@ def test_should_open_documentation_when_docs_is_invoked(monkeypatch, opened) -> 
 
 @pytest.mark.parametrize("error", [OSError, RuntimeError, webbrowser.Error])
 def test_should_report_error_when_documentation_browser_fails(monkeypatch, error):
+    monkeypatch.setattr("ezplog.Ezpl", lambda: None)
+
     def open_browser(*_args, **_kwargs):
         raise error("Browser unavailable")
 
