@@ -293,6 +293,16 @@ def _targets_from_option(values: list[str] | None) -> dict[str, dict[str, Any]]:
     return targets
 
 
+def _without_main_file_line(content: str) -> str:
+    """Drop a generated template's root main_file line: targets replace it."""
+    kept = (
+        line
+        for line in content.splitlines()
+        if not line.lstrip().startswith(("main_file:", '"main_file":'))
+    )
+    return "\n".join(kept) + "\n"
+
+
 def _write_generated_config(
     config_dict: dict[str, Any],
     output_path: Path,
@@ -338,25 +348,18 @@ def _write_generated_config(
             _YAML_CONFIG_FILENAME if output_format == "yaml" else _JSON_CONFIG_FILENAME
         )
         target = output_path / filename
+        extra = {"installer": config_dict["installer"]}
         if targets:
-            # Drop the template's root main_file line: targets replace it.
-            content = "\n".join(
-                line
-                for line in content.splitlines()
-                if not line.lstrip().startswith(("main_file:", '"main_file":'))
-            )
-            content += "\n"
+            content = _without_main_file_line(content)
+            extra["targets"] = targets
         if output_format == "json":
             # Extend the existing template without changing its other fields.
             content = content.rstrip().removesuffix("}").rstrip()
-            content += ',\n  "installer": ' + json.dumps(config_dict["installer"])
-            if targets:
-                content += ',\n  "targets": ' + json.dumps(targets)
+            for key, value in extra.items():
+                content += f',\n  "{key}": ' + json.dumps(value)
             content += "\n}\n"
         else:
-            content += "\n" + yaml.safe_dump({"installer": config_dict["installer"]})
-            if targets:
-                content += yaml.safe_dump({"targets": targets}, sort_keys=False)
+            content += "\n" + yaml.safe_dump(extra, sort_keys=False)
     target.write_text(content, encoding="utf-8")
     return target
 

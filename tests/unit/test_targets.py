@@ -99,7 +99,8 @@ def test_should_resolve_primary_exe_names_and_console() -> None:
 
     gui, cli = config.targets["gui"], config.targets["cli"]
     assert list(config.targets) == ["gui", "cli"]
-    assert gui.primary and not cli.primary
+    assert gui.primary
+    assert not cli.primary
     assert gui.exe_name == "MyApp"
     assert cli.exe_name == "MyApp-cli"
     # gui inherits the project's console=False, cli sets its own.
@@ -437,8 +438,10 @@ def test_should_refuse_a_selection_without_targets() -> None:
         compiler="PyInstaller",
     )
 
+    service = CompilerService(config)
+
     with pytest.raises(ConfigurationError, match="declares no targets"):
-        CompilerService(config).compile(targets=["gui"])
+        service.compile(targets=["gui"])
 
 
 @pytest.mark.usefixtures("fake_compiler")
@@ -453,8 +456,10 @@ def test_should_stop_on_a_merge_conflict_and_keep_staging(
 
     monkeypatch.setattr(_FakeCompiler, "compile", _compile)
 
+    service = CompilerService(_config())
+
     with pytest.raises(CompilationError, match=r"_internal.python\.dll \(gui / cli\)"):
-        CompilerService(_config()).compile(compiler="PyInstaller")
+        service.compile(compiler="PyInstaller")
 
     assert (project / "dist" / ".ezcompiler-staging" / "cli").is_dir()
     assert not (project / "dist" / "MyApp" / "MyApp.exe").exists()
@@ -563,8 +568,10 @@ def test_cx_freeze_should_refuse_per_target_build_options(
         },
     )
 
+    service = CompilerService(config)
+
     with pytest.raises(CompilationError, match="same for all"):
-        CompilerService(config).compile(compiler="Cx_Freeze")
+        service.compile(compiler="Cx_Freeze")
     assert captured_setup == []
 
 

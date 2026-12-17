@@ -32,6 +32,12 @@ from ..shared.exceptions.utils import (
 from ..utils._config_utils import ConfigUtils
 
 # ///////////////////////////////////////////////////////////////
+# CONSTANTS
+# ///////////////////////////////////////////////////////////////
+
+_TOML_SUFFIX = ".toml"
+
+# ///////////////////////////////////////////////////////////////
 # CLASSES
 # ///////////////////////////////////////////////////////////////
 
@@ -262,7 +268,7 @@ class ConfigService:
         if path is None:
             # Auto-discover (YAML/JSON only, pyproject already handled)
             discovered = ConfigUtils.discover_config_file(search_dir)
-            if discovered and discovered.suffix.lower() != ".toml":
+            if discovered and discovered.suffix.lower() != _TOML_SUFFIX:
                 path = discovered
         if path is None:
             return merged
@@ -323,7 +329,7 @@ class ConfigService:
                 content = ConfigUtils.load_yaml_config(path)
             elif suffix == ".json":
                 content = ConfigUtils.load_json_config(path)
-            elif suffix == ".toml":
+            elif suffix == _TOML_SUFFIX:
                 content = ConfigUtils.load_toml_config(path)
             else:
                 raise ConfigurationError(
@@ -360,7 +366,7 @@ class ConfigService:
             return ConfigUtils.load_yaml_config(path)
         if suffix == ".json":
             return ConfigUtils.load_json_config(path)
-        if suffix == ".toml":
+        if suffix == _TOML_SUFFIX:
             toml_data = ConfigUtils.load_toml_config(path)
             return ConfigUtils.extract_pyproject_config(toml_data)
         raise ConfigurationError(f"Unsupported config file format: {suffix}")

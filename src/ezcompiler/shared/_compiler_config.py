@@ -324,48 +324,12 @@ class CompilerConfig:
         if not isinstance(self.targets, dict):
             raise ConfigurationError("targets must be a mapping of name -> target")
 
-        targets = list(self.targets.values())
-        primaries = [t.name for t in targets if t.primary]
-        if len(targets) == 1:
-            primary_name = targets[0].name
-        elif len(primaries) == 1:
-            primary_name = primaries[0]
-        elif not primaries:
-            raise ConfigurationError(
-                f"Several targets ({', '.join(self.targets)}) and none is "
-                "primary: set 'primary = true' on the main executable."
-            )
-        else:
-            raise ConfigurationError(
-                f"Only one target can be primary, got: {', '.join(primaries)}."
-            )
-
+        primary_name = self._primary_target_name()
         resolved: dict[str, TargetConfig] = {}
         seen_exes: dict[str, str] = {}
-        for target in targets:
-            is_primary = target.name == primary_name
-            exe_name = target.exe_name or (
-                self.project_name
-                if is_primary
-                else f"{self.project_name}-{target.name}"
-            )
-            # Windows file names are case-insensitive.
-            key = exe_name.lower()
-            if key in seen_exes:
-                raise ConfigurationError(
-                    f"Targets '{seen_exes[key]}' and '{target.name}' both "
-                    f"produce '{exe_name}': set a distinct 'exe_name'."
-                )
-            seen_exes[key] = target.name
-            if not Path(target.main_file).exists():
-                raise ConfigurationError(
-                    f"Target '{target.name}': main file not found: {target.main_file}"
-                )
-            resolved[target.name] = dataclasses.replace(
-                target,
-                exe_name=exe_name,
-                primary=is_primary,
-                console=self.console if target.console is None else target.console,
+        for target in self.targets.values():
+            resolved[target.name] = self._resolve_target(
+                target, target.name == primary_name, seen_exes
             )
         self.targets = resolved
 
@@ -376,6 +340,65 @@ class CompilerConfig:
                 f"({primary_main}). With targets, declare main_file in each target."
             )
         self.main_file = primary_main
+
+    def _primary_target_name(self) -> str:
+        """Name of the primary target (implicit when there is only one).
+
+        Raises:
+            ConfigurationError: If several targets exist and not exactly one
+                is primary
+        """
+        if len(self.targets) == 1:
+            return next(iter(self.targets))
+        primaries = [t.name for t in self.targets.values() if t.primary]
+        if len(primaries) == 1:
+            return primaries[0]
+        if not primaries:
+            raise ConfigurationError(
+                f"Several targets ({', '.join(self.targets)}) and none is "
+                "primary: set 'primary = true' on the main executable."
+            )
+        raise ConfigurationError(
+            f"Only one target can be primary, got: {', '.join(primaries)}."
+        )
+
+    def _resolve_target(
+        self, target: TargetConfig, is_primary: bool, seen_exes: dict[str, str]
+    ) -> TargetConfig:
+        """Fill in a target's executable name, primary flag and console mode.
+
+        Args:
+            target: Target as parsed
+            is_primary: Whether it is the primary target
+            seen_exes: Executable names already taken (lowercase -> target),
+                updated in place
+
+        Raises:
+            ConfigurationError: If the executable name is taken or the main
+                file is missing
+        """
+        default_exe = (
+            self.project_name if is_primary else f"{self.project_name}-{target.name}"
+        )
+        exe_name = target.exe_name or default_exe
+        # Windows file names are case-insensitive.
+        key = exe_name.lower()
+        if key in seen_exes:
+            raise ConfigurationError(
+                f"Targets '{seen_exes[key]}' and '{target.name}' both "
+                f"produce '{exe_name}': set a distinct 'exe_name'."
+            )
+        seen_exes[key] = target.name
+        if not Path(target.main_file).exists():
+            raise ConfigurationError(
+                f"Target '{target.name}': main file not found: {target.main_file}"
+            )
+        return dataclasses.replace(
+            target,
+            exe_name=exe_name,
+            primary=is_primary,
+            console=self.console if target.console is None else target.console,
+        )
 
     def _validate_updater_gui(self) -> None:
         """
@@ -724,7 +747,7 @@ class CompilerConfig:
         def _pick(value: list[str] | None, base: list[str]) -> list[str]:
             return list(base) if value is None else list(value)
 
-        return dataclasses.replace(
+        derived: CompilerConfig = dataclasses.replace(
             self,
             main_file=target.main_file,
             exe_name=target.exe_name,
@@ -741,6 +764,7 @@ class CompilerConfig:
             version_filename=self.target_version_filename(name),
             targets={},
         )
+        return derived
 
     # ////////////////////////////////////////////////
     # RELEASE HELPER PROPERTIES
@@ -1015,9 +1039,7 @@ class CompilerConfig:
                 "Check your config file for typos or removed keys."
             )
 
-        if targets:
-            config_copy["targets"] = targets
-            config_copy["main_file"] = ""
+        config_copy["targets"] = targets
         return cls(**config_copy)
 
     @staticmethod
@@ -1042,7 +1064,8 @@ class CompilerConfig:
                 "'main_file' and 'targets' are both set. With targets, move "
                 "main_file into each target."
             )
-        config.pop("main_file", None)
+        # The primary target provides it (see _resolve_targets).
+        config["main_file"] = ""
         return {
             name: TargetConfig.from_dict(name, value) for name, value in raw.items()
         }

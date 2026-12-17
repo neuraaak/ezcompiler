@@ -869,24 +869,13 @@ class EzCompiler:
             raise ConfigurationError(_MSG_NOT_INITIALIZED)
 
         # Determine which optional stages to include
+        # A partial target selection is an incomplete bundle: nothing of it
+        # may be packaged or released (required=True then fails below).
         partial = self._check_target_selection(targets, skip_build)
-        if partial and required:
-            raise ConfigurationError(
-                "required=True needs the release stage, which does not run "
-                "when only some targets are built."
-            )
-        if partial:
-            message = (
-                "Only some targets are built: the bundle is incomplete, so the "
-                "zip, installer and release stages are skipped."
-            )
-            self._printer.warning(message)
-            self._logger.warning(message)
-
-        should_zip = not skip_zip and not partial
-        should_release = not skip_release and self._config.tuf_enabled and not partial
+        should_zip = not (skip_zip or partial)
+        should_release = not (skip_release or partial) and self._config.tuf_enabled
         should_installer = (
-            not skip_installer and self._config.installer.enabled and not partial
+            not (skip_installer or partial) and self._config.installer.enabled
         )
 
         if required and not should_release:
@@ -982,6 +971,8 @@ class EzCompiler:
     ) -> bool:
         """Validate ``targets`` and tell whether the selection is partial.
 
+        A partial selection is reported with a warning.
+
         Raises:
             ConfigurationError: If a target is unknown, the project has no
                 targets, or a selection is combined with ``skip_build``
@@ -995,7 +986,15 @@ class EzCompiler:
                 "skip_build reuses the whole bundle: it cannot be combined "
                 "with a target selection."
             )
-        return len(selected) < len(config.targets)
+        if len(selected) == len(config.targets):
+            return False
+        message = (
+            "Only some targets are built: the bundle is incomplete, so the "
+            "zip, installer and release stages are skipped."
+        )
+        self._printer.warning(message)
+        self._logger.warning(message)
+        return True
 
     def _version_step(self, dlp: Any) -> None:
         """Generate the version file(s) from the project configuration.
