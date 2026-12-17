@@ -246,6 +246,10 @@ def _load_generated_update(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Generate a GUI-enabled client and import its update.py."""
     import importlib.util
 
+    # update.py imports eztuf at module level: skip without the extra, as
+    # the other eztuf tests do (CI's EZCOMPILER_REQUIRE_EXTRAS still fails).
+    pytest.importorskip("eztuf")
+
     meta = tmp_path / "repo" / "metadata"
     meta.mkdir(parents=True)
     (meta / "root.json").write_text("{}", encoding="utf-8")
