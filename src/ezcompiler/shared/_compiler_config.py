@@ -17,6 +17,7 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
+import copy
 import dataclasses
 import math
 import re
@@ -393,7 +394,7 @@ class CompilerConfig:
             raise ConfigurationError(
                 f"Target '{target.name}': main file not found: {target.main_file}"
             )
-        return dataclasses.replace(
+        return copy.replace(
             target,
             exe_name=exe_name,
             primary=is_primary,
@@ -747,7 +748,7 @@ class CompilerConfig:
         def _pick(value: list[str] | None, base: list[str]) -> list[str]:
             return list(base) if value is None else list(value)
 
-        derived: CompilerConfig = dataclasses.replace(
+        return copy.replace(
             self,
             main_file=target.main_file,
             exe_name=target.exe_name,
@@ -764,7 +765,6 @@ class CompilerConfig:
             version_filename=self.target_version_filename(name),
             targets={},
         )
-        return derived
 
     # ////////////////////////////////////////////////
     # RELEASE HELPER PROPERTIES

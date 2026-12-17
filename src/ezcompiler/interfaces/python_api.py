@@ -872,10 +872,10 @@ class EzCompiler:
         # A partial target selection is an incomplete bundle: nothing of it
         # may be packaged or released (required=True then fails below).
         partial = self._check_target_selection(targets, skip_build)
-        should_zip = not (skip_zip or partial)
-        should_release = not (skip_release or partial) and self._config.tuf_enabled
-        should_installer = (
-            not (skip_installer or partial) and self._config.installer.enabled
+        should_zip, should_installer, should_release = self._stages_to_run(
+            skip_zip=skip_zip or partial,
+            skip_installer=skip_installer or partial,
+            skip_release=skip_release or partial,
         )
 
         if required and not should_release:
@@ -965,6 +965,17 @@ class EzCompiler:
         )
         self._logger.info(f"Reusing existing build in {config.output_folder}")
         dlp.complete_layer("compile")
+
+    def _stages_to_run(
+        self, *, skip_zip: bool, skip_installer: bool, skip_release: bool
+    ) -> tuple[bool, bool, bool]:
+        """Which optional stages run: ``(zip, installer, release)``."""
+        config = cast("CompilerConfig", self._config)
+        return (
+            not skip_zip,
+            not skip_installer and config.installer.enabled,
+            not skip_release and config.tuf_enabled,
+        )
 
     def _check_target_selection(
         self, targets: list[str] | None, skip_build: bool

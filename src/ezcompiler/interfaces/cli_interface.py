@@ -303,6 +303,62 @@ def _without_main_file_line(content: str) -> str:
     return "\n".join(kept) + "\n"
 
 
+def _generated_pyproject(
+    config_dict: dict[str, Any],
+    target: Path,
+    targets: dict[str, dict[str, Any]] | None,
+) -> str:
+    """Write the [tool.ezcompiler] tables into ``target``; return its content."""
+    generated = dict(config_dict)
+    generated.pop("installer")
+    if targets:
+        generated.pop("main_file", None)
+        generated["targets"] = targets
+    compiler_name = generated["compilation"].get("compiler") or "PyInstaller"
+    generated["compilation"]["compiler"] = compiler_name
+    compiler_key = COMPILER_SECTION_KEYS[compiler_name]
+    compiler_options = dict(generated.get(compiler_key, {}))
+    for option in ("optimize", "strip"):
+        compiler_options.setdefault(option, generated.pop(option))
+    generated[compiler_key] = compiler_options
+    _create_or_update_pyproject(target, generated)
+    installer_block = tomli_w.dumps(
+        {"tool": {"ezcompiler": {"installer": config_dict["installer"]}}}
+    )
+    content = target.read_text(encoding="utf-8") + "\n" + installer_block
+    content += (
+        "# per_user = true                    # installs into %LOCALAPPDATA% "
+        "(required for eztuf auto-update)\n"
+        '# iss_path = "installer/MyApp.iss"   # script produced by '
+        "`ezcompiler generate iss`\n"
+        "# Full option set: `ezcompiler generate iss --help` and "
+        "docs/guides/windows-installer.md\n"
+    )
+    return content
+
+
+def _generated_config_file(
+    config_dict: dict[str, Any],
+    output_format: str,
+    targets: dict[str, dict[str, Any]] | None,
+) -> str:
+    """Render the YAML or JSON configuration, installer and targets included."""
+    content = _get_template_service().process_config_template(
+        output_format, config_dict
+    )
+    extra = {"installer": config_dict["installer"]}
+    if targets:
+        content = _without_main_file_line(content)
+        extra["targets"] = targets
+    if output_format == "json":
+        # Extend the existing template without changing its other fields.
+        content = content.rstrip().removesuffix("}").rstrip()
+        for key, value in extra.items():
+            content += f',\n  "{key}": ' + json.dumps(value)
+        return content + "\n}\n"
+    return content + "\n" + yaml.safe_dump(extra, sort_keys=False)
+
+
 def _write_generated_config(
     config_dict: dict[str, Any],
     output_path: Path,
@@ -314,52 +370,15 @@ def _write_generated_config(
     With ``targets``, the root ``main_file`` gives way to a ``targets``
     table: a configuration cannot declare both.
     """
-    template_service = _get_template_service()
     if output_format == "pyproject":
-        generated = dict(config_dict)
-        generated.pop("installer")
-        if targets:
-            generated.pop("main_file", None)
-            generated["targets"] = targets
-        compiler_name = generated["compilation"].get("compiler") or "PyInstaller"
-        generated["compilation"]["compiler"] = compiler_name
-        compiler_key = COMPILER_SECTION_KEYS[compiler_name]
-        compiler_options = dict(generated.get(compiler_key, {}))
-        for option in ("optimize", "strip"):
-            compiler_options.setdefault(option, generated.pop(option))
-        generated[compiler_key] = compiler_options
         target = output_path / "pyproject.toml"
-        _create_or_update_pyproject(target, generated)
-        installer_block = tomli_w.dumps(
-            {"tool": {"ezcompiler": {"installer": config_dict["installer"]}}}
-        )
-        content = target.read_text(encoding="utf-8") + "\n" + installer_block
-        content += (
-            "# per_user = true                    # installs into %LOCALAPPDATA% "
-            "(required for eztuf auto-update)\n"
-            '# iss_path = "installer/MyApp.iss"   # script produced by '
-            "`ezcompiler generate iss`\n"
-            "# Full option set: `ezcompiler generate iss --help` and "
-            "docs/guides/windows-installer.md\n"
-        )
+        content = _generated_pyproject(config_dict, target, targets)
     else:
-        content = template_service.process_config_template(output_format, config_dict)
         filename = (
             _YAML_CONFIG_FILENAME if output_format == "yaml" else _JSON_CONFIG_FILENAME
         )
         target = output_path / filename
-        extra = {"installer": config_dict["installer"]}
-        if targets:
-            content = _without_main_file_line(content)
-            extra["targets"] = targets
-        if output_format == "json":
-            # Extend the existing template without changing its other fields.
-            content = content.rstrip().removesuffix("}").rstrip()
-            for key, value in extra.items():
-                content += f',\n  "{key}": ' + json.dumps(value)
-            content += "\n}\n"
-        else:
-            content += "\n" + yaml.safe_dump(extra, sort_keys=False)
+        content = _generated_config_file(config_dict, output_format, targets)
     target.write_text(content, encoding="utf-8")
     return target
 
