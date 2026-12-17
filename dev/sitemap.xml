@@ -61,7 +61,13 @@
         <loc>https://neuraaak.github.io/ezcompiler/dev/guides/development/</loc>
       </url>
       <url>
-        <loc>https://neuraaak.github.io/ezcompiler/dev/guides/secure-updates-tufup/</loc>
+        <loc>https://neuraaak.github.io/ezcompiler/dev/guides/multiple-executables/</loc>
+      </url>
+      <url>
+        <loc>https://neuraaak.github.io/ezcompiler/dev/guides/secure-updates/</loc>
+      </url>
+      <url>
+        <loc>https://neuraaak.github.io/ezcompiler/dev/guides/upgrade-to-v5/</loc>
       </url>
       <url>
         <loc>https://neuraaak.github.io/ezcompiler/dev/guides/windows-installer/</loc>

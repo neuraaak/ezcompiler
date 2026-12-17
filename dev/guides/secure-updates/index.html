@@ -14,15 +14,15 @@
         <meta name="author" content="Neuraaak">
       
       
-        <link rel="canonical" href="https://neuraaak.github.io/ezcompiler/dev/guides/secure-updates-tufup/">
+        <link rel="canonical" href="https://neuraaak.github.io/ezcompiler/dev/guides/secure-updates/">
       
       
       
       
-        <link rel="prev" href="../development/">
+        <link rel="prev" href="../multiple-executables/">
       
       
-        <link rel="next" href="../windows-installer/">
+        <link rel="next" href="../upgrade-to-v5/">
       
       
         
@@ -33,7 +33,7 @@
     
     
       
-        <title>Secure updates with tufup - EzCompiler Documentation</title>
+        <title>Secure updates with eztuf - EzCompiler Documentation</title>
       
     
     
@@ -149,7 +149,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Secure updates with tufup
+              Secure updates with eztuf
             
           </span>
         </div>
@@ -266,6 +266,10 @@
       
         
           
+        
+      
+        
+      
         
       
         
@@ -580,6 +584,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -694,6 +702,33 @@
                   
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../multiple-executables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Several executables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
     
   
   
@@ -713,7 +748,7 @@
   <span class="md-ellipsis">
     
   
-  Secure updates with tufup
+  Secure updates with eztuf
 
     
   </span>
@@ -730,7 +765,7 @@
   <span class="md-ellipsis">
     
   
-  Secure updates with tufup
+  Secure updates with eztuf
 
     
   </span>
@@ -856,6 +891,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#install-through-the-gui-installer-experimental" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Install through the GUI installer (experimental)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#withdraw-a-broken-version" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -908,6 +954,33 @@
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrade-to-v5/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrade to ezcompiler 5
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1658,6 +1731,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#install-through-the-gui-installer-experimental" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Install through the GUI installer (experimental)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#withdraw-a-broken-version" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1762,6 +1846,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1793,17 +1881,22 @@
   
 
 
-<h1 id="how-to-set-up-secure-updates-with-tufup">How to set up secure updates with tufup<a class="headerlink" href="#how-to-set-up-secure-updates-with-tufup" title="Anchor link to this section">&para;</a></h1>
-<p>This guide explains how to integrate <strong>tufup</strong> (Trust Updates for Python) into your ezcompiler build pipeline to produce signed, TUF-compliant update repositories for your compiled applications.</p>
+<h1 id="how-to-set-up-secure-updates-with-eztuf">How to set up secure updates with eztuf<a class="headerlink" href="#how-to-set-up-secure-updates-with-eztuf" title="Anchor link to this section">&para;</a></h1>
+<p>This guide explains how to integrate <strong>eztuf</strong> (the <a href="https://github.com/dennisvang/tufup">tufup</a> fork built on python-tuf 7) into your ezcompiler build pipeline to produce signed, TUF-compliant update repositories for your compiled applications.</p>
 <blockquote>
 <p><strong>Scope.</strong> This guide covers the full loop: packaging a compiled bundle into a signed TUF tree, uploading it, <strong>and</strong> wiring the self-updating client into your app. For background on the pipeline design and publish layout, see <a href="../../concepts/about-release-pipeline/">Release pipeline</a>.</p>
 </blockquote>
 <hr />
 <h2 id="prerequisites">🔧 Prerequisites<a class="headerlink" href="#prerequisites" title="Anchor link to this section">&para;</a></h2>
 <p>Install the optional extra:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pip<span class="w"> </span>install<span class="w"> </span>ezcompiler<span class="o">[</span>tufup<span class="o">]</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pip<span class="w"> </span>install<span class="w"> </span>ezcompiler<span class="o">[</span>eztuf<span class="o">]</span>
 </span></code></pre></div>
-<p>tufup requires Python ≥ 3.13 and depends on <code>python-tuf</code> and <code>cryptography</code>.</p>
+<p>eztuf requires Python ≥ 3.13 and depends on <code>python-tuf</code> 7 and <code>securesystemslib</code> 1.</p>
+<div class="admonition note">
+<p class="admonition-title">Upgrading from ezcompiler 4.x</p>
+<p>Existing keystores use the tufup format: convert them once with
+<code>ezcompiler tuf migrate-keys</code>. See <a href="../upgrade-to-v5/">Upgrade to ezcompiler 5</a>.</p>
+</div>
 <hr />
 <h2 id="step-1-initialize-signing-keys-one-time-admin-operation">📝 Step 1 — Initialize signing keys (one-time admin operation)<a class="headerlink" href="#step-1-initialize-signing-keys-one-time-admin-operation" title="Anchor link to this section">&para;</a></h2>
 <blockquote>
@@ -1869,7 +1962,7 @@ control the distributable ZIP. An <code>*_endpoint</code> is required whenever i
 </span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>
 </span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Signed repository written to: </span><span class="si">{</span><span class="n">repository_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </span></code></pre></div>
-<p><code>release()</code> calls <code>tufup.repo.Repository.add_bundle()</code> + <code>publish_changes()</code> and returns the path to the local TUF repository (<code>tuf_repo_dir</code>).</p>
+<p><code>release()</code> calls <code>eztuf.repo.Repository.add_bundle()</code> + <code>publish_changes()</code> and returns the path to the local TUF repository (<code>tuf_repo_dir</code>).</p>
 <hr />
 <h2 id="step-4-build-via-the-pipeline-then-publish">📝 Step 4 — Build via the pipeline, then publish<a class="headerlink" href="#step-4-build-via-the-pipeline-then-publish" title="Anchor link to this section">&para;</a></h2>
 <p>The build pipeline runs the stages <code>version → compile → zip → installer → release</code>. When <code>tuf_enabled</code>
@@ -1953,7 +2046,7 @@ in v5: use the <code>ezcompiler publish</code> commands. The calls still work bu
 <tbody>
 <tr>
 <td style="text-align: left;"><code>update.py</code></td>
-<td style="text-align: left;">Client update logic — checks for and applies updates via tufup</td>
+<td style="text-align: left;">Client update logic — checks for and applies updates via eztuf</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>settings.py</code></td>
@@ -1977,7 +2070,7 @@ in v5: use the <code>ezcompiler publish</code> commands. The calls still work bu
 <h2 id="step-6-wire-the-updater-into-your-app">📝 Step 6 — Wire the updater into your app<a class="headerlink" href="#step-6-wire-the-updater-into-your-app" title="Anchor link to this section">&para;</a></h2>
 <p>Call <code>update.main()</code> at the very top of your app's entry point. It checks the
 repository once, and if a newer version is available it downloads and applies it,
-then exits so tufup can swap the files and relaunch. It never blocks startup: a
+then exits so eztuf can swap the files and relaunch. It never blocks startup: a
 failed check is reported and ignored.</p>
 <p>An unreachable repository is a failed check, never "up to date": the client
 probes <code>metadata/timestamp.json</code> first, and <code>get_latest_version()</code> and
@@ -2008,7 +2101,7 @@ Windows installer).</p>
 files are swapped, matching the existing macOS behavior.</p>
 <div class="admonition tip">
 <p class="admonition-title">Calling the updater from a GUI thread</p>
-<p><code>update.main()</code> and <code>check_and_apply()</code> assume the main thread: tufup's
+<p><code>update.main()</code> and <code>check_and_apply()</code> assume the main thread: eztuf's
 installer ends the process with <code>sys.exit(0)</code> once the swap script is
 launched, which only terminates the calling thread if called from
 elsewhere (e.g. a pywebview worker thread). Call <code>update.apply_and_quit()</code>
@@ -2032,15 +2125,15 @@ recompiling — an already-shipped executable keeps its original URL.</p>
 <h2 id="variations">⚙️ Variations<a class="headerlink" href="#variations" title="Anchor link to this section">&para;</a></h2>
 <p>The steps above cover the regular release loop. The cases below apply only under the stated condition.</p>
 <h3 id="metadata-expiration-on-irregularly-updated-projects">Metadata expiration on irregularly-updated projects<a class="headerlink" href="#metadata-expiration-on-irregularly-updated-projects" title="Anchor link to this section">&para;</a></h3>
-<p>TUF metadata carries an expiration date <strong>per role</strong>. tufup's defaults are short
+<p>TUF metadata carries an expiration date <strong>per role</strong>. eztuf's defaults are short
 for the online roles — <code>root=365</code>, <code>targets=7</code>, <code>snapshot=7</code>, <code>timestamp=1</code> (days).
 Once <code>timestamp</code>/<code>snapshot</code> expire, clients refuse to trust the repository <strong>even
 if no new version was published</strong>. For a project you release irregularly, that
 silently breaks updates between releases.</p>
-<p>Two native tufup mechanisms address this:</p>
+<p>Two native eztuf mechanisms address this:</p>
 <h4 id="1-longer-lifetimes-via-config">1. Longer lifetimes via config<a class="headerlink" href="#1-longer-lifetimes-via-config" title="Anchor link to this section">&para;</a></h4>
 <p>Set <code>tuf_expiration_days</code> to raise the per-role
-lifetime (unset roles fall back to tufup defaults). It is applied on <code>tuf init</code>
+lifetime (unset roles fall back to eztuf defaults). It is applied on <code>tuf init</code>
 and every release:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">config</span> <span class="o">=</span> <span class="n">CompilerConfig</span><span class="p">(</span>
 </span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>    <span class="o">...</span><span class="p">,</span>
@@ -2058,18 +2151,44 @@ without cutting a new release — run this periodically (e.g. a scheduled job):<
 </span></code></pre></div>
 <p>Both require the signing keys (<code>tuf init</code>). After a refresh, re-run
 <code>ezcompiler publish update</code> so the freshly-signed metadata reaches the clients.</p>
+<h3 id="install-through-the-gui-installer-experimental">Install through the GUI installer (experimental)<a class="headerlink" href="#install-through-the-gui-installer-experimental" title="Anchor link to this section">&para;</a></h3>
+<p>eztuf 0.3 ships a native installer for Windows x86_64. It confirms the update,
+waits for the application to exit, copies the files with a rollback on error,
+then restarts the application automatically after a 3-second countdown.
+Closing the window during the countdown skips the restart. Enable it in the
+<code>release</code> section:</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">[tool.ezcompiler.release]</span>
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="n">tuf_enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="n">tuf_updater_gui</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="n">tuf_updater_gui_theme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dark"</span><span class="w">      </span><span class="c1"># "light", "dark" or "system" (default)</span>
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="n">tuf_updater_gui_accent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"#1E90FF"</span><span class="w">  </span><span class="c1"># #RRGGBB, default "#6C63FF"</span>
+</span></code></pre></div>
+<p>The theme follows the OS setting with <code>system</code>. The accent colour is used for
+the progress bar and the other highlighted elements of the window. Both are
+checked when the configuration loads, against the values eztuf accepts, and
+written to the generated <code>settings.py</code> (<code>UPDATER_GUI</code>, <code>GUI_THEME</code>,
+<code>GUI_ACCENT</code>). The compilers embed <code>eztuf-updater-gui.exe</code> where eztuf looks for it inside the
+bundle; the build fails if the installed eztuf holds no such binary. Call
+<code>update.main()</code> or <code>check_and_apply()</code> from the main thread: the GUI cannot
+start from a worker thread, so <code>apply_and_quit()</code> keeps using the console
+installer.</p>
+<p>The automatic restart relaunches the compiled executable. When <code>update.py</code>
+runs from a plain Python interpreter (not frozen), no restart command is
+passed and the window ends with <strong>Fermer</strong> instead. If the copy fails and
+every original file is restored, the window offers to reopen the previous
+version.</p>
 <h3 id="withdraw-a-broken-version">Withdraw a broken version<a class="headerlink" href="#withdraw-a-broken-version" title="Anchor link to this section">&para;</a></h3>
 <p>When the latest published version turns out to be broken, withdraw it from the signed tree, then ship a mandatory fix:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>remove-latest<span class="w">           </span><span class="c1"># withdraw 1.2.3 from the local tree, re-sign</span>
-</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>update<span class="w">              </span><span class="c1"># republish the tree without 1.2.3</span>
-</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="c1"># set `version` to 1.2.4 in the config before building</span>
-</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>ezcompiler<span class="w"> </span>compile<span class="w"> </span>--required<span class="w">          </span><span class="c1"># build 1.2.4, mandatory</span>
-</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>update<span class="w">              </span><span class="c1"># clients on 1.2.3 move to 1.2.4</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>remove-latest<span class="w">           </span><span class="c1"># withdraw 1.2.3 from the local tree, re-sign</span>
+</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>update<span class="w">              </span><span class="c1"># republish the tree without 1.2.3</span>
+</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="c1"># set `version` to 1.2.4 in the config before building</span>
+</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>ezcompiler<span class="w"> </span>compile<span class="w"> </span>--required<span class="w">          </span><span class="c1"># build 1.2.4, mandatory</span>
+</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>update<span class="w">              </span><span class="c1"># clients on 1.2.3 move to 1.2.4</span>
 </span></code></pre></div>
 <p>Bump <code>version</code> in the config first: a build that keeps 1.2.3 is refused, because a new release must be above every withdrawn version.</p>
 <p><code>ezcompiler tuf status</code> shows the versions, their flags, the role expirations and the withdrawn versions before and after.</p>
 <p>Clients never downgrade: withdrawing stops the version from reaching clients that do not have it yet; clients that installed it leave it only through a higher version, which <code>--required</code> makes mandatory.</p>
-<p>The first release after a withdrawal ships <strong>without a patch</strong>: tufup would build it from the latest archive left in the tree (1.2.2), which clients on the withdrawn version do not have. Clients on 1.2.3 therefore download the full archive of 1.2.4; patches resume from the next release.</p>
+<p>The first release after a withdrawal ships <strong>without a patch</strong>: eztuf would build it from the latest archive left in the tree (1.2.2), which clients on the withdrawn version do not have. Clients on 1.2.3 therefore download the full archive of 1.2.4; patches resume from the next release.</p>
 <p>Only the latest version can be withdrawn. The archive and patch stay on the remote storage, unusable because no signed metadata references them.</p>
 <p><code>withdrawn.json</code> at the repository root records withdrawn versions; ezcompiler refuses to release a version that is not above them. It is published with the tree and ignored by clients. The rule also applies from the Python API (<code>EzCompiler.release(..., required=True)</code>, <code>run_pipeline(..., required=True)</code>).</p>
 <h3 id="error-handling">Error handling<a class="headerlink" href="#error-handling" title="Anchor link to this section">&para;</a></h3>
@@ -2083,7 +2202,7 @@ without cutting a new release — run this periodically (e.g. a scheduled job):<
 <tbody>
 <tr>
 <td><code>ReleaseError</code></td>
-<td>General release failure (wraps tufup errors)</td>
+<td>General release failure (wraps eztuf errors)</td>
 </tr>
 <tr>
 <td><code>SigningKeyError</code></td>
@@ -2111,15 +2230,15 @@ without cutting a new release — run this periodically (e.g. a scheduled job):<
 </tr>
 </tbody>
 </table>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ezcompiler</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReleaseError</span>
-</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ezcompiler.shared.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">SigningKeyError</span>
-</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>
-</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="k">try</span><span class="p">:</span>
-</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>    <span class="n">compiler</span><span class="o">.</span><span class="n">release</span><span class="p">(</span><span class="n">bundle_dir</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"dist/MyApp"</span><span class="p">))</span>
-</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="k">except</span> <span class="n">SigningKeyError</span><span class="p">:</span>
-</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Initialize keys first — see Step 1."</span><span class="p">)</span>
-</span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a><span class="k">except</span> <span class="n">ReleaseError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Release failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ezcompiler</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReleaseError</span>
+</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ezcompiler.shared.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">SigningKeyError</span>
+</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>
+</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="k">try</span><span class="p">:</span>
+</span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>    <span class="n">compiler</span><span class="o">.</span><span class="n">release</span><span class="p">(</span><span class="n">bundle_dir</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"dist/MyApp"</span><span class="p">))</span>
+</span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="k">except</span> <span class="n">SigningKeyError</span><span class="p">:</span>
+</span><span id="__span-17-7"><a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Initialize keys first — see Step 1."</span><span class="p">)</span>
+</span><span id="__span-17-8"><a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a><span class="k">except</span> <span class="n">ReleaseError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="__span-17-9"><a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Release failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </span></code></pre></div>
 <hr />
 <h2 id="result">✅ Result<a class="headerlink" href="#result" title="Anchor link to this section">&para;</a></h2>
@@ -2128,7 +2247,7 @@ without cutting a new release — run this periodically (e.g. a scheduled job):<
 <h2 id="going-further">➡️ Going further<a class="headerlink" href="#going-further" title="Anchor link to this section">&para;</a></h2>
 <p>The generated client covers the common check-download-apply loop. For advanced
 scenarios — custom pre-release channels, patch (delta) updates, or bespoke
-confirmation UI — see the <a href="https://dennisvang.github.io/tufup/">tufup documentation</a>
+confirmation UI — see the <a href="https://neuraaak.github.io/eztuf/">eztuf documentation</a>
 and adapt the generated <code>update.py</code> to your needs.</p>
 
 
@@ -2169,7 +2288,7 @@ and adapt the generated <code>update.py</code> to your needs.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../development/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Development">
+          <a href="../multiple-executables/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Several executables">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -2179,20 +2298,20 @@ and adapt the generated <code>update.py</code> to your needs.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Development
+                Several executables
               </div>
             </div>
           </a>
         
         
           
-          <a href="../windows-installer/" class="md-footer__link md-footer__link--next" aria-label="Next: Windows Installer">
+          <a href="../upgrade-to-v5/" class="md-footer__link md-footer__link--next" aria-label="Next: Upgrade to ezcompiler 5">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Windows Installer
+                Upgrade to ezcompiler 5
               </div>
             </div>
             <div class="md-footer__button md-icon">

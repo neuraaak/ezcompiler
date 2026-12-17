@@ -19,7 +19,7 @@
       
       
       
-        <link rel="prev" href="../secure-updates-tufup/">
+        <link rel="prev" href="../upgrade-to-v5/">
       
       
         <link rel="next" href="../../api/">
@@ -266,6 +266,10 @@
       
         
           
+        
+      
+        
+      
         
       
         
@@ -580,6 +584,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -697,14 +705,68 @@
   
   
     <li class="md-nav__item">
-      <a href="../secure-updates-tufup/" class="md-nav__link">
+      <a href="../multiple-executables/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Secure updates with tufup
+  Several executables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../secure-updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure updates with eztuf
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../upgrade-to-v5/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrade to ezcompiler 5
 
     
   </span>
@@ -1718,6 +1780,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -1794,7 +1860,7 @@ ezcompiler extra replaces its <code>ISCC.exe</code> compiler.</p>
 <p>The default system-wide installation uses <code>{autopf}\MyApp</code> and requires admin
 rights. Set <code>per_user = true</code> for <code>%LOCALAPPDATA%\Programs\MyApp</code> with
 <code>PrivilegesRequired=lowest</code>. Per-user installation allows a
-<a href="../secure-updates-tufup/">tufup updater</a> running as the logged-in user to replace
+<a href="../secure-updates/">eztuf updater</a> running as the logged-in user to replace
 application files without elevation.</p>
 <p>The CLI can scaffold the enabled section:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>config<span class="w"> </span>--project-name<span class="w"> </span><span class="s2">"MyApp"</span><span class="w"> </span>--main-file<span class="w"> </span><span class="s2">"main.py"</span><span class="w"> </span>--installer-enabled
@@ -2196,7 +2262,7 @@ build cannot silently publish an incomplete result.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../secure-updates-tufup/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Secure updates with tufup">
+          <a href="../upgrade-to-v5/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Upgrade to ezcompiler 5">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -2206,7 +2272,7 @@ build cannot silently publish an incomplete result.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Secure updates with tufup
+                Upgrade to ezcompiler 5
               </div>
             </div>
           </a>

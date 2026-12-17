@@ -274,6 +274,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -578,6 +582,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -692,14 +700,68 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guides/secure-updates-tufup/" class="md-nav__link">
+      <a href="../../guides/multiple-executables/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Secure updates with tufup
+  Several executables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/secure-updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure updates with eztuf
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrade-to-v5/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrade to ezcompiler 5
 
     
   </span>
@@ -1580,7 +1642,7 @@
 
 
 <h1 id="release-pipeline">Release pipeline<a class="headerlink" href="#release-pipeline" title="Anchor link to this section">&para;</a></h1>
-<p>This page explains the design rationale and layout of EzCompiler's release pipeline. For step-by-step instructions, see the <a href="../../guides/secure-updates-tufup/">Secure Updates with tufup</a> guide.</p>
+<p>This page explains the design rationale and layout of EzCompiler's release pipeline. For step-by-step instructions, see the <a href="../../guides/secure-updates/">Secure Updates with eztuf</a> guide.</p>
 <hr />
 <h2 id="pipeline-order">Pipeline order<a class="headerlink" href="#pipeline-order" title="Anchor link to this section">&para;</a></h2>
 <p>The build pipeline stages execute in a fixed order:</p>
@@ -1628,7 +1690,7 @@
 <p>The TUF tree (<code>repo_destination</code>/<code>repo_endpoint</code>) and the release directory (<code>release_destination</code>/<code>release_endpoint</code>) are decoupled so each can target a different backend (<code>disk</code>, <code>server</code>, or <code>r2</code> for the TUF tree). The release can also go to a <strong>GitHub Release</strong> (<code>release_destination = "github"</code>, <code>release_endpoint = "owner/repo"</code>), created through the <code>gh</code> CLI; the TUF tree never can, because it must be served over HTTP on stable paths. For <code>r2</code>, each tree is written straight to its bucket prefix, with no <code>update/</code> or <code>release/</code> sub-folder.</p>
 <hr />
 <h2 id="client-side">Client side<a class="headerlink" href="#client-side" title="Anchor link to this section">&para;</a></h2>
-<p>The tufup <em>client</em> — checking for updates, downloading, and applying them inside the end-user application — <strong>is</strong> covered by ezcompiler: use <code>generate_updater()</code> to scaffold the bootstrap files, then call <code>update.main()</code> at startup. See the <a href="../../guides/secure-updates-tufup/">Secure Updates with tufup</a> guide. For advanced client behavior, refer to the <a href="https://dennisvang.github.io/tufup/">tufup documentation</a>.</p>
+<p>The eztuf <em>client</em> — checking for updates, downloading, and applying them inside the end-user application — <strong>is</strong> covered by ezcompiler: use <code>generate_updater()</code> to scaffold the bootstrap files, then call <code>update.main()</code> at startup. See the <a href="../../guides/secure-updates/">Secure Updates with eztuf</a> guide. For advanced client behavior, refer to the <a href="https://neuraaak.github.io/eztuf/">eztuf documentation</a>.</p>
 
 
 

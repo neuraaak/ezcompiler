@@ -274,6 +274,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -578,6 +582,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -692,14 +700,68 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guides/secure-updates-tufup/" class="md-nav__link">
+      <a href="../../guides/multiple-executables/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Secure updates with tufup
+  Several executables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/secure-updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure updates with eztuf
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrade-to-v5/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrade to ezcompiler 5
 
     
   </span>
@@ -1514,6 +1576,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#ezcompiler.utils.CompilerUtils.updater_gui_binary" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;updater_gui_binary
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#ezcompiler.utils.CompilerUtils.get_windows_base_for_console" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1551,6 +1624,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;without_mode_options
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ezcompiler.utils.CompilerUtils.merge_target_outputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;merge_target_outputs
       </span>
     </span>
   </a>
@@ -3229,6 +3313,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#ezcompiler.utils.CompilerUtils.updater_gui_binary" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;updater_gui_binary
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#ezcompiler.utils.CompilerUtils.get_windows_base_for_console" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3266,6 +3361,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;without_mode_options
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ezcompiler.utils.CompilerUtils.merge_target_outputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;merge_target_outputs
       </span>
     </span>
   </a>
@@ -6602,9 +6708,11 @@ by CompilerConfig.from_dict().</p>
 
         <p>Merge two configuration dictionaries.</p>
 <p>Override replaces base values. For known nested sections
-(compilation, upload, advanced, release, installer), keys are merged
-within the section. All other values (including include_files, lists)
-are replaced entirely.</p>
+(compilation, upload, advanced, release, installer and the
+per-compiler sections pyinstaller, cx_freeze, nuitka), keys are
+merged within the section. <code>targets</code> is merged target by target,
+each target with the same rules. All other values (including
+include_files, lists) are replaced entirely.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -6939,7 +7047,8 @@ result = TemplateProcessor.process_template_with_mockup(template)</p>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">company_name</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">project_description</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">project_name</span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="str">str</span></span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">exe_name</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="str">str</span></span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -7843,6 +7952,123 @@ print(files)
 <div class="doc doc-object doc-function">
 
 
+<h3 id="ezcompiler.utils.CompilerUtils.updater_gui_binary" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">updater_gui_binary</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-staticmethod"><code>staticmethod</code></small>
+  </span>
+
+<a href="#ezcompiler.utils.CompilerUtils.updater_gui_binary" class="headerlink" title="Anchor link to this section">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">updater_gui_binary</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;CompilerConfig&lt;/span&gt;
+
+
+  &lt;span class=&quot;doc doc-labels&quot;&gt;
+      &lt;small class=&quot;doc doc-label doc-label-dataclass&quot;&gt;&lt;code&gt;dataclass&lt;/code&gt;&lt;/small&gt;
+  &lt;/span&gt; (&lt;code&gt;ezcompiler.shared.CompilerConfig&lt;/code&gt;)" href="../shared/#ezcompiler.shared.CompilerConfig">CompilerConfig</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="pathlib.Path">Path</span></span> <span class="o">|</span> <span class="kc">None</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Return eztuf's GUI installer to embed, or None when not requested.</p>
+<p>The binary ships in the eztuf wheel. It is copied into the bundle
+under <code>UPDATER_GUI_BUNDLE_DIR</code>, relative to the directory holding
+the frozen <code>eztuf</code> package, because <code>install_gui_update</code> looks
+for it there at runtime.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>config</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;CompilerConfig&lt;/span&gt;
+
+
+  &lt;span class=&quot;doc doc-labels&quot;&gt;
+      &lt;small class=&quot;doc doc-label doc-label-dataclass&quot;&gt;&lt;code&gt;dataclass&lt;/code&gt;&lt;/small&gt;
+  &lt;/span&gt; (&lt;code&gt;ezcompiler.shared.CompilerConfig&lt;/code&gt;)" href="../shared/#ezcompiler.shared.CompilerConfig">CompilerConfig</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>CompilerConfig; only <code>tuf_updater_gui</code> is read.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="pathlib.Path">Path</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Path | None: The binary on the build machine, or None.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ezcompiler.shared.exceptions.utils.CompilerNotAvailableError">CompilerNotAvailableError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>If eztuf is not installed or its
+installation holds no Windows GUI binary (e.g. a source
+build).</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h3 id="ezcompiler.utils.CompilerUtils.get_windows_base_for_console" class="doc doc-heading">
 <code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">get_windows_base_for_console</span>
 
@@ -7906,7 +8132,7 @@ print(files)
             </td>
             <td>
               <div class="doc-md-description">
-                <p>str | None: "Win32GUI" if console=False on Windows, None otherwise</p>
+                <p>str | None: "gui" if console=False on Windows, None otherwise</p>
               </div>
             </td>
           </tr>
@@ -7926,7 +8152,7 @@ print(files)
 <blockquote>
 <p>base = CompilerUtils.get_windows_base_for_console(False)
 print(base)
-'Win32GUI'  # On Windows</p>
+'gui'  # On Windows</p>
 </blockquote>
 </blockquote>
 </blockquote>
@@ -8172,6 +8398,135 @@ would pass contradictory flags to the compiler.</p>
             <td>
               <div class="doc-md-description">
                 <p>The remaining options, to forward as is</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="ezcompiler.utils.CompilerUtils.merge_target_outputs" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">merge_target_outputs</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-staticmethod"><code>staticmethod</code></small>
+  </span>
+
+<a href="#ezcompiler.utils.CompilerUtils.merge_target_outputs" class="headerlink" title="Anchor link to this section">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">merge_target_outputs</span><span class="p">(</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">sources</span><span class="p">:</span> <span class="n"><span title="collections.abc.Mapping">Mapping</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="pathlib.Path">Path</span></span><span class="p">],</span> <span class="n">destination</span><span class="p">:</span> <span class="n"><span title="pathlib.Path">Path</span></span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="int">int</span></span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Merge each target's build folder into one bundle.</p>
+<p>Files shared by several targets (the Python runtime, common
+libraries, data files) must be identical: the first copy is kept,
+the others are checked against it. Two zip archives holding the same
+members with the same content count as identical, since compilers
+rebuild them (PyInstaller's <code>base_library.zip</code>) with different
+bytes on each run. Two targets putting
+different content at the same relative path is a conflict, never
+resolved silently, since one executable would then run with the
+other's file.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>sources</code>
+            </td>
+            <td>
+                  <code><span title="collections.abc.Mapping">Mapping</span>[<span title="str">str</span>, <span title="pathlib.Path">Path</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Build folder of each target, in merge order</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>destination</code>
+            </td>
+            <td>
+                  <code><span title="pathlib.Path">Path</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Bundle folder (created when missing)</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+<th>Name</th>          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+<td><code>int</code></td>            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Number of files copied into <code>destination</code></p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ezcompiler.shared.exceptions.utils.TargetMergeConflictError">TargetMergeConflictError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>If two targets produce different files
+at the same path; nothing is copied in that case</p>
               </div>
             </td>
           </tr>

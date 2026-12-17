@@ -274,6 +274,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -578,6 +582,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -692,14 +700,68 @@
   
   
     <li class="md-nav__item">
-      <a href="../../guides/secure-updates-tufup/" class="md-nav__link">
+      <a href="../../guides/multiple-executables/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Secure updates with tufup
+  Several executables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/secure-updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure updates with eztuf
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/upgrade-to-v5/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrade to ezcompiler 5
 
     
   </span>
@@ -3662,7 +3724,7 @@ was built.</p>
     <div class="doc doc-contents ">
 
         <p>Package a compiled bundle into a signed TUF repository.</p>
-<p>Reads app name, version and tufup directories from the config.
+<p>Reads app name, version and eztuf directories from the config.
 When <code>publish</code> is True, the repository tree is transferred via the
 configured uploader (<code>update_repo_url</code> + repo_destination).</p>
 
@@ -3748,7 +3810,7 @@ release</code> instead.</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>The local <code>repository/</code> tree produced by tufup.</p>
+                <p>The local <code>repository/</code> tree produced by eztuf.</p>
               </div>
             </td>
           </tr>
@@ -3893,7 +3955,7 @@ release</code> instead.</p>
     <div class="doc doc-contents ">
 
         <p>Re-sign TUF metadata to extend expiration without a new release.</p>
-<p>Native tufup keep-alive for projects updated irregularly: bumps the
+<p>Native eztuf keep-alive for projects updated irregularly: bumps the
 expiration date of the short-lived roles and re-publishes, so clients
 keep trusting the repository between releases.</p>
 
@@ -3935,7 +3997,7 @@ keep trusting the repository between releases.</p>
             <td>
               <div class="doc-md-description">
                 <p>Days from now. None → the config's <code>tuf_expiration_days</code>
-(or tufup defaults) for each role.</p>
+(or eztuf defaults) for each role.</p>
               </div>
             </td>
             <td>
@@ -4176,7 +4238,8 @@ directory containing <code>main_file</code>.</p>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">skip_installer</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">skip_build</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">required</span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">targets</span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -4314,6 +4377,24 @@ release stage)</p>
                   <code>False</code>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>targets</code>
+            </td>
+            <td>
+                  <code><span title="list">list</span>[<span title="str">str</span>] | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>In a project declaring targets, the ones to build (None:
+all). A partial selection gives an incomplete bundle: the zip,
+installer and release stages are then skipped.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
       </tbody>
     </table>
 
@@ -4381,7 +4462,7 @@ found when <code>skip_build</code> is set</p>
           </tr>
           <tr class="doc-section-item">
             <td>
-                  <code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;InstallerError&lt;/span&gt; (&lt;code&gt;ezcompiler.shared.exceptions.InstallerError&lt;/code&gt;)" href="../shared/#ezcompiler.shared.exceptions.InstallerError">InstallerError</a></code>
+                  <code>InstallerError</code>
             </td>
             <td>
               <div class="doc-md-description">

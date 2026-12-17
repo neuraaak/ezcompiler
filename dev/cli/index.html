@@ -274,6 +274,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -578,6 +582,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -692,14 +700,68 @@
   
   
     <li class="md-nav__item">
-      <a href="../guides/secure-updates-tufup/" class="md-nav__link">
+      <a href="../guides/multiple-executables/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-  Secure updates with tufup
+  Several executables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/secure-updates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Secure updates with eztuf
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/upgrade-to-v5/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Upgrade to ezcompiler 5
 
     
   </span>
@@ -1429,6 +1491,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#targets" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>targets</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#generate-config" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1543,6 +1616,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code>tuf remove-latest</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tuf-migrate-keys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>tuf migrate-keys</code>
       </span>
     </span>
   </a>
@@ -1702,6 +1786,10 @@ follow Typer. Tests invoking the CLI should use <code>typer.testing.CliRunner</c
 <tr>
 <td style="text-align: left;"><code>compile</code></td>
 <td style="text-align: left;">Compile the project (version → compile → zip)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>targets</code></td>
+<td style="text-align: left;">List the build targets as resolved from the configuration</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>docs</code></td>
@@ -1877,6 +1965,12 @@ option.</p>
 <td style="text-align: left;"><code>False</code></td>
 <td style="text-align: left;">Mark this version as mandatory for TUF clients. Requires the TUF release stage (<code>tuf_enabled</code>, no <code>--skip-release</code>).</td>
 </tr>
+<tr>
+<td style="text-align: left;"><code>--target</code>, <code>-t</code></td>
+<td style="text-align: left;">No</td>
+<td style="text-align: left;">all</td>
+<td style="text-align: left;">Build only this target (repeatable). A partial selection skips the zip, installer and release stages.</td>
+</tr>
 </tbody>
 </table>
 <div class="admonition note">
@@ -1887,12 +1981,47 @@ option.</p>
 <p class="admonition-title">Resuming after a build</p>
 <p>If the project was already compiled, <code>ezcompiler compile --skip-build</code> reuses the existing <code>output_folder</code> and only runs the remaining stages (zip, installer and TUF release when enabled). It fails if <code>output_folder</code> is missing or empty.</p>
 </div>
+<div class="admonition note">
+<p class="admonition-title">Several executables</p>
+<p>A project declaring targets builds every executable into one bundle (see <a href="../guides/multiple-executables/">How to build several executables</a>). With targets, <code>--console/--no-console</code> needs a single <code>--target</code>, and <code>--skip-build</code> cannot be combined with <code>--target</code>.</p>
+</div>
+<hr />
+<h3 id="targets"><code>targets</code><a class="headerlink" href="#targets" title="Anchor link to this section">&para;</a></h3>
+<p>List the build targets as resolved from the configuration: name, executable, console mode and entry point, the primary target marked with <code>*</code>. Read-only.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>ezcompiler<span class="w"> </span>targets
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>ezcompiler<span class="w"> </span>targets<span class="w"> </span>--config<span class="w"> </span>ezcompiler.yaml
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Option</th>
+<th style="text-align: left;">Required</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>--config</code></td>
+<td style="text-align: left;">No</td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;">Config file path (YAML, JSON)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>--pyproject</code></td>
+<td style="text-align: left;">No</td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;">Explicit <code>pyproject.toml</code> path</td>
+</tr>
+</tbody>
+</table>
 <hr />
 <h3 id="generate-config"><code>generate config</code><a class="headerlink" href="#generate-config" title="Anchor link to this section">&para;</a></h3>
 <p>Create a configuration file.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>config<span class="w"> </span>-n<span class="w"> </span>myproject
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>config<span class="w"> </span>--from-pyproject<span class="w"> </span>pyproject.toml<span class="w"> </span>--format<span class="w"> </span>json
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>config<span class="w"> </span>--from-pyproject<span class="w"> </span>pyproject.toml<span class="w"> </span>-I
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>config<span class="w"> </span>-n<span class="w"> </span>myproject
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>config<span class="w"> </span>--from-pyproject<span class="w"> </span>pyproject.toml<span class="w"> </span>--format<span class="w"> </span>json
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>config<span class="w"> </span>--from-pyproject<span class="w"> </span>pyproject.toml<span class="w"> </span>-I
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>config<span class="w"> </span>-n<span class="w"> </span>myapp<span class="w"> </span>-t<span class="w"> </span><span class="nv">gui</span><span class="o">=</span>src/gui.py<span class="w"> </span>-t<span class="w"> </span><span class="nv">cli</span><span class="o">=</span>src/cli.py
 </span></code></pre></div>
 <p>Sources are merged with the following priority (highest first): CLI options &gt;
 <code>pyproject.toml</code> &gt; interactive prompts &gt; defaults. No option is required.</p>
@@ -2081,6 +2210,12 @@ option.</p>
 <td style="text-align: left;">Debug mode</td>
 </tr>
 <tr>
+<td style="text-align: left;"><code>--target</code></td>
+<td style="text-align: left;"><code>-t</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;">Declare a target, <code>NAME</code> or <code>NAME=MAIN_FILE</code> (repeatable; the first is primary; default main file <code>NAME.py</code>). Replaces the root <code>main_file</code></td>
+</tr>
+<tr>
 <td style="text-align: left;"><code>--output</code></td>
 <td style="text-align: left;"><code>-out</code></td>
 <td style="text-align: left;"><code>.</code></td>
@@ -2096,8 +2231,8 @@ generated script is standalone and committable: the five volatile build values
 arrive at compile time through ISCC <code>/D</code> defines, so nothing release-specific is
 baked in. Once <code>installer.iss_path</code> points at a script, generation options are
 ignored and the file itself is the source of truth.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>iss
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>iss<span class="w"> </span>--output<span class="w"> </span>installer/MyApp.iss<span class="w"> </span>--force
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>iss
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>iss<span class="w"> </span>--output<span class="w"> </span>installer/MyApp.iss<span class="w"> </span>--force
 </span></code></pre></div>
 <table>
 <thead>
@@ -2136,8 +2271,8 @@ installer, release — and is meant to be committed and run directly. It
 initializes <code>Ezpl</code> itself, since EzCompiler produces no output until the host
 application does. The installer stage runs when <code>installer.enabled</code> is true in
 the configuration; nothing in the script needs to change to turn it on.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>build<span class="w"> </span>--config<span class="w"> </span>ezcompiler.yaml
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>build<span class="w"> </span>--from-pyproject<span class="w"> </span>pyproject.toml<span class="w"> </span>--output<span class="w"> </span>scripts
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>build<span class="w"> </span>--config<span class="w"> </span>ezcompiler.yaml
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>build<span class="w"> </span>--from-pyproject<span class="w"> </span>pyproject.toml<span class="w"> </span>--output<span class="w"> </span>scripts
 </span></code></pre></div>
 <p>Sources are merged with the following priority (highest first): CLI options &gt;
 config file &gt; <code>pyproject.toml</code> &gt; interactive prompts &gt; defaults. No option is
@@ -2265,8 +2400,8 @@ required.</p>
 <hr />
 <h3 id="generate-template"><code>generate template</code><a class="headerlink" href="#generate-template" title="Anchor link to this section">&para;</a></h3>
 <p>Generate a raw template file, with either placeholders or mockup values.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>template<span class="w"> </span>--type<span class="w"> </span>config<span class="w"> </span>--mockup
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>template<span class="w"> </span>--type<span class="w"> </span>version<span class="w"> </span>--output<span class="w"> </span>dist
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>template<span class="w"> </span>--type<span class="w"> </span>config<span class="w"> </span>--mockup
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>template<span class="w"> </span>--type<span class="w"> </span>version<span class="w"> </span>--output<span class="w"> </span>dist
 </span></code></pre></div>
 <table>
 <thead>
@@ -2319,8 +2454,8 @@ required.</p>
 <h3 id="publish-update"><code>publish update</code><a class="headerlink" href="#publish-update" title="Anchor link to this section">&para;</a></h3>
 <p>Publish the signed TUF update tree to <code>&lt;repo_endpoint&gt;/update/</code>. Before transferring anything, the command prints a recap — backend, destination, the version that becomes current, file count — and asks for confirmation. The version is read from the signed tree (<code>metadata/targets.json</code>), not from the config; when the two differ, the recap warns.</p>
 <p>This is the less reversible of the two publications: TUF metadata versions are monotonic and installed clients update on their own. A published tree cannot be rolled back, only superseded by a higher version. After <code>ezcompiler tuf remove-latest</code>, the recap explains that the config version was withdrawn and that clients already running it stay on it until a higher version; the command can then publish a tree emptied of versions.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>update
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>update<span class="w"> </span>--repo-destination<span class="w"> </span>r2<span class="w"> </span>--yes
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>update
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>update<span class="w"> </span>--repo-destination<span class="w"> </span>r2<span class="w"> </span>--yes
 </span></code></pre></div>
 <table>
 <thead>
@@ -2374,8 +2509,8 @@ required.</p>
 </ul>
 <p><code>gitlab</code> is not supported yet: selecting it fails with an explicit error.</p>
 <p><strong>Server credentials.</strong> The <code>server</code> backend (for <code>publish update</code> and <code>publish release</code>) reads its credentials from the environment, never from the command line: <code>EZCOMPILER_SERVER_USERNAME</code> and <code>EZCOMPILER_SERVER_PASSWORD</code> (basic auth), or <code>EZCOMPILER_SERVER_API_KEY</code> (bearer token). A value set explicitly in the uploader configuration takes precedence.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>release
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>release<span class="w"> </span>--yes<span class="w"> </span>--notes-file<span class="w"> </span>CHANGELOG.md
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>release
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>release<span class="w"> </span>--yes<span class="w"> </span>--notes-file<span class="w"> </span>CHANGELOG.md
 </span></code></pre></div>
 <table>
 <thead>
@@ -2467,7 +2602,7 @@ required.</p>
 <li>an <code>r2</code> TUF tree no longer skips a <code>disk</code> release: both are published;</li>
 <li>with <code>tuf_enabled</code> false, the build goes through <code>publish release</code>: the release directory (ZIP + installer) lands in <code>&lt;release_endpoint&gt;/release/</code> with the release backend, instead of the bare ZIP in <code>repo_endpoint</code> with the repo backend. It fails when nothing was built, instead of publishing an empty directory.</li>
 </ul>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>ezcompiler<span class="w"> </span>upload<span class="w"> </span>--config<span class="w"> </span>ezcompiler.yaml
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>ezcompiler<span class="w"> </span>upload<span class="w"> </span>--config<span class="w"> </span>ezcompiler.yaml
 </span></code></pre></div>
 <table>
 <thead>
@@ -2515,7 +2650,7 @@ required.</p>
 <h3 id="tuf-init"><code>tuf init</code><a class="headerlink" href="#tuf-init" title="Anchor link to this section">&para;</a></h3>
 <p>Initialize TUF signing keys and the repository skeleton. Run once per project, before the first <code>ezcompiler compile</code> with <code>tuf_enabled = true</code>. Safe to re-run: skips silently when keys already exist.</p>
 <p>Formerly <code>ezcompiler release init</code>, which still works as a hidden, deprecated alias until v5.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>init
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>init
 </span></code></pre></div>
 <table>
 <thead>
@@ -2544,7 +2679,7 @@ required.</p>
 <hr />
 <h3 id="tuf-refresh"><code>tuf refresh</code><a class="headerlink" href="#tuf-refresh" title="Anchor link to this section">&para;</a></h3>
 <p>Re-sign the short-lived TUF roles to extend their expiration without publishing a new version. Formerly <code>ezcompiler release refresh</code> (deprecated alias until v5).</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>refresh<span class="w"> </span>--role<span class="w"> </span>timestamp<span class="w"> </span>--days<span class="w"> </span><span class="m">60</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>refresh<span class="w"> </span>--role<span class="w"> </span>timestamp<span class="w"> </span>--days<span class="w"> </span><span class="m">60</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -2584,9 +2719,9 @@ required.</p>
 </table>
 <hr />
 <h3 id="tuf-status"><code>tuf status</code><a class="headerlink" href="#tuf-status" title="Anchor link to this section">&para;</a></h3>
-<p>Show the local TUF tree (<code>tuf_repo_dir</code>) without touching tufup or the signing keys: signed versions from the most recent to the oldest (with the <code>obligatoire</code> and <code>patch</code> flags), the expiration of each role, and the versions withdrawn by <code>tuf remove-latest</code>. A role expiring in less than 7 days is flagged with a warning that names the command to run (<code>ezcompiler tuf refresh</code>, or <code>ezcompiler tuf refresh --role root</code> for root); an expired role is reported as an error. Read-only.</p>
+<p>Show the local TUF tree (<code>tuf_repo_dir</code>) without touching eztuf or the signing keys: signed versions from the most recent to the oldest (with the <code>obligatoire</code> and <code>patch</code> flags), the expiration of each role, and the versions withdrawn by <code>tuf remove-latest</code>. A role expiring in less than 7 days is flagged with a warning that names the command to run (<code>ezcompiler tuf refresh</code>, or <code>ezcompiler tuf refresh --role root</code> for root); an expired role is reported as an error. Read-only.</p>
 <p>Exits with code 1 when the tree is not initialized (<code>metadata/root.json</code> missing) or unreadable.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>status
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>status
 </span></code></pre></div>
 <table>
 <thead>
@@ -2616,8 +2751,8 @@ required.</p>
 <h3 id="tuf-remove-latest"><code>tuf remove-latest</code><a class="headerlink" href="#tuf-remove-latest" title="Anchor link to this section">&para;</a></h3>
 <p>Withdraw the latest version from the local TUF tree and re-sign it. Before changing anything, the command prints a recap — the version withdrawn, the local files removed (archive and patch), the version that becomes the latest — and asks for confirmation. Removing the only version is allowed, with a warning: the republished tree then offers no version at all.</p>
 <p>Only the latest version can be withdrawn. The version is recorded in <code>withdrawn.json</code> at the root of the TUF repository directory, and a new release must be higher than every withdrawn version. The command then points to the next steps: <code>ezcompiler compile --required</code> with a higher version, then <code>ezcompiler publish update</code>. It needs the signing keys; it fails when there is nothing to withdraw.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>remove-latest
-</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>remove-latest<span class="w"> </span>--yes
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>remove-latest
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>remove-latest<span class="w"> </span>--yes
 </span></code></pre></div>
 <table>
 <thead>
@@ -2650,9 +2785,35 @@ required.</p>
 </tbody>
 </table>
 <hr />
+<h3 id="tuf-migrate-keys"><code>tuf migrate-keys</code><a class="headerlink" href="#tuf-migrate-keys" title="Anchor link to this section">&para;</a></h3>
+<p>Convert a keystore written by ezcompiler 4.x (tufup format) to the eztuf format, once, when upgrading to ezcompiler 5. Key IDs are kept, so the published root metadata still verifies and installed applications keep receiving updates. The original files are left untouched and existing files in the target are never overwritten; encrypted keys ask for their password. Point <code>tuf_keys_dir</code> at the new directory afterwards.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>migrate-keys<span class="w"> </span>.tuf_keys<span class="w"> </span>.tuf_keys_v5
+</span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Argument</th>
+<th style="text-align: left;">Required</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>SOURCE_DIR</code></td>
+<td style="text-align: left;">Yes</td>
+<td style="text-align: left;">Keystore written by ezcompiler 4.x (tufup)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>TARGET_DIR</code></td>
+<td style="text-align: left;">Yes</td>
+<td style="text-align: left;">New keystore, outside <code>SOURCE_DIR</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
 <h3 id="updater-generate"><code>updater generate</code><a class="headerlink" href="#updater-generate" title="Anchor link to this section">&para;</a></h3>
 <p>Generate the client updater files (<code>update.py</code>, <code>settings.py</code>) and copy <code>root.json</code> from the local TUF repository into the output directory.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>ezcompiler<span class="w"> </span>updater<span class="w"> </span>generate
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>ezcompiler<span class="w"> </span>updater<span class="w"> </span>generate
 </span></code></pre></div>
 <table>
 <thead>
@@ -2686,33 +2847,33 @@ required.</p>
 </table>
 <hr />
 <h2 id="examples">🧪 Examples<a class="headerlink" href="#examples" title="Anchor link to this section">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="c1"># Show version</span>
-</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>ezcompiler<span class="w"> </span>--version
-</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>
-</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="c1"># Initialize a project with a YAML configuration</span>
-</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>ezcompiler<span class="w"> </span>init<span class="w"> </span>yaml
-</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>
-</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="c1"># Generate a YAML configuration</span>
-</span><span id="__span-16-8"><a id="__codelineno-16-8" name="__codelineno-16-8" href="#__codelineno-16-8"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>config<span class="w"> </span>-n<span class="w"> </span><span class="s2">"MyApp"</span><span class="w"> </span>-m<span class="w"> </span><span class="s2">"main.py"</span><span class="w"> </span>-v<span class="w"> </span><span class="s2">"2.0.0"</span>
-</span><span id="__span-16-9"><a id="__codelineno-16-9" name="__codelineno-16-9" href="#__codelineno-16-9"></a>
-</span><span id="__span-16-10"><a id="__codelineno-16-10" name="__codelineno-16-10" href="#__codelineno-16-10"></a><span class="c1"># Generate build.py</span>
-</span><span id="__span-16-11"><a id="__codelineno-16-11" name="__codelineno-16-11" href="#__codelineno-16-11"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>build<span class="w"> </span>--config<span class="w"> </span>ezcompiler.yaml
-</span><span id="__span-16-12"><a id="__codelineno-16-12" name="__codelineno-16-12" href="#__codelineno-16-12"></a>
-</span><span id="__span-16-13"><a id="__codelineno-16-13" name="__codelineno-16-13" href="#__codelineno-16-13"></a><span class="c1"># Generate a version information file</span>
-</span><span id="__span-16-14"><a id="__codelineno-16-14" name="__codelineno-16-14" href="#__codelineno-16-14"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>template<span class="w"> </span>--type<span class="w"> </span>version
-</span><span id="__span-16-15"><a id="__codelineno-16-15" name="__codelineno-16-15" href="#__codelineno-16-15"></a>
-</span><span id="__span-16-16"><a id="__codelineno-16-16" name="__codelineno-16-16" href="#__codelineno-16-16"></a><span class="c1"># Generate config template with sample data</span>
-</span><span id="__span-16-17"><a id="__codelineno-16-17" name="__codelineno-16-17" href="#__codelineno-16-17"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>template<span class="w"> </span>--type<span class="w"> </span>config<span class="w"> </span>--mockup
-</span><span id="__span-16-18"><a id="__codelineno-16-18" name="__codelineno-16-18" href="#__codelineno-16-18"></a>
-</span><span id="__span-16-19"><a id="__codelineno-16-19" name="__codelineno-16-19" href="#__codelineno-16-19"></a><span class="c1"># Compile the project</span>
-</span><span id="__span-16-20"><a id="__codelineno-16-20" name="__codelineno-16-20" href="#__codelineno-16-20"></a>ezcompiler<span class="w"> </span>compile<span class="w"> </span>--compiler<span class="w"> </span>PyInstaller
-</span><span id="__span-16-21"><a id="__codelineno-16-21" name="__codelineno-16-21" href="#__codelineno-16-21"></a>
-</span><span id="__span-16-22"><a id="__codelineno-16-22" name="__codelineno-16-22" href="#__codelineno-16-22"></a><span class="c1"># Initialize TUF signing keys (one-time)</span>
-</span><span id="__span-16-23"><a id="__codelineno-16-23" name="__codelineno-16-23" href="#__codelineno-16-23"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>init
-</span><span id="__span-16-24"><a id="__codelineno-16-24" name="__codelineno-16-24" href="#__codelineno-16-24"></a>
-</span><span id="__span-16-25"><a id="__codelineno-16-25" name="__codelineno-16-25" href="#__codelineno-16-25"></a><span class="c1"># Publish the TUF update tree, then the release</span>
-</span><span id="__span-16-26"><a id="__codelineno-16-26" name="__codelineno-16-26" href="#__codelineno-16-26"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>update
-</span><span id="__span-16-27"><a id="__codelineno-16-27" name="__codelineno-16-27" href="#__codelineno-16-27"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>release<span class="w"> </span>--notes-file<span class="w"> </span>CHANGELOG.md
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="c1"># Show version</span>
+</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>ezcompiler<span class="w"> </span>--version
+</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>
+</span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="c1"># Initialize a project with a YAML configuration</span>
+</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>ezcompiler<span class="w"> </span>init<span class="w"> </span>yaml
+</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>
+</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="c1"># Generate a YAML configuration</span>
+</span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>config<span class="w"> </span>-n<span class="w"> </span><span class="s2">"MyApp"</span><span class="w"> </span>-m<span class="w"> </span><span class="s2">"main.py"</span><span class="w"> </span>-v<span class="w"> </span><span class="s2">"2.0.0"</span>
+</span><span id="__span-18-9"><a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a>
+</span><span id="__span-18-10"><a id="__codelineno-18-10" name="__codelineno-18-10" href="#__codelineno-18-10"></a><span class="c1"># Generate build.py</span>
+</span><span id="__span-18-11"><a id="__codelineno-18-11" name="__codelineno-18-11" href="#__codelineno-18-11"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>build<span class="w"> </span>--config<span class="w"> </span>ezcompiler.yaml
+</span><span id="__span-18-12"><a id="__codelineno-18-12" name="__codelineno-18-12" href="#__codelineno-18-12"></a>
+</span><span id="__span-18-13"><a id="__codelineno-18-13" name="__codelineno-18-13" href="#__codelineno-18-13"></a><span class="c1"># Generate a version information file</span>
+</span><span id="__span-18-14"><a id="__codelineno-18-14" name="__codelineno-18-14" href="#__codelineno-18-14"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>template<span class="w"> </span>--type<span class="w"> </span>version
+</span><span id="__span-18-15"><a id="__codelineno-18-15" name="__codelineno-18-15" href="#__codelineno-18-15"></a>
+</span><span id="__span-18-16"><a id="__codelineno-18-16" name="__codelineno-18-16" href="#__codelineno-18-16"></a><span class="c1"># Generate config template with sample data</span>
+</span><span id="__span-18-17"><a id="__codelineno-18-17" name="__codelineno-18-17" href="#__codelineno-18-17"></a>ezcompiler<span class="w"> </span>generate<span class="w"> </span>template<span class="w"> </span>--type<span class="w"> </span>config<span class="w"> </span>--mockup
+</span><span id="__span-18-18"><a id="__codelineno-18-18" name="__codelineno-18-18" href="#__codelineno-18-18"></a>
+</span><span id="__span-18-19"><a id="__codelineno-18-19" name="__codelineno-18-19" href="#__codelineno-18-19"></a><span class="c1"># Compile the project</span>
+</span><span id="__span-18-20"><a id="__codelineno-18-20" name="__codelineno-18-20" href="#__codelineno-18-20"></a>ezcompiler<span class="w"> </span>compile<span class="w"> </span>--compiler<span class="w"> </span>PyInstaller
+</span><span id="__span-18-21"><a id="__codelineno-18-21" name="__codelineno-18-21" href="#__codelineno-18-21"></a>
+</span><span id="__span-18-22"><a id="__codelineno-18-22" name="__codelineno-18-22" href="#__codelineno-18-22"></a><span class="c1"># Initialize TUF signing keys (one-time)</span>
+</span><span id="__span-18-23"><a id="__codelineno-18-23" name="__codelineno-18-23" href="#__codelineno-18-23"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>init
+</span><span id="__span-18-24"><a id="__codelineno-18-24" name="__codelineno-18-24" href="#__codelineno-18-24"></a>
+</span><span id="__span-18-25"><a id="__codelineno-18-25" name="__codelineno-18-25" href="#__codelineno-18-25"></a><span class="c1"># Publish the TUF update tree, then the release</span>
+</span><span id="__span-18-26"><a id="__codelineno-18-26" name="__codelineno-18-26" href="#__codelineno-18-26"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>update
+</span><span id="__span-18-27"><a id="__codelineno-18-27" name="__codelineno-18-27" href="#__codelineno-18-27"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>release<span class="w"> </span>--notes-file<span class="w"> </span>CHANGELOG.md
 </span></code></pre></div>
 
 
