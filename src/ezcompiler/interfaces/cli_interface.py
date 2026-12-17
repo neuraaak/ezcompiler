@@ -1016,8 +1016,8 @@ def compile_project(
     Use --skip-build to resume after a previous compile (zip, installer and
     release run against the existing output_folder).
 
-    A project declaring targets ([tool.ezcompiler.targets.<name>]) builds
-    every executable into one bundle; --target builds only some of them.
+    A project declaring targets (one tool.ezcompiler.targets table per
+    executable) builds them all into one bundle; --target builds only some.
 
     Examples:
 
@@ -1044,11 +1044,11 @@ def compile_project(
         # Build CLI overrides (only explicitly provided values)
         cli_overrides: dict[str, Any] = {}
         if compiler is not None:
-            cli_overrides["compiler"] = compiler
+            cli_overrides["compilation"] = {"compiler": compiler}
         if output_folder is not None:
             cli_overrides["output_folder"] = output_folder
         if debug:
-            cli_overrides["debug"] = True
+            cli_overrides["advanced"] = {"debug": True}
 
         # Load config with cascade
         config_obj = ConfigService.build_compiler_config(

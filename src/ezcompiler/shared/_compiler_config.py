@@ -883,7 +883,7 @@ class CompilerConfig:
                 sections at once.
         """
         owner: dict[str, str] = {
-            key: "racine" for key in config if key not in SECTION_SCHEMA
+            key: "the top level" for key in config if key not in SECTION_SCHEMA
         }
         for section, allowed in SECTION_SCHEMA.items():
             values = config.pop(section, {})
