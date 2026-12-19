@@ -42,9 +42,12 @@ def test_release_raises_when_keys_dir_missing(tmp_path: Path) -> None:
         releaser.release(bundle, "MyApp", "1.0.0", tmp_path / "repo")
 
 
-def test_release_calls_eztuf_and_returns_repository(
-    monkeypatch, tmp_path: Path
-) -> None:
+_DEFAULT_DAYS = {"root": 365, "targets": 7, "snapshot": 7, "timestamp": 1}
+
+
+@pytest.fixture
+def eztuf_calls(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """Record repository interactions without requiring the optional eztuf extra."""
     calls: dict[str, Any] = {}
 
     class _FakeRepo:
@@ -61,18 +64,31 @@ def test_release_calls_eztuf_and_returns_repository(
         def publish_changes(self, private_key_dirs=None, **_):
             calls["publish"] = private_key_dirs
 
+        def save_config(self):
+            calls["save_config"] = True
+
+        def initialize(self, *, password_provider):
+            calls["initialize"] = password_provider
+
     class _FakeTargetMeta:
         @staticmethod
         def compose_filename(name, version, **_):
             return f"{name}-{version}.tar.gz"
 
     fake_repo_mod = _types.ModuleType("eztuf.repo")
+    fake_repo_mod.DEFAULT_EXPIRATION_DAYS = _DEFAULT_DAYS.copy()  # type: ignore[attr-defined]
     fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
     fake_common = _types.ModuleType("eztuf.common")
     monkeypatch.setitem(sys.modules, "eztuf.common", fake_common)
     fake_common.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
 
+    return calls
+
+
+def test_release_calls_eztuf_and_returns_repository(
+    eztuf_calls, tmp_path: Path
+) -> None:
     bundle = _make_bundle(tmp_path)
     keys = tmp_path / "keystore"
     keys.mkdir()
@@ -84,40 +100,19 @@ def test_release_calls_eztuf_and_returns_repository(
     )
 
     assert result == repo_dir
-    assert calls["add_bundle"][1] == "1.0.0"
-    assert calls["publish"] == [keys]
-    # Roles loaded non-interactively (no key creation/overwrite prompt)
-    assert calls["load_keys_and_roles"] is False
+    assert eztuf_calls["add_bundle"] == (bundle, "1.0.0")
+    assert eztuf_calls["publish"] == [keys]
+    assert eztuf_calls["load_keys_and_roles"] is False
 
 
 def test_release_fails_fast_when_version_already_released(
-    monkeypatch, tmp_path: Path
+    eztuf_calls, tmp_path: Path
 ) -> None:
-    class _FakeRepo:
-        def __init__(self, **kwargs):
-            self.targets_dir = Path(kwargs["repo_dir"]) / "targets"
-
-        def _load_keys_and_roles(self, create_keys=True):
-            raise AssertionError("must fail before loading roles")
-
-    class _FakeTargetMeta:
-        @staticmethod
-        def compose_filename(name, version, **_):
-            return f"{name}-{version}.tar.gz"
-
-    fake_repo_mod = _types.ModuleType("eztuf.repo")
-    fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
-    fake_common = _types.ModuleType("eztuf.common")
-    monkeypatch.setitem(sys.modules, "eztuf.common", fake_common)
-    fake_common.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
-
     bundle = _make_bundle(tmp_path)
     keys = tmp_path / "keystore"
     keys.mkdir()
     repo_dir = tmp_path / "repo"
     _make_initialized_repo(repo_dir)
-    # Pre-existing archive for version 1.0.0
     targets = repo_dir / "targets"
     targets.mkdir(parents=True)
     (targets / "MyApp-1.0.0.tar.gz").write_bytes(b"old")
@@ -125,84 +120,32 @@ def test_release_fails_fast_when_version_already_released(
     releaser = EztufReleaser({"keys_dir": keys})
     with pytest.raises(ReleaseError, match="already released"):
         releaser.release(bundle, "MyApp", "1.0.0", repo_dir)
+    assert "load_keys_and_roles" not in eztuf_calls
+    assert "publish" not in eztuf_calls
 
 
 def test_release_fails_fast_when_repo_not_initialized(
-    monkeypatch, tmp_path: Path
+    eztuf_calls, tmp_path: Path
 ) -> None:
-    """Keys exist but the TUF metadata tree is missing: fail fast, never prompt."""
-
-    class _FakeRepo:
-        def __init__(self, **kwargs):
-            self.targets_dir = Path(kwargs["repo_dir"]) / "targets"
-
-        def _load_keys_and_roles(self, create_keys=True):
-            raise AssertionError("must fail before touching eztuf roles")
-
-    class _FakeTargetMeta:
-        @staticmethod
-        def compose_filename(name, version, **_):
-            return f"{name}-{version}.tar.gz"
-
-    fake_repo_mod = _types.ModuleType("eztuf.repo")
-    fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
-    fake_common = _types.ModuleType("eztuf.common")
-    monkeypatch.setitem(sys.modules, "eztuf.common", fake_common)
-    fake_common.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
-
-    bundle = _make_bundle(tmp_path)
     keys = tmp_path / "keystore"
     keys.mkdir()
-    repo_dir = tmp_path / "repo"  # no metadata/root.json
-
     releaser = EztufReleaser({"keys_dir": keys})
     with pytest.raises(ReleaseError, match="not initialized"):
-        releaser.release(bundle, "MyApp", "1.0.0", repo_dir)
+        releaser.release(_make_bundle(tmp_path), "MyApp", "1.0.0", tmp_path / "repo")
+    assert "init" not in eztuf_calls
 
 
-def test_release_forwards_expiration_days(monkeypatch, tmp_path: Path) -> None:
-    calls: dict[str, Any] = {}
-
-    class _FakeRepo:
-        def __init__(self, **kwargs):
-            calls["init"] = kwargs
-            self.targets_dir = Path(kwargs["repo_dir"]) / "targets"
-
-        def _load_keys_and_roles(self, create_keys=True):
-            pass
-
-        def add_bundle(self, new_bundle_dir, new_version=None, **_):
-            pass
-
-        def publish_changes(self, private_key_dirs=None, **_):
-            pass
-
-    class _FakeTargetMeta:
-        @staticmethod
-        def compose_filename(name, version, **_):
-            return f"{name}-{version}.tar.gz"
-
-    fake_repo_mod = _types.ModuleType("eztuf.repo")
-    defaults = {"root": 365, "targets": 7, "snapshot": 7, "timestamp": 1}
-    fake_repo_mod.DEFAULT_EXPIRATION_DAYS = defaults.copy()  # type: ignore[attr-defined]
-    fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
-    fake_common = _types.ModuleType("eztuf.common")
-    monkeypatch.setitem(sys.modules, "eztuf.common", fake_common)
-    fake_common.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
-
-    bundle = _make_bundle(tmp_path)
+def test_release_forwards_expiration_days(eztuf_calls, tmp_path: Path) -> None:
     keys = tmp_path / "keystore"
     keys.mkdir()
     repo_dir = tmp_path / "repo"
     _make_initialized_repo(repo_dir)
 
     EztufReleaser({"keys_dir": keys, "expiration_days": {"timestamp": 30}}).release(
-        bundle, "MyApp", "1.0.0", repo_dir
+        _make_bundle(tmp_path), "MyApp", "1.0.0", repo_dir
     )
 
-    assert calls["init"]["expiration_days"] == {**defaults, "timestamp": 30}
+    assert eztuf_calls["init"]["expiration_days"] == {**_DEFAULT_DAYS, "timestamp": 30}
 
 
 def test_refresh_expiration_refreshes_roles_and_publishes(
@@ -274,26 +217,8 @@ def test_init_keys_skips_when_repo_fully_initialized(tmp_path: Path) -> None:
 
 
 def test_init_keys_initializes_when_keys_present_but_metadata_missing(
-    monkeypatch, tmp_path: Path
+    eztuf_calls, tmp_path: Path
 ) -> None:
-    """Keys exist but the repo metadata was never created (or was cleaned):
-    init must (re)run initialize() instead of skipping."""
-    calls: dict[str, Any] = {}
-
-    class _FakeRepo:
-        def __init__(self, **kwargs: object) -> None:
-            calls["init"] = kwargs
-
-        def save_config(self) -> None:
-            calls["save_config"] = True
-
-        def initialize(self, *, password_provider) -> None:
-            calls["initialize"] = True
-
-    fake_repo_mod = _types.ModuleType("eztuf.repo")
-    fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
-
     keys = tmp_path / "keystore"
     keys.mkdir()
     (keys / "root.pem").write_bytes(b"fake-key")  # keys already present
@@ -302,7 +227,7 @@ def test_init_keys_initializes_when_keys_present_but_metadata_missing(
     result = EztufReleaser().init_keys("MyApp", repo_dir, keys)
 
     assert result is True
-    assert calls.get("initialize") is True
+    assert callable(eztuf_calls["initialize"])
 
 
 def test_init_keys_raises_signing_key_error_when_keys_dir_not_creatable(
@@ -323,32 +248,16 @@ def test_init_keys_raises_signing_key_error_when_keys_dir_not_creatable(
 
 
 def test_init_keys_calls_eztuf_repository_and_returns_true(
-    monkeypatch, tmp_path: Path
+    eztuf_calls, tmp_path: Path
 ) -> None:
-    calls: dict[str, Any] = {}
-
-    class _FakeRepo:
-        def __init__(self, **kwargs: object) -> None:
-            calls["init"] = kwargs
-
-        def save_config(self) -> None:
-            calls["save_config"] = True
-
-        def initialize(self, *, password_provider) -> None:
-            calls["initialize"] = True
-
-    fake_repo_mod = _types.ModuleType("eztuf.repo")
-    fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
-
     keys = tmp_path / "keystore"
     repo_dir = tmp_path / "repo"
 
     result = EztufReleaser().init_keys("MyApp", repo_dir, keys)
 
     assert result is True
-    assert calls.get("save_config") is True
-    assert calls.get("initialize") is True
+    assert eztuf_calls["save_config"] is True
+    assert callable(eztuf_calls["initialize"])
 
 
 def test_init_keys_wraps_eztuf_exception_as_release_error(
