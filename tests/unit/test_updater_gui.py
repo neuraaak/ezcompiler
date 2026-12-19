@@ -275,15 +275,13 @@ def _load_generated_update(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 
 @pytest.mark.parametrize("frozen", [False, True])
-def test_gui_install_should_pass_the_restart_command_only_when_frozen(
+def test_gui_install_should_disable_restart_only_in_source_mode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, frozen: bool
 ) -> None:
-    # eztuf >= 0.3 restarts automatically when given an argv list, and ends
-    # on "Fermer" without one: a plain interpreter must not be relaunched.
     update = _load_generated_update(tmp_path, monkeypatch)
     calls: list[dict[str, Any]] = []
     client = types.SimpleNamespace(
-        download_and_apply_update=lambda **kwargs: calls.append(kwargs)
+        download_and_apply_update=lambda **kwargs: calls.append(kwargs) or True
     )
     monkeypatch.setattr(update, "_make_client", lambda: client)
     monkeypatch.setattr(
@@ -297,5 +295,25 @@ def test_gui_install_should_pass_the_restart_command_only_when_frozen(
 
     assert len(calls) == 1
     assert calls[0]["gui"] is True
-    expected = [sys.executable] if frozen else None
+    expected = None if frozen else []
     assert calls[0]["restart_command"] == expected
+
+
+@pytest.mark.parametrize("gui", [False, True])
+def test_cancelled_install_should_keep_running(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gui: bool
+) -> None:
+    update = _load_generated_update(tmp_path, monkeypatch)
+    monkeypatch.setattr(update, "UPDATER_GUI", gui)
+    monkeypatch.setattr("builtins.input", lambda _: "n")
+
+    def install(*, confirm, **kwargs):
+        assert kwargs["skip_confirmation"] is False
+        return confirm("Install?")
+
+    client = types.SimpleNamespace(
+        check_for_updates=lambda **_: types.SimpleNamespace(version="2.0.0"),
+        download_and_apply_update=install,
+    )
+    monkeypatch.setattr(update, "_make_client", lambda: client)
+    assert update.check_and_apply() is False

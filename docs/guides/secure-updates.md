@@ -195,6 +195,10 @@ Via CLI:
 ezcompiler updater generate --output-dir src/updater
 ```
 
+When upgrading to eztuf 1.x, regenerate the updater before rebuilding the app.
+Merge any local changes to the generated scripts. The new client passes an explicit
+confirmation callback and keeps the application open when installation is declined.
+
 ---
 
 ## 📝 Step 6 — Wire the updater into your app
@@ -204,9 +208,10 @@ repository once, and if a newer version is available it downloads and applies it
 then exits so eztuf can swap the files and relaunch. It never blocks startup: a
 failed check is reported and ignored.
 
-An unreachable repository is a failed check, never "up to date": the client
-probes `metadata/timestamp.json` first, and `get_latest_version()` and
-`check_and_apply()` raise `update.UpdateCheckError` when it cannot be fetched.
+The generated client requires a successful metadata refresh. If a download or
+signature check fails during refresh, `get_latest_version()` and
+`check_and_apply()` surface the failure instead of reporting "up to date".
+For refresh errors wrapped by eztuf, they raise `update.UpdateCheckError`.
 `update.main()` and `report_latest()` print `could not check for updates`
 instead. Catch `UpdateCheckError` to show that state in your own UI:
 
@@ -304,11 +309,14 @@ compiler.refresh_release_expiration(days=60)
 Both require the signing keys (`tuf init`). After a refresh, re-run
 `ezcompiler publish update` so the freshly-signed metadata reaches the clients.
 
-### Install through the GUI installer (experimental)
+### Install through the GUI installer
 
-eztuf 0.3 ships a native installer for Windows x86_64. It confirms the update,
+eztuf 1.x ships a native installer for Windows x86_64. It confirms the update,
 waits for the application to exit, copies the files with a rollback on error,
 then restarts the application automatically after a 3-second countdown.
+Closing the window before confirmation returns `False` and leaves the application running.
+Compiled applications restart with their original arguments and working directory.
+Running the generated script from source disables automatic restart.
 Closing the window during the countdown skips the restart. Enable it in the
 `release` section:
 

@@ -12,7 +12,7 @@ never requires the optional extra. This adapter only builds/signs the LOCAL
 repository tree; publishing it to a remote target is delegated to the existing
 uploaders by ``ReleaseService``.
 
-API pinned on eztuf 0.3 (the tufup fork ported to python-tuf 7). eztuf keeps
+Targets eztuf 1.x (the tufup fork ported to python-tuf 7). eztuf keeps
 tufup's on-disk layout, so repositories built by ezcompiler 4.x stay valid;
 only their key files need a one-time ``ezcompiler tuf migrate-keys``.
 """
@@ -22,6 +22,7 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
+import getpass
 import importlib
 import json
 from pathlib import Path
@@ -84,6 +85,18 @@ def _require_eztuf_keys(keys_dir: Path) -> None:
             )
 
 
+def _prompt_password(path: Path) -> str:
+    """Read a key password without storing it in the project configuration."""
+    return getpass.getpass(f"Password for {path.name}: ")
+
+
+def _signing_password(path: Path) -> str | None:
+    """Only encrypted PKCS#8 keys need a password for signing."""
+    if path.read_bytes().startswith(b"-----BEGIN ENCRYPTED PRIVATE KEY-----"):
+        return _prompt_password(path)
+    return None
+
+
 def _import_eztuf_module(name: str) -> Any:
     """Import an ``eztuf`` module lazily, as eztuf is an optional extra."""
     try:
@@ -129,9 +142,6 @@ class EztufReleaser(BaseReleaser):
         )
         _require_eztuf_keys(keys_dir)
 
-        # Fail fast on a half-initialized repo (keys present but metadata tree
-        # missing): eztuf would otherwise prompt interactively to create the
-        # metadata directory (input("Create directory ...?")), hanging the build.
         _require_initialized_repo(
             repo_dir,
             "Run key/repo initialization first (e.g. `ezcompiler tuf init`).",
@@ -141,14 +151,11 @@ class EztufReleaser(BaseReleaser):
 
         try:
             repository = self._open_repository(eztuf_repo, app_name, repo_dir, keys_dir)
-            # Fail fast on an already-released version: TUF versions are immutable
-            # once published, and eztuf would otherwise prompt interactively
-            # (input("Overwrite?")), hanging the automated build.
-            archive_path = (
-                repository.targets_dir
-                / eztuf_repo.TargetMeta.compose_filename(
-                    name=app_name, version=version, is_archive=True
-                )
+            # Reject duplicate versions before eztuf silently reuses the archive.
+            archive_path = repository.targets_dir / _import_eztuf_module(
+                "eztuf.common"
+            ).TargetMeta.compose_filename(
+                name=app_name, version=version, is_archive=True
             )
             if archive_path.exists():
                 raise ReleaseError(
@@ -157,7 +164,7 @@ class EztufReleaser(BaseReleaser):
                 )
             # Load existing keys/roles from disk (self.roles stays None otherwise).
             # Use create_keys=False — same path as Repository.from_config() — so the
-            # build never prompts to overwrite keys nor regenerates them.
+            # build never regenerates keys.
             repository._load_keys_and_roles(create_keys=False)
             repository.add_bundle(
                 new_bundle_dir=bundle_dir,
@@ -165,7 +172,9 @@ class EztufReleaser(BaseReleaser):
                 skip_patch=not patch,
                 required=required,
             )
-            repository.publish_changes(private_key_dirs=[keys_dir])
+            repository.publish_changes(
+                private_key_dirs=[keys_dir], password_provider=_signing_password
+            )
         except (ReleaseError, SigningKeyError):
             raise
         except Exception as exc:
@@ -190,8 +199,7 @@ class EztufReleaser(BaseReleaser):
         # Idempotent only when the repo is FULLY initialized: keys present AND
         # the metadata tree exists. Keys and metadata live in separate dirs, so
         # checking keys alone would skip initialize() on a repo whose metadata
-        # was never created (or was cleaned), leaving release() to hang on
-        # eztuf's interactive metadata-dir prompt. eztuf.initialize() is safe to
+        # was never created (or was cleaned). initialize() is safe to
         # call for existing keys (it never regenerates them).
         if any(keys_dir.iterdir()) and (repo_dir / _ROOT_METADATA).exists():
             return False
@@ -202,7 +210,7 @@ class EztufReleaser(BaseReleaser):
         try:
             repository = self._open_repository(eztuf_repo, app_name, repo_dir, keys_dir)
             repository.save_config()
-            repository.initialize()
+            repository.initialize(password_provider=_signing_password)
         except (ReleaseError, SigningKeyError):
             raise
         except Exception as exc:
@@ -255,7 +263,9 @@ class EztufReleaser(BaseReleaser):
             repository._load_keys_and_roles(create_keys=False)
             for role_name in roles:
                 repository.refresh_expiration_date(role_name=role_name, days=days)
-            repository.publish_changes(private_key_dirs=[keys_dir])
+            repository.publish_changes(
+                private_key_dirs=[keys_dir], password_provider=_signing_password
+            )
         except (ReleaseError, SigningKeyError):
             raise
         except Exception as exc:
@@ -310,7 +320,9 @@ class EztufReleaser(BaseReleaser):
             name = Path(latest.target_path_str).name
             version = name[len(app_name) + 1 : -len(".tar.gz")]
             repository.remove_latest_bundle()
-            repository.publish_changes(private_key_dirs=[keys_dir])
+            repository.publish_changes(
+                private_key_dirs=[keys_dir], password_provider=_signing_password
+            )
         except (ReleaseError, SigningKeyError):
             raise
         except Exception as exc:
@@ -345,7 +357,11 @@ class EztufReleaser(BaseReleaser):
         """
         migrate = _import_eztuf_module("eztuf.repo.migrate")
         try:
-            return list(migrate.migrate_keys(source_dir, target_dir))
+            return list(
+                migrate.migrate_keys(
+                    source_dir, target_dir, password_provider=_prompt_password
+                )
+            )
         except (OSError, ValueError) as exc:
             raise SigningKeyError(f"Key migration failed: {exc}") from exc
 
@@ -357,11 +373,15 @@ class EztufReleaser(BaseReleaser):
         self, eztuf_repo: Any, app_name: str, repo_dir: Path, keys_dir: Path
     ) -> Any:
         """Instantiate an eztuf Repository bound to this releaser's config."""
+        # ezcompiler accepts partial overrides. eztuf 1.x requires all four roles.
+        days = self._config.get("expiration_days")
+        if days is not None:
+            days = {**eztuf_repo.DEFAULT_EXPIRATION_DAYS, **days}
         return eztuf_repo.Repository(
             app_name=app_name,
             repo_dir=str(repo_dir),
             keys_dir=str(keys_dir),
-            expiration_days=self._config.get("expiration_days"),
+            expiration_days=days,
         )
 
     # ////////////////////////////////////////////////

@@ -88,4 +88,4 @@ warning is possible; they are removed in 6.0.
 The next `ezcompiler compile` signs the release with eztuf, in the same tree
 as before. Optionally, enable the native GUI installer with
 `release.tuf_updater_gui` (see
-[Secure updates](secure-updates.md#install-through-the-gui-installer-experimental)).
+[Secure updates](secure-updates.md#install-through-the-gui-installer)).

@@ -173,3 +173,26 @@ def test_should_convert_tufup_keys_to_the_eztuf_format(tmp_path: Path) -> None:
     target = tmp_path / "eztuf_keys"
     assert (target / "root").read_text(encoding="utf-8").startswith("-----BEGIN")
     assert "keyid" in json.loads((target / "root.pub").read_text(encoding="utf-8"))
+
+
+def test_sign_with_encrypted_targets_key(tmp_path: Path, monkeypatch) -> None:
+    repo = pytest.importorskip("eztuf.repo")
+    monkeypatch.chdir(tmp_path)
+    keys = tmp_path / "keys"
+    keys.mkdir()
+    path = repo.Keys(dir_path=keys).private_key_path("targets")
+    repo.Keys.create_key_pair(path, encrypted=True, password="test")
+    prompts = []
+    monkeypatch.setattr(
+        "getpass.getpass", lambda prompt: prompts.append(prompt) or "test"
+    )
+    releaser = EztufReleaser({"keys_dir": keys})
+    repo_dir = tmp_path / "repo"
+    releaser.init_keys("App", repo_dir, keys)
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / "app.exe").write_bytes(b"test")
+    releaser.release(bundle, "App", "1.0.0", repo_dir)
+    assert "App-1.0.0.tar.gz" in _signed_targets(repo_dir)["targets"]
+    assert prompts
+    assert all(path.name in prompt for prompt in prompts)
