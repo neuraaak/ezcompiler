@@ -891,10 +891,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#install-through-the-gui-installer-experimental" class="md-nav__link">
+  <a href="#install-through-the-gui-installer" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Install through the GUI installer (experimental)
+        Install through the GUI installer
       </span>
     </span>
   </a>
@@ -1731,10 +1731,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#install-through-the-gui-installer-experimental" class="md-nav__link">
+  <a href="#install-through-the-gui-installer" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Install through the GUI installer (experimental)
+        Install through the GUI installer
       </span>
     </span>
   </a>
@@ -2066,15 +2066,19 @@ in v5: use the <code>ezcompiler publish</code> commands. The calls still work bu
 <p>Via CLI:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>ezcompiler<span class="w"> </span>updater<span class="w"> </span>generate<span class="w"> </span>--output-dir<span class="w"> </span>src/updater
 </span></code></pre></div>
+<p>When upgrading to eztuf 1.x, regenerate the updater before rebuilding the app.
+Merge any local changes to the generated scripts. The new client passes an explicit
+confirmation callback and keeps the application open when installation is declined.</p>
 <hr />
 <h2 id="step-6-wire-the-updater-into-your-app">📝 Step 6 — Wire the updater into your app<a class="headerlink" href="#step-6-wire-the-updater-into-your-app" title="Anchor link to this section">&para;</a></h2>
 <p>Call <code>update.main()</code> at the very top of your app's entry point. It checks the
 repository once, and if a newer version is available it downloads and applies it,
 then exits so eztuf can swap the files and relaunch. It never blocks startup: a
 failed check is reported and ignored.</p>
-<p>An unreachable repository is a failed check, never "up to date": the client
-probes <code>metadata/timestamp.json</code> first, and <code>get_latest_version()</code> and
-<code>check_and_apply()</code> raise <code>update.UpdateCheckError</code> when it cannot be fetched.
+<p>The generated client requires a successful metadata refresh. If a download or
+signature check fails during refresh, <code>get_latest_version()</code> and
+<code>check_and_apply()</code> surface the failure instead of reporting "up to date".
+For refresh errors wrapped by eztuf, they raise <code>update.UpdateCheckError</code>.
 <code>update.main()</code> and <code>report_latest()</code> print <code>could not check for updates</code>
 instead. Catch <code>UpdateCheckError</code> to show that state in your own UI:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">try</span><span class="p">:</span>
@@ -2151,10 +2155,13 @@ without cutting a new release — run this periodically (e.g. a scheduled job):<
 </span></code></pre></div>
 <p>Both require the signing keys (<code>tuf init</code>). After a refresh, re-run
 <code>ezcompiler publish update</code> so the freshly-signed metadata reaches the clients.</p>
-<h3 id="install-through-the-gui-installer-experimental">Install through the GUI installer (experimental)<a class="headerlink" href="#install-through-the-gui-installer-experimental" title="Anchor link to this section">&para;</a></h3>
-<p>eztuf 0.3 ships a native installer for Windows x86_64. It confirms the update,
+<h3 id="install-through-the-gui-installer">Install through the GUI installer<a class="headerlink" href="#install-through-the-gui-installer" title="Anchor link to this section">&para;</a></h3>
+<p>eztuf 1.x ships a native installer for Windows x86_64. It confirms the update,
 waits for the application to exit, copies the files with a rollback on error,
 then restarts the application automatically after a 3-second countdown.
+Closing the window before confirmation returns <code>False</code> and leaves the application running.
+Compiled applications restart with their original arguments and working directory.
+Running the generated script from source disables automatic restart.
 Closing the window during the countdown skips the restart. Enable it in the
 <code>release</code> section:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">[tool.ezcompiler.release]</span>
