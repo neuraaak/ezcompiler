@@ -255,7 +255,7 @@ class CompilerConfig:
     # defaults (root=365, targets=7, snapshot=7, timestamp=1). Raise these for
     # projects updated irregularly so metadata does not expire between releases.
     tuf_expiration_days: dict[str, int] | None = None
-    # Install updates through eztuf's native GUI installer (experimental):
+    # Install updates through eztuf's native GUI installer:
     # the generated client passes gui=True and the compilers embed the
     # Windows binary where eztuf looks for it inside the bundle.
     tuf_updater_gui: bool = False

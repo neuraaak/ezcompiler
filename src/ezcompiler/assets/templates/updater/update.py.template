@@ -19,11 +19,12 @@ from urllib.parse import urlparse
 from urllib.request import url2pathname
 
 from eztuf.client import Client
+from eztuf.exceptions import RepositoryError
 
 # eztuf keeps tufup's Windows batch template in a private module; it is
 # imported for the relaunch line below, the only use made of it.
 from eztuf._utils.platform_specific import ON_WINDOWS, WIN_BATCH_TEMPLATE
-from tuf.api.exceptions import DownloadError, DownloadHTTPError
+from tuf.api.exceptions import DownloadHTTPError
 from tuf.ngclient import FetcherInterface
 
 from settings import (
@@ -38,8 +39,6 @@ from settings import (
 )
 
 _CHUNK_SIZE = 64 * 1024
-# Upper bound on timestamp.json during the reachability probe.
-_PROBE_MAX_BYTES = 1024 * 1024
 
 
 class UpdateCheckError(RuntimeError):
@@ -118,31 +117,8 @@ def _bootstrap_trust_root() -> None:
     shutil.copy(_BUNDLED_ROOT, cached_root)
 
 
-def _probe_repository(fetcher: FetcherInterface) -> None:
-    """Fail with UpdateCheckError unless the repository's timestamp is reachable.
-
-    eztuf's check_for_updates() swallows download errors and returns None,
-    the value it also returns when no update exists. Fetching
-    ``timestamp.json`` first, with the client's own fetcher (same proxy and
-    authentication settings) but outside its TrustedMetadataSet, tells the
-    two apart (an extra refresh() on the client raises "Cannot update
-    timestamp after snapshot").
-    """
-    url = f"{UPDATE_URL}/metadata/timestamp.json"
-    try:
-        fetcher.download_bytes(url, _PROBE_MAX_BYTES)
-    except DownloadError as exc:
-        raise UpdateCheckError(
-            f"update repository unreachable ({url}): {exc}"
-        ) from exc
-
-
 def _make_client() -> Client:
-    """Build an eztuf Client anchored on the bundled trusted root.
-
-    Raises:
-        UpdateCheckError: If the update repository is unreachable.
-    """
+    """Build an eztuf Client anchored on the bundled trusted root."""
     _bootstrap_trust_root()
     TARGET_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -154,30 +130,32 @@ def _make_client() -> Client:
         metadata_base_url=f"{UPDATE_URL}/metadata/",
         target_dir=TARGET_DIR,
         target_base_url=f"{UPDATE_URL}/targets/",
+        refresh_required=True,
         bootstrap=_BUNDLED_ROOT.read_bytes(),
     )
     # eztuf's urllib3 fetcher cannot read file://: swap it for a file
     # fetcher when serving from disk.
     if UPDATE_URL.startswith("file://"):
         client._fetcher = _FileFetcher()
-    _probe_repository(client._fetcher)
     return client
 
 
 def _refresh_and_check(client: Client, pre: str | None):
-    """Refresh TUF metadata (via check_for_updates) and return a newer target.
+    """Keep a failed refresh distinct from a successful check with no update."""
+    try:
+        return client.check_for_updates(pre=pre)
+    except RepositoryError as exc:
+        raise UpdateCheckError(f"update repository unreachable or invalid: {exc}") from exc
 
-    eztuf's check_for_updates() already refreshes the client internally and
-    only swallows DownloadError/UnsignedMetadataError (repo unreachable or
-    incomplete), returning None for those — indistinguishable from "no
-    update". Any other failure (e.g. signature/format errors) still
-    propagates, so callers can tell a real "up to date" from a broken
-    refresh. An extra explicit refresh call beforehand would refresh
-    the same TrustedMetadataSet twice and raise
-    ``RuntimeError: Cannot update timestamp after snapshot`` — tuf does not
-    allow replaying the update sequence on an already-refreshed client.
-    """
-    return client.check_for_updates(pre=pre)
+
+def _confirm(prompt: str) -> bool:
+    """Confirm console installs, including the native installer's fallback."""
+    if sys.stdin is None:
+        return False
+    try:
+        return input(prompt + " ").strip().lower() in {"", "y", "yes"}
+    except (EOFError, OSError):
+        return False
 
 
 def get_latest_version(*, pre: str | None = None) -> str | None:
@@ -241,14 +219,14 @@ def check_and_apply(
         # The GUI confirms (unless skipped), waits for this process to exit,
         # copies the files with rollback on error, then restarts the frozen app
         # automatically after a 3 s countdown (closing the window skips it).
-        client.download_and_apply_update(
+        return client.download_and_apply_update(
+            confirm=_confirm,
             skip_confirmation=skip_confirmation,
             gui=True,
             gui_theme=GUI_THEME,
             gui_accent=GUI_ACCENT,
-            restart_command=[sys.executable] if getattr(sys, "frozen", False) else None,
+            restart_command=None if getattr(sys, "frozen", False) else [],
         )
-        return True
     install_kwargs = {}
     if ON_WINDOWS:
         exe_name = Path(sys.executable).name if getattr(sys, "frozen", False) else f"{APP_NAME}.exe"
@@ -256,10 +234,9 @@ def check_and_apply(
             "batch_template": _WIN_RESTART_BATCH_TEMPLATE,
             "batch_template_extra_kwargs": {"exe_name": exe_name},
         }
-    client.download_and_apply_update(
-        skip_confirmation=skip_confirmation, **install_kwargs
+    return client.download_and_apply_update(
+        confirm=_confirm, skip_confirmation=skip_confirmation, **install_kwargs
     )
-    return True
 
 
 def apply_and_quit(*, pre: str | None = None, skip_confirmation: bool = True) -> bool:

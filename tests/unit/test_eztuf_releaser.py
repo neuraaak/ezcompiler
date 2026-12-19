@@ -68,7 +68,9 @@ def test_release_calls_eztuf_and_returns_repository(
 
     fake_repo_mod = _types.ModuleType("eztuf.repo")
     fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
-    fake_repo_mod.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
+    fake_common = _types.ModuleType("eztuf.common")
+    monkeypatch.setitem(sys.modules, "eztuf.common", fake_common)
+    fake_common.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
 
     bundle = _make_bundle(tmp_path)
@@ -105,7 +107,9 @@ def test_release_fails_fast_when_version_already_released(
 
     fake_repo_mod = _types.ModuleType("eztuf.repo")
     fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
-    fake_repo_mod.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
+    fake_common = _types.ModuleType("eztuf.common")
+    monkeypatch.setitem(sys.modules, "eztuf.common", fake_common)
+    fake_common.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
 
     bundle = _make_bundle(tmp_path)
@@ -142,7 +146,9 @@ def test_release_fails_fast_when_repo_not_initialized(
 
     fake_repo_mod = _types.ModuleType("eztuf.repo")
     fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
-    fake_repo_mod.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
+    fake_common = _types.ModuleType("eztuf.common")
+    monkeypatch.setitem(sys.modules, "eztuf.common", fake_common)
+    fake_common.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
 
     bundle = _make_bundle(tmp_path)
@@ -178,8 +184,12 @@ def test_release_forwards_expiration_days(monkeypatch, tmp_path: Path) -> None:
             return f"{name}-{version}.tar.gz"
 
     fake_repo_mod = _types.ModuleType("eztuf.repo")
+    defaults = {"root": 365, "targets": 7, "snapshot": 7, "timestamp": 1}
+    fake_repo_mod.DEFAULT_EXPIRATION_DAYS = defaults.copy()  # type: ignore[attr-defined]
     fake_repo_mod.Repository = _FakeRepo  # type: ignore[attr-defined]
-    fake_repo_mod.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
+    fake_common = _types.ModuleType("eztuf.common")
+    monkeypatch.setitem(sys.modules, "eztuf.common", fake_common)
+    fake_common.TargetMeta = _FakeTargetMeta  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "eztuf.repo", fake_repo_mod)
 
     bundle = _make_bundle(tmp_path)
@@ -192,7 +202,7 @@ def test_release_forwards_expiration_days(monkeypatch, tmp_path: Path) -> None:
         bundle, "MyApp", "1.0.0", repo_dir
     )
 
-    assert calls["init"]["expiration_days"] == {"timestamp": 30}
+    assert calls["init"]["expiration_days"] == {**defaults, "timestamp": 30}
 
 
 def test_refresh_expiration_refreshes_roles_and_publishes(
@@ -277,7 +287,7 @@ def test_init_keys_initializes_when_keys_present_but_metadata_missing(
         def save_config(self) -> None:
             calls["save_config"] = True
 
-        def initialize(self) -> None:
+        def initialize(self, *, password_provider) -> None:
             calls["initialize"] = True
 
     fake_repo_mod = _types.ModuleType("eztuf.repo")
@@ -324,7 +334,7 @@ def test_init_keys_calls_eztuf_repository_and_returns_true(
         def save_config(self) -> None:
             calls["save_config"] = True
 
-        def initialize(self) -> None:
+        def initialize(self, *, password_provider) -> None:
             calls["initialize"] = True
 
     fake_repo_mod = _types.ModuleType("eztuf.repo")
@@ -351,7 +361,7 @@ def test_init_keys_wraps_eztuf_exception_as_release_error(
         def save_config(self) -> None:
             raise RuntimeError("disk full")
 
-        def initialize(self) -> None:
+        def initialize(self, *, password_provider) -> None:
             pass
 
     fake_repo_mod = _types.ModuleType("eztuf.repo")

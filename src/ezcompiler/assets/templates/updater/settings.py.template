@@ -14,8 +14,8 @@ APP_NAME = "#APP_NAME#"
 VERSION = "#VERSION#"
 UPDATE_URL = "#UPDATE_URL#"
 
-# Install updates through eztuf's native GUI installer (experimental,
-# Windows x86_64) instead of the console batch script. Set by
+# Install updates through eztuf's native GUI installer
+# on Windows x86_64 instead of the console batch script. Set by
 # `release.tuf_updater_gui`: the compilers then embed the GUI binary.
 # The GUI must be started from the application's main thread.
 UPDATER_GUI = #UPDATER_GUI#
