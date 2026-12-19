@@ -194,4 +194,5 @@ def test_sign_with_encrypted_targets_key(tmp_path: Path, monkeypatch) -> None:
     (bundle / "app.exe").write_bytes(b"test")
     releaser.release(bundle, "App", "1.0.0", repo_dir)
     assert "App-1.0.0.tar.gz" in _signed_targets(repo_dir)["targets"]
-    assert prompts and all(path.name in prompt for prompt in prompts)
+    assert prompts
+    assert all(path.name in prompt for prompt in prompts)

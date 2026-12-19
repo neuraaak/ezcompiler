@@ -130,8 +130,10 @@ def test_release_fails_fast_when_repo_not_initialized(
     keys = tmp_path / "keystore"
     keys.mkdir()
     releaser = EztufReleaser({"keys_dir": keys})
+    bundle = _make_bundle(tmp_path)
+    repo_dir = tmp_path / "repo"
     with pytest.raises(ReleaseError, match="not initialized"):
-        releaser.release(_make_bundle(tmp_path), "MyApp", "1.0.0", tmp_path / "repo")
+        releaser.release(bundle, "MyApp", "1.0.0", repo_dir)
     assert "init" not in eztuf_calls
 
 
