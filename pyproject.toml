@@ -128,7 +128,6 @@ dev = [
     "Nuitka>=4.0,<5",
 
     # Build and distribution
-    "build>=1.4,<2",
     "twine>=7.0,<8",
 ]
 
