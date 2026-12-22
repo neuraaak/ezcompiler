@@ -1,4 +1,35 @@
+---
+hide:
+  - navigation
+  - toc
+---
+
+<div class="ez-hero" markdown>
+
+![](assets/logo-min.png){ .ez-hero__logo }
+
 # EzCompiler
+
+From a Python script to a Windows release: compile, package, install, update.
+{ .ez-hero__tagline }
+
+[Get started](getting-started.md){ .md-button .md-button--primary }
+[Build your configuration](examples/index.md#build-your-own-configuration){ .md-button }
+
+<div class="ez-hero__flow" markdown>
+
+1. [`main.py`](getting-started.md)
+2. [`MyApp.exe`](guides/configuration.md)
+3. [`MyApp-setup.exe`](guides/windows-installer.md)
+4. [Signed updates](guides/secure-updates.md)
+
+</div>
+
+</div>
+
+--8<-- "includes/compile-demo.md"
+
+**EzCompiler** is a Python framework for compiling projects to executables, packaging them as ZIP archives, and distributing them — through a single typed API.
 
 [![PyPI version](https://img.shields.io/pypi/v/ezcompiler?style=flat&logo=pypi&logoColor=white&cacheSeconds=900)](https://pypi.org/project/ezcompiler/)
 [![Python versions](https://img.shields.io/badge/python-3.13%20%7C%203.14%20%7C%203.15-blue?style=flat&logo=python&logoColor=white&cacheSeconds=900)](https://pypi.org/project/ezcompiler/)
@@ -10,10 +41,6 @@
 [![linter](https://img.shields.io/badge/linter-ruff-D7FF64?style=flat&logo=ruff&logoColor=white&cacheSeconds=900)](https://github.com/astral-sh/ruff)
 [![type checker](https://img.shields.io/badge/type%20checker-ty-261230?style=flat&logo=astral&logoColor=white&cacheSeconds=900)](https://github.com/astral-sh/ty)
 [![tests](https://img.shields.io/badge/tests-pytest-0A9EDC?style=flat&logo=pytest&logoColor=white&cacheSeconds=900)](https://github.com/pytest-dev/pytest)
-
-![EzCompiler Logo](https://raw.githubusercontent.com/neuraaak/ezcompiler/refs/heads/main/docs/assets/logo-min.png)
-
-**EzCompiler** is a Python framework for compiling projects to executables, packaging them as ZIP archives, and distributing them — through a single typed API.
 
 ## 🚀 Quick start
 
@@ -64,15 +91,63 @@ ezcompiler publish release --release-destination disk --destination ./releases
 
 ## 📚 Documentation
 
-| Section                               | Description                                             |
-| :------------------------------------ | :------------------------------------------------------ |
-| [Getting Started](getting-started.md) | Tutorial for a working setup in a few minutes.          |
-| [User Guides](guides/index.md)        | Task-focused configuration and operational recipes.     |
-| [API Reference](api/index.md)         | Curated API map and auto-generated technical reference. |
-| [CLI Reference](cli/index.md)         | Command and option reference for the CLI.               |
-| [Examples](examples/index.md)         | Copy-paste runnable scenarios.                          |
-| [Concepts](concepts/index.md)         | Design rationale behind the architecture and pipeline.  |
-| [Changelog](changelog.md)             | Released versions and their changes.                    |
+<div class="grid cards" markdown>
+
+- :material-rocket-launch: **[Getting started](getting-started.md)**
+
+    ---
+
+    Tutorial for a working setup in a few minutes.
+
+- :material-lightbulb-on: **[Concepts](concepts/index.md)**
+
+    ---
+
+    Design rationale behind the architecture and pipeline.
+
+- :material-map: **[User guides](guides/index.md)**
+
+    ---
+
+    Task-focused configuration and operational recipes.
+
+- :material-api: **[API reference](api/index.md)**
+
+    ---
+
+    Curated API map and auto-generated technical reference.
+
+- :material-console: **[CLI reference](cli/index.md)**
+
+    ---
+
+    Command and option reference for the CLI.
+
+- :material-code-braces: **[Examples](examples/index.md)**
+
+    ---
+
+    A configuration generator and copy-paste runnable scenarios.
+
+- :material-graph: **[Architecture](concepts/architecture.md)**
+
+    ---
+
+    Import graph of the package, generated from code.
+
+- :material-shield-check: **[Coverage](coverage.md)**
+
+    ---
+
+    Test coverage report of the package.
+
+- :material-history: **[Changelog](changelog.md)**
+
+    ---
+
+    Released versions and their changes.
+
+</div>
 
 ## 📋 Requirements
 

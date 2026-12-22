@@ -172,6 +172,8 @@ build = "uv build"
 docs = "zensical serve"
 docs-build = "zensical build --clean --strict"
 docs-coverage = "pytest --cov=src/ezcompiler --cov-report=html:docs/coverage/report --cov-report=xml -q"
+docs-demo = "python .scripts/dev/record_docs_demo.py"
+docs-widgets = "python .scripts/dev/generate_docs_widgets.py"
 graph = "python .scripts/dev/generate_architecture_graph.py"
 version = "python .scripts/dev/update_version.py"
 # Machine-readable version for CI: the single source the workflows read,
@@ -243,8 +245,8 @@ exclude = [
 target-version = "py313"
 line-length = 88
 # Markdown code blocks are authored for readability (aligned comments),
-# not as formatted source.
-extend-exclude = ["docs"]
+# not as formatted source. The same goes for the generated fragments.
+extend-exclude = ["docs", "includes"]
 
 [tool.ruff.lint]
 select = [

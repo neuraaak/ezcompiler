@@ -26,18 +26,26 @@ theme:
   custom_dir: overrides
   language: en
   palette:
-    - scheme: default
+    - media: "(prefers-color-scheme)"
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-auto
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
       primary: indigo
       accent: indigo
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
-    - scheme: slate
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
       primary: indigo
       accent: indigo
       toggle:
         icon: material/brightness-4
-        name: Switch to light mode
+        name: Switch to system preference
   features:
     - announce.dismiss
     - navigation.instant
@@ -64,8 +72,8 @@ theme:
     repo: fontawesome/brands/github
     edit: material/pencil
     view: material/eye
-  # logo: assets/logo.png         # Uncomment when docs/assets/logo.png exists
-  # favicon: assets/favicon.ico   # Uncomment when docs/assets/favicon.ico exists
+  logo: assets/logo-min.png
+  favicon: assets/favicon.ico
 
 # ///////////////////////////////////////////////////////////////
 # NAVIGATION
@@ -74,6 +82,9 @@ theme:
 nav:
   - Home: index.md
   - Getting Started: getting-started.md
+  - Concepts:
+      - concepts/index.md
+      - Release pipeline: concepts/about-release-pipeline.md
   - User Guides:
       - guides/index.md
       - Configuration: guides/configuration.md
@@ -95,10 +106,7 @@ nav:
       - cli/index.md
   - Examples:
       - examples/index.md
-  - Concepts:
-      - concepts/index.md
-      - Architecture: concepts/architecture.md
-      - Release pipeline: concepts/about-release-pipeline.md
+  - Architecture: concepts/architecture.md
   - Coverage: coverage.md
   - Changelog: changelog.md
 
@@ -166,6 +174,12 @@ markdown_extensions:
       repo_url_shorthand: true
       user: neuraaak
       repo: ezcompiler
+  # Hovering an internal link shows the section it points to.
+  - zensical.extensions.preview:
+      targets:
+        include:
+          - "*.md"
+          - "**/*.md"
   - pymdownx.keys
   - pymdownx.mark
   - pymdownx.smartsymbols
@@ -198,7 +212,8 @@ extra:
       name: PyPI Package
 
 extra_css:
-  - stylesheets/extra.css
+  - stylesheets/ez-base.css
+  - stylesheets/theme.css
 
 # Sortable tables, re-initialised on each page through document$ (instant
 # navigation). Only plain Markdown tables (no class) are made sortable.
@@ -207,6 +222,8 @@ extra_javascript:
   - javascripts/vendor/tablesort.min.js
   - javascripts/vendor/tablesort.number.min.js
   - javascripts/tablesort.js
+  - javascripts/compile-demo.js
+  - javascripts/config-generator.js
 
 copyright: >
   Copyright &copy; 2026 Neuraaak -
