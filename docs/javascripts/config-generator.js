@@ -51,7 +51,7 @@ function literal(value, python = false) {
   // YAML, TOML and Python all read JSON strings, except for these characters.
   return JSON.stringify(value).replace(
     /[\x7f-\x9f\u2028\u2029\ufeff]/g,
-    (char) => `\\u${char.codePointAt(0).toString(16).padStart(4, "0")}`,
+    (char) => String.raw`\u${char.codePointAt(0).toString(16).padStart(4, "0")}`,
   );
 }
 
@@ -59,8 +59,11 @@ function renderSections(sections, compiler, { header, table, pair }) {
   const lines = [...header, ...sections[""].map(([key, value]) => pair("", key, value))];
   for (const section of SECTIONS.slice(1)) {
     if (!sections[section].length) continue;
-    lines.push("", table(section === "compiler" ? compiler : section));
-    lines.push(...sections[section].map(([key, value]) => pair("  ", key, value)));
+    lines.push(
+      "",
+      table(section === "compiler" ? compiler : section),
+      ...sections[section].map(([key, value]) => pair("  ", key, value)),
+    );
   }
   return lines;
 }
@@ -80,8 +83,10 @@ const TOML_STYLE = {
 function renderPython(sections) {
   const pairs = (entries) =>
     entries.map(([key, value]) => `    ${key}=${literal(value, true)},`);
-  const mapping = (entries) =>
-    `{${entries.map(([key, value]) => `"${key}": ${literal(value, true)}`).join(", ")}}`;
+  const mapping = (entries) => {
+    const items = entries.map(([key, value]) => `"${key}": ${literal(value, true)}`);
+    return `{${items.join(", ")}}`;
+  };
   // The compiler section holds free options, except this CompilerConfig field.
   const optimize = sections.compiler.filter(([key]) => key === "optimize");
   const options = sections.compiler.filter(([key]) => key !== "optimize");
@@ -118,15 +123,13 @@ function renderPython(sections) {
 function renderConfig(model, answers, format) {
   const values = resolveValues(model, answers, format);
   const sections = buildSections(model, values);
-  const lines =
-    format === "python"
-      ? renderPython(sections)
-      : renderSections(
-          sections,
-          model.compilers[values.compiler],
-          format === "yaml" ? YAML_STYLE : TOML_STYLE,
-        );
-  return `${lines.join("\n")}\n`;
+  const compiler = model.compilers[values.compiler];
+  const renderers = {
+    yaml: () => renderSections(sections, compiler, YAML_STYLE),
+    toml: () => renderSections(sections, compiler, TOML_STYLE),
+    python: () => renderPython(sections),
+  };
+  return `${renderers[format]().join("\n")}\n`;
 }
 
 function renderCommands(model, answers, format) {

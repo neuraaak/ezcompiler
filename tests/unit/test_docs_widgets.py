@@ -259,5 +259,7 @@ def test_should_show_the_current_output_when_the_demo_is_recorded_again() -> Non
 
 def test_should_refuse_the_recording_when_a_sequence_is_unknown() -> None:
     """An unsupported redraw must not end up as a wrong picture."""
+    screen = RECORDER["Screen"]()
+
     with pytest.raises(ValueError, match="Unsupported terminal sequence"):
-        RECORDER["Screen"]().feed("\x1b[2J")
+        screen.feed("\x1b[2J")
