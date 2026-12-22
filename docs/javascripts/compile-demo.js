@@ -3,7 +3,7 @@
 //
 // The page already contains the whole session and every file. What is on
 // screen is a function of the elapsed time only, which is what lets the reader
-// scrub. Visitors who prefer reduced motion keep the static version.
+// scrub, jump to a command or move by result with the arrow keys. Visitors who prefer reduced motion keep the static version.
 
 function commandState({ start, typed, end }, elapsed) {
   if (elapsed < start) return "pending";
@@ -21,7 +21,7 @@ function outputLines(frames, elapsed) {
   return lines;
 }
 
-function createDemoControls(duration) {
+function createDemoControls(duration, timeline, names) {
   const controls = document.createElement("div");
   controls.className = "ez-demo__controls";
   const button = document.createElement("button");
@@ -32,8 +32,19 @@ function createDemoControls(duration) {
   progress.max = duration;
   progress.step = 100;
   progress.setAttribute("aria-label", "Demo progress");
-  controls.append(button, progress);
-  return { controls, button, progress };
+  const chapters = document.createElement("div");
+  chapters.className = "ez-demo__chapters";
+  const chapterButtons = timeline.map(({ start, end }, index) => {
+    const chapter = document.createElement("button");
+    chapter.type = "button";
+    chapter.textContent = names[index];
+    // Space the chapters like the commands on the slider above them.
+    chapter.style.flexGrow = end - start;
+    return chapter;
+  });
+  chapters.append(...chapterButtons);
+  controls.append(button, progress, chapters);
+  return { controls, button, progress, chapterButtons };
 }
 
 function mountCompileDemo(demo, signal) {
@@ -46,7 +57,8 @@ function mountCompileDemo(demo, signal) {
   const complete = outputs.map((output) => output.innerHTML);
   const terminal = demo.querySelector("pre");
 
-  const { controls, button, progress } = createDemoControls(duration);
+  const { controls, button, progress, chapterButtons } =
+    createDemoControls(duration, timeline, names);
   terminal.closest("figure").after(controls);
 
   let elapsed = duration;
@@ -74,6 +86,9 @@ function mountCompileDemo(demo, signal) {
       file.classList.toggle("ez-window--pending", elapsed < done);
       file.classList.toggle("ez-window--new", elapsed >= done && elapsed < end);
     }
+    chapterButtons.forEach((chapter, index) =>
+      chapter.toggleAttribute("aria-current", index === current),
+    );
     progress.value = elapsed;
     progress.setAttribute(
       "aria-valuetext",
@@ -98,6 +113,7 @@ function mountCompileDemo(demo, signal) {
   }
 
   function play() {
+    cancelAnimationFrame(frame);
     if (elapsed >= duration) elapsed = 0;
     previous = null;
     frame = requestAnimationFrame(tick);
@@ -109,6 +125,22 @@ function mountCompileDemo(demo, signal) {
     elapsed = Number(progress.value);
     pause();
   }, { signal });
+  // An arrow key moves by one result: a tenth of a second is not noticeable.
+  progress.addEventListener("keydown", (event) => {
+    const forward = ["ArrowRight", "ArrowUp"].includes(event.key);
+    if (!forward && !["ArrowLeft", "ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    elapsed = forward
+      ? timeline.find(({ done }) => done > elapsed)?.done ?? duration
+      : timeline.findLast(({ done }) => done < elapsed)?.done ?? 0;
+    pause();
+  }, { signal });
+  chapterButtons.forEach((chapter, index) =>
+    chapter.addEventListener("click", () => {
+      elapsed = timeline[index].start;
+      play();
+    }, { signal }),
+  );
 
   // Start once, when the reader reaches the demo.
   const observer = new IntersectionObserver((entries) => {
