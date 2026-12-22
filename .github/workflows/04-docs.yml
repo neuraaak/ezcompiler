@@ -22,6 +22,7 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "includes/**"
       - "mkdocs.yml"
       - "overrides/**"
       - "pyproject.toml"

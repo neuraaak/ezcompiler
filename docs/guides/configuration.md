@@ -8,6 +8,11 @@ Nuitka. Press Enter to accept Cx_Freeze, or Ctrl+C to cancel. Invalid entries ar
 requested again. In unattended scripts, supply a compiler explicitly to avoid
 prompting; an exhausted input stream raises `CompilationError`.
 
+!!! tip "Write the configuration with a form"
+    The [configuration generator](../examples/index.md#build-your-own-configuration)
+    writes `ezcompiler.yaml`, the `pyproject.toml` section or the Python code for
+    the options you pick.
+
 ## 🔧 Prerequisites
 
 - EzCompiler installed (`uv add ezcompiler` or `pip install ezcompiler`)

@@ -5,6 +5,14 @@ Runnable code examples for common EzCompiler scenarios.
 !!! tip
     All examples assume the package is installed: `pip install ezcompiler`
 
+## 🧩 Build your own configuration
+
+Pick a use case and adjust its options, then copy the file and the commands. The
+defaults are the ones of `CompilerConfig` and `InstallerConfig`, and only the
+values that differ from them are written.
+
+--8<-- "includes/config-generator.md"
+
 ---
 
 ## 🚀 Basic compilation

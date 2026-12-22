@@ -2,6 +2,13 @@
 
 Build a working EzCompiler setup and compile your first project in a few minutes.
 
+## 🎬 What you will get
+
+The same result as the steps below, with the command line: `init` writes the
+configuration, `compile` builds the executable and its ZIP archive.
+
+--8<-- "includes/compile-demo.md"
+
 ## 🔧 Prerequisites
 
 - Python >= 3.13
@@ -99,4 +106,4 @@ EzCompiler compiled and packaged it through a typed API, then published it throu
 - [How to contribute changes locally](guides/development.md)
 - [API reference](api/index.md)
 - [CLI reference](cli/index.md)
-- [Examples](examples/index.md)
+- [Build your own configuration](examples/index.md#build-your-own-configuration)

@@ -57,6 +57,15 @@ pytest tests/
 zensical build --strict
 ```
 
+The animated demo and the
+[configuration generator](../examples/index.md#build-your-own-configuration) are
+generated into `includes/`. A test fails while they are out of date.
+
+```bash
+uv run poe docs-demo      # record the demo again, after a change of the CLI output
+uv run poe docs-widgets   # write both fragments, after a change of the options
+```
+
 ## ✅ Quality gate checklist
 
 - [ ] `ruff format` and `ruff check` complete without errors.
