@@ -204,7 +204,8 @@ extra:
       name: PyPI Package
 
 extra_css:
-  - stylesheets/extra.css
+  - stylesheets/ez-base.css
+  - stylesheets/theme.css
 
 # Sortable tables, re-initialised on each page through document$ (instant
 # navigation). Only plain Markdown tables (no class) are made sortable.

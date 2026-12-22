@@ -217,7 +217,7 @@ function createChoices({ name, label, value, choices }) {
     "fieldset",
     {},
     createElement("legend", {}, label),
-    createElement("div", { className: "ezc-choices" }, ...options),
+    createElement("div", { className: "ez-choices" }, ...options),
   );
 }
 
@@ -226,7 +226,7 @@ function createField(field) {
   const text = createElement("span", {}, field.label);
   if (typeof field.value === "boolean") {
     const input = createElement("input", { type: "checkbox", name: field.name });
-    return createElement("label", { className: "ezc-switch" }, text, input);
+    return createElement("label", { className: "ez-switch" }, text, input);
   }
   const input = createElement("input", {
     type: "text",
@@ -236,7 +236,7 @@ function createField(field) {
     autocomplete: "off",
   });
   if (typeof field.value === "number") input.inputMode = "numeric";
-  return createElement("label", { className: "ezc-text" }, text, input);
+  return createElement("label", { className: "ez-text" }, text, input);
 }
 
 // Read a control. An empty or invalid answer gives "": the value of the field.
@@ -256,7 +256,7 @@ function mountConfigGenerator(generator) {
 
   const model = JSON.parse(generator.querySelector("script").textContent);
   const fields = model.groups.flatMap((group) => group.fields);
-  const result = generator.querySelector(".ezc-generator__result");
+  const result = generator.querySelector(".ez-generator__result");
   const [config, commands] = result.querySelectorAll("pre > code");
   const filename = result.querySelector(".filename");
 
@@ -266,22 +266,22 @@ function mountConfigGenerator(generator) {
     value: model.useCases[0].id,
     choices: model.useCases.map(({ id, label, detail }) => ({ value: id, label, detail })),
   });
-  useCases.className = "ezc-generator__cases";
+  useCases.className = "ez-generator__cases";
   const formats = createChoices({
     name: "format", label: "Format", value: "yaml", choices: model.formats,
   });
-  formats.className = "ezc-generator__formats";
+  formats.className = "ez-generator__formats";
 
   const rows = new Map(fields.map((field) => [field, createField(field)]));
   // Same name: the browser keeps a single group open, the compilation first.
   const groups = model.groups.map((group, index) =>
     createElement(
       "details",
-      { name: "ezc-options", open: index === 1 },
+      { name: "ez-options", open: index === 1 },
       createElement("summary", {}, group.label),
       createElement(
         "div",
-        { className: "ezc-generator__options" },
+        { className: "ez-generator__options" },
         ...group.fields.map((field) => rows.get(field)),
       ),
     ),
@@ -290,10 +290,10 @@ function mountConfigGenerator(generator) {
     "form",
     {},
     useCases,
-    createElement("div", { className: "ezc-generator__groups" }, ...groups),
+    createElement("div", { className: "ez-generator__groups" }, ...groups),
     formats,
   );
-  const notes = createElement("p", { className: "ezc-generator__notes" });
+  const notes = createElement("p", { className: "ez-generator__notes" });
   notes.setAttribute("role", "status");
   result.append(notes);
 
@@ -346,7 +346,7 @@ function mountConfigGenerator(generator) {
   });
   form.addEventListener("submit", (event) => event.preventDefault());
 
-  generator.querySelector(".ezc-generator__static").hidden = true;
+  generator.querySelector(".ez-generator__static").hidden = true;
   generator.prepend(form);
   result.hidden = false;
   selectUseCase();
@@ -354,5 +354,5 @@ function mountConfigGenerator(generator) {
 }
 
 document$.subscribe(() => {
-  document.querySelectorAll(".ezc-generator").forEach(mountConfigGenerator);
+  document.querySelectorAll(".ez-generator").forEach(mountConfigGenerator);
 });

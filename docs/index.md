@@ -4,19 +4,19 @@ hide:
   - toc
 ---
 
-<div class="ezc-hero" markdown>
+<div class="ez-hero" markdown>
 
-![](assets/logo-min.png){ .ezc-hero__logo }
+![](assets/logo-min.png){ .ez-hero__logo }
 
 # EzCompiler
 
 From a Python script to a Windows release: compile, package, install, update.
-{ .ezc-hero__tagline }
+{ .ez-hero__tagline }
 
 [Get started](getting-started.md){ .md-button .md-button--primary }
 [Build your configuration](examples/index.md#build-your-own-configuration){ .md-button }
 
-<div class="ezc-hero__flow" markdown>
+<div class="ez-hero__flow" markdown>
 
 1. [`main.py`](getting-started.md)
 2. [`MyApp.exe`](guides/configuration.md)

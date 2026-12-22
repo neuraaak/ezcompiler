@@ -23,7 +23,7 @@ function outputLines(frames, elapsed) {
 
 function createDemoControls(duration) {
   const controls = document.createElement("div");
-  controls.className = "ezc-demo__controls";
+  controls.className = "ez-demo__controls";
   const button = document.createElement("button");
   button.type = "button";
   button.className = "md-button";
@@ -39,8 +39,8 @@ function createDemoControls(duration) {
 function mountCompileDemo(demo, signal) {
   const timeline = JSON.parse(demo.querySelector("script").textContent);
   const duration = timeline.at(-1).end;
-  const commands = [...demo.querySelectorAll(".ezc-demo__command")];
-  const outputs = [...demo.querySelectorAll(".ezc-demo__output")];
+  const commands = [...demo.querySelectorAll(".ez-demo__command")];
+  const outputs = [...demo.querySelectorAll(".ez-demo__output")];
   const files = [...demo.querySelectorAll("[data-command]")];
   const names = commands.map((command) => command.querySelector("kbd").textContent);
   const complete = outputs.map((output) => output.innerHTML);
@@ -71,8 +71,8 @@ function mountCompileDemo(demo, signal) {
     });
     for (const file of files) {
       const { done, end } = timeline[file.dataset.command];
-      file.classList.toggle("ezc-window--pending", elapsed < done);
-      file.classList.toggle("ezc-window--new", elapsed >= done && elapsed < end);
+      file.classList.toggle("ez-window--pending", elapsed < done);
+      file.classList.toggle("ez-window--new", elapsed >= done && elapsed < end);
     }
     progress.value = elapsed;
     progress.setAttribute(
@@ -130,7 +130,7 @@ function mountCompileDemo(demo, signal) {
     outputs.forEach((output, index) => { output.innerHTML = complete[index]; });
     commands.forEach((command) => { delete command.dataset.state; });
     files.forEach((file) =>
-      file.classList.remove("ezc-window--pending", "ezc-window--new"),
+      file.classList.remove("ez-window--pending", "ez-window--new"),
     );
     terminal.style.minHeight = "";
     controls.remove();
@@ -149,7 +149,7 @@ document$.subscribe(() => {
 
   const { signal } = demoLifetime;
   document
-    .querySelectorAll(".ezc-demo")
+    .querySelectorAll(".ez-demo")
     .forEach((demo) => mountCompileDemo(demo, signal));
   still.addEventListener("change", () => demoLifetime.abort(), { signal });
 });

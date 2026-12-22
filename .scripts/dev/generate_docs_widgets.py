@@ -623,16 +623,16 @@ def render_generator() -> str:
     model["compilers"] = COMPILER_SECTION_KEYS
     return (
         f"{_BANNER}\n"
-        '<div class="ezc-generator" markdown>\n\n'
+        '<div class="ez-generator" markdown>\n\n'
         f"{_json_script(model)}\n\n"
-        '<div class="ezc-generator__static" markdown>\n\n'
+        '<div class="ez-generator__static" markdown>\n\n'
         f"{'\n'.join(tabs)}\n"
         "</div>\n\n"
-        '<div class="ezc-generator__result" hidden markdown>\n\n'
-        '<div class="ezc-window" markdown>\n\n'
+        '<div class="ez-generator__result" hidden markdown>\n\n'
+        '<div class="ez-window" markdown>\n\n'
         f'```yaml title="ezcompiler.yaml"\n{render_config(model, first, "yaml")}```\n\n'
         "</div>\n\n"
-        '<div class="ezc-window" markdown>\n\n'
+        '<div class="ez-window" markdown>\n\n'
         f'```bash title="Commands"\n{render_commands(model, first, "yaml")}```\n\n'
         "</div>\n\n"
         "</div>\n\n"
@@ -703,9 +703,9 @@ def render_demo() -> str:
         start = timeline[-1]["end"]
         output = "".join(f"<span>{line}\n</span>" for line in _final_lines(command))
         terminal.append(
-            '<span class="ezc-demo__command"><span class="ezc-demo__prompt">$ </span>'
+            '<span class="ez-demo__command"><span class="ez-demo__prompt">$ </span>'
             f"<kbd>{escape(command['command'])}</kbd>\n</span>"
-            f'<span class="ezc-demo__output">{output}</span>'
+            f'<span class="ez-demo__output">{output}</span>'
         )
 
     artifacts = []
@@ -713,7 +713,7 @@ def render_demo() -> str:
         folder = "files" in artifact
         detail = f" in {artifact['files']} files" if folder else ""
         artifacts.append(
-            f'<li class="ezc-files__{"folder" if folder else "file"}">'
+            f'<li class="ez-files__{"folder" if folder else "file"}">'
             f"<span>{escape(artifact['path'])}{'/' if folder else ''}</span>"
             f"<small>{_format_size(artifact['bytes'])}{detail}</small></li>"
         )
@@ -722,24 +722,24 @@ def render_demo() -> str:
     # data-command: index of the command after which a file exists.
     return (
         f"{_BANNER}\n"
-        '<div class="ezc-demo" markdown>\n\n'
+        '<div class="ez-demo" markdown>\n\n'
         f"{_json_script(timeline)}\n\n"
-        '<div class="ezc-demo__stage" markdown>\n'
-        '<div class="ezc-demo__column">\n'
-        '<figure class="ezc-window ezc-terminal">\n'
+        '<div class="ez-demo__stage" markdown>\n'
+        '<div class="ez-demo__column">\n'
+        '<figure class="ez-window ez-terminal">\n'
         "<figcaption>Terminal</figcaption>\n"
         f'<pre tabindex="0" aria-label="Terminal session">{"".join(terminal)}</pre>\n'
         "</figure>\n"
-        '<figure class="ezc-window" data-command="1">\n'
+        '<figure class="ez-window" data-command="1">\n'
         "<figcaption>Build output</figcaption>\n"
-        f'<ul class="ezc-files">\n{"\n".join(artifacts)}\n</ul>\n'
+        f'<ul class="ez-files">\n{"\n".join(artifacts)}\n</ul>\n'
         "</figure>\n"
         "</div>\n"
-        '<div class="ezc-demo__column" markdown>\n'
-        '<div class="ezc-window" markdown>\n\n'
+        '<div class="ez-demo__column" markdown>\n'
+        '<div class="ez-window" markdown>\n\n'
         f'```python title="main.py"\n--8<-- "{script}"\n```\n\n'
         "</div>\n"
-        '<div class="ezc-window ezc-window--config" data-command="0" markdown>\n\n'
+        '<div class="ez-window ez-window--config" data-command="0" markdown>\n\n'
         f'```yaml title="ezcompiler.yaml"\n{recording["config"].rstrip()}\n```\n\n'
         "</div>\n"
         "</div>\n"
@@ -752,7 +752,7 @@ def render_demo() -> str:
             if recording["platform"] != "Windows"
             else ""
         )
-        + ".\n{ .ezc-demo__caption }\n"
+        + ".\n{ .ez-demo__caption }\n"
     )
 
 
