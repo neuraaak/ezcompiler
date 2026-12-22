@@ -93,25 +93,31 @@ ezcompiler publish release --release-destination disk --destination ./releases
 
 <div class="grid cards" markdown>
 
-- :material-rocket-launch: **[Getting Started](getting-started.md)**
+- :material-rocket-launch: **[Getting started](getting-started.md)**
 
     ---
 
     Tutorial for a working setup in a few minutes.
 
-- :material-map: **[User Guides](guides/index.md)**
+- :material-lightbulb-on: **[Concepts](concepts/index.md)**
+
+    ---
+
+    Design rationale behind the architecture and pipeline.
+
+- :material-map: **[User guides](guides/index.md)**
 
     ---
 
     Task-focused configuration and operational recipes.
 
-- :material-api: **[API Reference](api/index.md)**
+- :material-api: **[API reference](api/index.md)**
 
     ---
 
     Curated API map and auto-generated technical reference.
 
-- :material-console: **[CLI Reference](cli/index.md)**
+- :material-console: **[CLI reference](cli/index.md)**
 
     ---
 
@@ -123,11 +129,11 @@ ezcompiler publish release --release-destination disk --destination ./releases
 
     A configuration generator and copy-paste runnable scenarios.
 
-- :material-lightbulb-on: **[Concepts](concepts/index.md)**
+- :material-graph: **[Architecture](concepts/architecture.md)**
 
     ---
 
-    Design rationale behind the architecture and pipeline.
+    Import graph of the package, generated from code.
 
 - :material-shield-check: **[Coverage](coverage.md)**
 
