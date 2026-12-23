@@ -135,13 +135,43 @@ For `disk`, files are copied one by one over the existing folder: nothing is
 deleted, read-only files are overwritten, and `metadata/` is copied after the
 archives it announces. This suits a folder synchronised by OneDrive or
 SharePoint. Installers of earlier versions therefore stay in `release/`, as they
-do on `server` and `r2`. To delete each destination folder before the copy, as
+do on `server` and `r2`, unless `release_keep` is set (see below). To delete each destination folder before the copy, as
 ezcompiler 5.3 and older did:
 
 ```toml
 [tool.ezcompiler.upload]
 disk_upload_mode = "replace"   # default: "merge"
 ```
+
+To give first-time users a link that does not change, and to stop old
+installers from piling up:
+
+```toml
+[tool.ezcompiler.upload]
+release_latest_alias = true   # default: false
+release_keep = 3              # default: 0, keep every version
+```
+
+- `release_latest_alias` also publishes `<project>-latest-setup.exe` and
+  `<project>-latest.zip`. It applies to `disk`, `server` and `r2`.
+- `release_keep` is the number of versions kept in `release/`, the one just
+  published included. It applies to `disk` only. Older files named
+  `<project>-<version>-setup.exe` or `<project>-<version>.zip` are deleted after
+  the copy; nothing else in the folder is touched. A file in use is skipped with
+  a warning and deleted by a later publication.
+
+A disk `repo_endpoint`, `release_endpoint` or `--destination` can name
+environment variables, as `%VAR%`, `$VAR` or `${VAR}`. They are replaced when
+publishing, so each machine uses its own path to the synchronised folder:
+
+```toml
+[tool.ezcompiler.upload]
+repo_endpoint = "%SHARED_ROOT%/Apps/my-app"
+```
+
+Publishing stops with an error when a variable is not set or is empty. Write
+`%%` or `$$` for a literal `%` or `$`. The client needs its own setting: see
+[Shared folder with a different path on each machine](#shared-folder-with-a-different-path-on-each-machine).
 
 For `r2`, each tree is uploaded straight to its bucket prefix (no `/update/`
 or `/release/` subdir). The `/update/` suffix is what the
@@ -270,8 +300,8 @@ files are swapped, matching the existing macOS behavior.
     production.
 
 !!! warning "Rebuild after changing the destination"
-    `UPDATE_URL` is baked into the compiled `settings.py`. Changing
-    `repo_destination`/`repo_public_url` requires regenerating the client and
+    `UPDATE_URL`, or the variable it is resolved from, is baked into the
+    compiled `settings.py`. Changing `repo_destination`/`repo_public_url` requires regenerating the client and
     recompiling — an already-shipped executable keeps its original URL.
 
 ---
@@ -279,6 +309,32 @@ files are swapped, matching the existing macOS behavior.
 ## ⚙️ Variations
 
 The steps above cover the regular release loop. The cases below apply only under the stated condition.
+
+### Shared folder with a different path on each machine
+
+By default, `UPDATE_URL` is computed on the build machine. When the update
+folder is synchronised by OneDrive, SharePoint or a similar client, its path
+differs for every user. Name the environment variable that holds its root:
+
+```toml
+[tool.ezcompiler.upload]
+repo_endpoint = "%SHARED_ROOT%/Apps/my-app"
+
+[tool.ezcompiler.release]
+tuf_update_url_env = "SHARED_ROOT"     # name only, without % or $
+tuf_update_url_path = "Apps/my-app"    # the rest of repo_endpoint
+```
+
+The generated `settings.py` then resolves `UPDATE_URL` when the app starts, to
+`<SHARED_ROOT>/Apps/my-app/update`. The final `update` is added for you.
+
+On a machine where the variable is not set, or does not hold an absolute path,
+`UPDATE_URL` is empty and the repository is not contacted. `update.main()`
+prints that it could not check for updates and lets the app start;
+`get_latest_version()` and `check_and_apply()` raise `UpdateCheckError`.
+
+These settings require `repo_destination = "disk"`. Generating the updater fails
+when `repo_endpoint` names a variable and `tuf_update_url_env` is not set.
 
 ### Metadata expiration on irregularly-updated projects
 

@@ -82,11 +82,17 @@ Name: "<< lang >>"; MessagesFile: "compiler:Default.isl"
 Name: "<< lang >>"; MessagesFile: "compiler:Languages\<< lang | capitalize >>.isl"
 <% endif %>
 <% endfor %>
-<% if path_task and not config.path_task_description %>
+<% set path_message = path_task and not config.path_task_description %>
+<% if path_message or user_data %>
 
 [CustomMessages]
 <% for lang in config.languages %>
+<% if path_message %>
 << lang >>.EzAddToPath=<< path_task_messages.get(lang, path_task_messages["english"]) >>
+<% endif %>
+<% if user_data %>
+<< lang >>.EzDeleteUserData=<< user_data_messages.get(lang, user_data_messages["english"]) >>
+<% endif %>
 <% endfor %>
 <% endif %>
 
@@ -137,7 +143,7 @@ Type: filesandordirs; Name: "<< entry >>"
 <% endif %>
 <% endfor %>
 <%- set user_code = config.extra_sections.get("Code", []) %>
-<% if config.add_to_path or path_task or user_code %>
+<% if config.add_to_path or path_task or user_data or user_code %>
 
 [Code]
 <% if config.add_to_path or path_task %>
@@ -182,6 +188,33 @@ procedure EzRemoveFromPathOnUninstall(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
     EzRemoveFromPath(ExpandConstant('{app}'));
+end;
+<% endif %>
+<% if user_data %>
+// Offers to delete the user's data once the application is removed. A silent
+// uninstall keeps it, and so does the default answer.
+<event('CurUninstallStepChanged')>
+procedure EzOfferToDeleteUserData(CurUninstallStep: TUninstallStep);
+var
+  Folders: TStringList;
+  I: Integer;
+begin
+  if (CurUninstallStep <> usPostUninstall) or UninstallSilent then
+    exit;
+  Folders := TStringList.Create;
+<% for folder in user_data %>
+  Folders.Add(ExpandConstant('<< folder >>'));
+<% endfor %>
+  for I := Folders.Count - 1 downto 0 do
+    if not DirExists(Folders.Strings[I]) then
+      Folders.Delete(I);
+  if Folders.Count > 0 then
+    if SuppressibleMsgBox(CustomMessage('EzDeleteUserData') + #13#10#13#10 +
+      Folders.Text, mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
+      for I := 0 to Folders.Count - 1 do
+        if not DelTree(Folders.Strings[I], True, True, True) then
+          Log('User data not fully deleted: ' + Folders.Strings[I]);
+  Folders.Free;
 end;
 <% endif %>
 <% for line in user_code %>

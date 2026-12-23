@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path, PureWindowsPath
+from typing import Any
 
 import pytest
 
@@ -373,6 +374,54 @@ def test_path_task_description_should_be_named_when_it_cannot_be_escaped() -> No
         _render_path_task(
             InstallerConfig(enabled=True, path_task_description='bad"label')
         )
+
+
+_USER_DATA = [r"{localappdata}\my-app", "{userappdata}/L'app"]
+
+
+def test_uninstall_should_offer_to_delete_user_data() -> None:
+    rendered = _render(
+        InstallerConfig(
+            enabled=True, languages=["french"], uninstall_user_data=_USER_DATA
+        )
+    )
+    assert "[CustomMessages]\nfrench.EzDeleteUserData=Supprimer aussi" in rendered
+    assert (
+        "<event('CurUninstallStepChanged')>\nprocedure EzOfferToDeleteUserData("
+        in rendered
+    )
+    assert r"Folders.Add(ExpandConstant('{localappdata}\my-app'));" in rendered
+    assert r"Folders.Add(ExpandConstant('{userappdata}\L''app'));" in rendered
+    # Both silent flags and a plain Enter keep the data.
+    assert "or UninstallSilent then" in rendered
+    assert "MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES" in rendered
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {},
+        {"uninstall_user_data": _USER_DATA, "uninstall_user_data_prompt": False},
+    ],
+)
+def test_uninstall_should_not_mention_user_data(settings: dict[str, Any]) -> None:
+    rendered = _render(InstallerConfig(enabled=True, **settings))
+    assert "UserData" not in rendered
+    assert "[Code]" not in rendered
+
+
+def test_user_data_question_should_exist_for_every_inno_language() -> None:
+    rendered = _render_path_task(
+        InstallerConfig(
+            enabled=True,
+            languages=sorted(INNO_LANGUAGES),
+            uninstall_user_data=_USER_DATA,
+        )
+    )
+    asked = re.findall(r"^(\w+)\.EzDeleteUserData=\S", rendered, re.MULTILINE)
+    assert asked == sorted(INNO_LANGUAGES)
+    assert rendered.count("[CustomMessages]") == 1
+    assert rendered.count("[Code]") == 1
 
 
 def test_languages_are_emitted_in_order() -> None:

@@ -18,17 +18,24 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
+import contextlib
+import logging
+import re
 import shutil
+import stat
 import tempfile
 from collections.abc import Callable, Generator
-from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
+
+# Third-party imports
+from packaging.version import InvalidVersion, Version
 
 # Local imports
 from ..adapters import UploaderFactory
 from ..shared._constants import RELEASE_SUBDIR, TUF_PUBLIC_DIRS, UPDATE_SUBDIR
 from ..shared.exceptions import UploadError
+from ..utils import expand_env_vars
 from ..utils.validators import validate_upload_structure
 from .tuf_service import WITHDRAWN_FILE, TufService
 
@@ -45,6 +52,8 @@ UploadType = Literal["disk", "server", "r2"]
 # ///////////////////////////////////////////////////////////////
 # CONSTANTS
 # ///////////////////////////////////////////////////////////////
+
+logger = logging.getLogger(__name__)
 
 # Default keystore name, excluded from staging whatever its position.
 DEFAULT_KEYSTORE_DIRNAME = "keystore"
@@ -88,7 +97,8 @@ class UploaderService:
         Args:
             source_path: Path to the source file or directory
             upload_type: Type of upload ("disk" or "server")
-            destination: Destination path or URL
+            destination: Destination path or URL. Environment variables are
+                expanded in a disk path.
             upload_config: Additional uploader configuration options
 
         Raises:
@@ -111,6 +121,7 @@ class UploaderService:
             # an in-place mutation would contaminate the next backend.
             config = dict(upload_config or {})
             if upload_type == "disk":
+                destination = expand_env_vars(destination)
                 config["destination_path"] = destination
             elif upload_type == "server":
                 config["server_url"] = destination
@@ -145,6 +156,8 @@ class UploaderService:
             UploadError: If the download fails or the type is invalid.
         """
         try:
+            if upload_type == "disk":
+                remote_source = expand_env_vars(remote_source)
             uploader: UploaderPort = UploaderFactory.create_uploader(
                 upload_type, upload_config or {}
             )
@@ -222,7 +235,7 @@ class UploaderService:
             raise UploadError(f"TUF repo upload failed: {e}") from e
 
     @staticmethod
-    @contextmanager
+    @contextlib.contextmanager
     def staged_tuf_tree(
         repo_dir: Path, *, keys_dir: Path | None = None
     ) -> Generator[Path]:
@@ -359,17 +372,60 @@ class UploaderService:
                 )
             else:  # disk (default)
                 base = destination or config.resolved_release_destination or ""
+                folder = str(Path(base) / RELEASE_SUBDIR)
                 UploaderService.upload(
                     source_path=release_root,
                     upload_type="disk",
-                    destination=str(Path(base) / RELEASE_SUBDIR),
+                    destination=folder,
                     upload_config={
                         "mode": config.disk_upload_mode,
                         **(upload_config or {}),
                     },
                 )
+                if config.release_keep:
+                    UploaderService._prune_releases(
+                        config, Path(expand_env_vars(folder))
+                    )
         except UploadError as e:
             raise UploadError(f"Release zip upload failed: {e}") from e
+
+    @staticmethod
+    def _prune_releases(config: CompilerConfig, folder: Path) -> None:
+        """Delete the installers and zips of the oldest versions in ``folder``.
+
+        Only ``<project>-<version>-setup.exe`` and ``<project>-<version>.zip``
+        with a valid version are considered. The published version is always
+        kept, even when a higher one is present. A file that cannot be deleted
+        (an installer someone is running) is reported and left for the next
+        publication: the release itself is already in place.
+        """
+        artifact = re.compile(
+            rf"{re.escape(config.project_name)}-(?P<version>.+?)(?:-setup\.exe|\.zip)"
+        )
+        found: list[tuple[Version, Path]] = []
+        for path in folder.iterdir():
+            match = artifact.fullmatch(path.name)
+            if match is None or not path.is_file():
+                continue
+            with contextlib.suppress(InvalidVersion):
+                found.append((Version(match["version"]), path))
+
+        others = {
+            version
+            for version, _ in found
+            if not TufService.same_version(str(version), config.version)
+        }
+        dropped = sorted(others, reverse=True)[config.release_keep - 1 :]
+        for version, path in found:
+            if version not in dropped:
+                continue
+            try:
+                # Sync clients set the read-only attribute on some files.
+                path.chmod(path.stat().st_mode | stat.S_IWRITE)
+                path.unlink()
+                logger.info("Old release file deleted: %s", path)
+            except OSError as e:
+                logger.warning("Old release file not deleted: %s (%s)", path, e)
 
     # ////////////////////////////////////////////////
     # UTILITY METHODS

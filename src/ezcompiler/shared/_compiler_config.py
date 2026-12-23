@@ -22,7 +22,7 @@ import dataclasses
 import math
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Literal
 
 # Local imports
@@ -66,6 +66,8 @@ SECTION_SCHEMA: dict[str, frozenset[str]] = {
             "release_endpoint",
             "repo_public_url",
             "disk_upload_mode",
+            "release_latest_alias",
+            "release_keep",
         }
     ),
     "advanced": frozenset({"debug"}),
@@ -79,6 +81,8 @@ SECTION_SCHEMA: dict[str, frozenset[str]] = {
             "tuf_updater_gui",
             "tuf_updater_gui_theme",
             "tuf_updater_gui_accent",
+            "tuf_update_url_env",
+            "tuf_update_url_path",
         }
     ),
 }
@@ -108,6 +112,7 @@ REMOVED_KEYS: dict[str, str] = {
 # large Nuitka build, short enough to stop a build that hangs. 0 disables it.
 DEFAULT_COMPILE_TIMEOUT_SECONDS = 3600
 
+_ENV_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _OWNER_REPO_RE = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
 
 # Folder, next to the output folder, where each target is compiled before
@@ -169,11 +174,18 @@ class CompilerConfig:
         repo_destination: TUF repo upload backend - "disk" | "server" | "r2"
         release_destination: Release asset destination - disk, server, r2,
             github, or gitlab
-        repo_endpoint: Endpoint for TUF repo upload (path, URL, or "bucket/prefix")
-        release_endpoint: Release endpoint (path, URL, bucket/prefix, or owner/repo)
+        repo_endpoint: Endpoint for TUF repo upload (path, URL, or "bucket/prefix").
+            Environment variables of a disk path are expanded when publishing
+        release_endpoint: Release endpoint (path, URL, bucket/prefix, or
+            owner/repo). Same expansion as repo_endpoint
         disk_upload_mode: How publishing to a folder treats what is already
             there - "merge" copies file by file and deletes nothing,
             "replace" deletes the folder first (default: "merge")
+        release_latest_alias: Also publish the installer and the zip as
+            <project>-latest-setup.exe and <project>-latest.zip, on disk,
+            server and r2 (default: False)
+        release_keep: Number of versions kept in a disk release folder,
+            the published one included. 0 keeps them all (default: 0)
         optimize: Optimize code (default: True)
         strip: Strip debug info (default: False)
         debug: Enable debug mode (default: False)
@@ -189,6 +201,11 @@ class CompilerConfig:
             (default: 365 for every role)
         tuf_expiration_warn_days: Warn when a role has fewer days left than
             this (default: 30)
+        tuf_update_url_env: Environment variable that holds the root of the
+            shared update folder on the client machines (default: "", the
+            update URL is fixed at build time)
+        tuf_update_url_path: Path from that root to the folder the update
+            tree is published to, without the final "update"
 
     Example:
         >>> config = CompilerConfig(
@@ -244,6 +261,8 @@ class CompilerConfig:
     release_endpoint: str = ""
     repo_public_url: str = ""
     disk_upload_mode: Literal["merge", "replace"] = "merge"
+    release_latest_alias: bool = False
+    release_keep: int = 0
 
     # ////////////////////////////////////////////////
     # ADVANCED OPTIONS
@@ -276,6 +295,10 @@ class CompilerConfig:
     # (#RRGGBB) of the progress bar and other highlighted elements.
     tuf_updater_gui_theme: str = "system"
     tuf_updater_gui_accent: str = "#6C63FF"
+    # Update folder resolved on the client machine: the variable that holds
+    # its root, then the path from there to the folder of repo_endpoint.
+    tuf_update_url_env: str = ""
+    tuf_update_url_path: str = ""
 
     # ////////////////////////////////////////////////
     # INSTALLER OPTIONS (Inno Setup)
@@ -318,8 +341,10 @@ class CompilerConfig:
         self._validate_compiler_option()
         self._validate_compile_timeout()
         self._validate_destinations()
+        self._validate_release_folder()
         self._validate_installer_icon()
         self._validate_updater_gui()
+        self._validate_update_url_env()
 
     def _resolve_targets(self) -> None:
         """
@@ -434,6 +459,37 @@ class CompilerConfig:
         if not isinstance(accent, str) or not _UPDATER_GUI_ACCENT.fullmatch(accent):
             raise ConfigurationError(
                 f"tuf_updater_gui_accent must be a #RRGGBB colour (got {accent!r})"
+            )
+
+    def _validate_update_url_env(self) -> None:
+        """
+        Validate the update folder resolved on the client machine.
+
+        Raises:
+            ConfigurationError: If the variable name or the path is invalid,
+                or if the update tree is not published to a folder
+        """
+        env, path = self.tuf_update_url_env, self.tuf_update_url_path
+        if not env:
+            if path:
+                raise ConfigurationError(
+                    "tuf_update_url_path requires tuf_update_url_env"
+                )
+            return
+        if not isinstance(env, str) or not _ENV_NAME_RE.fullmatch(env):
+            raise ConfigurationError(
+                "tuf_update_url_env must be the name of an environment "
+                f"variable, without % or $ (got {env!r})"
+            )
+        # Windows rules also cover "/": both forms would drop the root.
+        if not isinstance(path, str) or PureWindowsPath(path).anchor:
+            raise ConfigurationError(
+                f"tuf_update_url_path must be a relative path (got {path!r})"
+            )
+        if self.repo_destination != "disk":
+            raise ConfigurationError(
+                "tuf_update_url_env requires repo_destination = 'disk' "
+                f"(got '{self.repo_destination}')"
             )
 
     def _validate_required_fields(self) -> None:
@@ -653,6 +709,39 @@ class CompilerConfig:
                 "(e.g. 'https://updates.myapp.com')."
             )
 
+    def _validate_release_folder(self) -> None:
+        """
+        Validate the options of a release published as files.
+
+        Raises:
+            ConfigurationError: If a value is invalid, or if the release
+                destination cannot apply it
+        """
+        if not isinstance(self.release_latest_alias, bool):
+            raise ConfigurationError(
+                "release_latest_alias must be true or false "
+                f"(got {self.release_latest_alias!r})"
+            )
+        keep = self.release_keep
+        if isinstance(keep, bool) or not isinstance(keep, int) or keep < 0:
+            raise ConfigurationError(
+                "release_keep must be a whole number of versions, "
+                f"0 to keep them all (got {keep!r})"
+            )
+        if self.release_latest_alias and self.release_destination in (
+            "github",
+            "gitlab",
+        ):
+            raise ConfigurationError(
+                "release_latest_alias does not apply to "
+                f"release_destination='{self.release_destination}'"
+            )
+        if keep and self.release_destination != "disk":
+            raise ConfigurationError(
+                "release_keep requires release_destination='disk' "
+                f"(got '{self.release_destination}')"
+            )
+
     def _validate_installer_icon(self) -> None:
         """
         Validate the icon format when the installer stage is enabled.
@@ -864,6 +953,8 @@ class CompilerConfig:
                 "release_endpoint": self.release_endpoint,
                 "repo_public_url": self.repo_public_url,
                 "disk_upload_mode": self.disk_upload_mode,
+                "release_latest_alias": self.release_latest_alias,
+                "release_keep": self.release_keep,
             },
             "advanced": {
                 "debug": self.debug,
@@ -877,6 +968,8 @@ class CompilerConfig:
                 "tuf_updater_gui": self.tuf_updater_gui,
                 "tuf_updater_gui_theme": self.tuf_updater_gui_theme,
                 "tuf_updater_gui_accent": self.tuf_updater_gui_accent,
+                "tuf_update_url_env": self.tuf_update_url_env,
+                "tuf_update_url_path": self.tuf_update_url_path,
             },
             "installer": self.installer.to_dict(),
         }

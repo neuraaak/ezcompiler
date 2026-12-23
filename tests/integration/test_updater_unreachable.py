@@ -49,8 +49,9 @@ def _load_updater(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     repo_dir: Path,
-    endpoint: Path,
+    endpoint: Path | str,
     version: str,
+    **client: str,
 ) -> ModuleType:
     """Generate update.py/settings.py for ``endpoint`` and import them."""
     main_file = tmp_path / "main.py"
@@ -65,6 +66,7 @@ def _load_updater(
         tuf_repo_dir=repo_dir,
         repo_destination="disk",
         repo_endpoint=str(endpoint),
+        **client,  # type: ignore[arg-type]
     )
     out = tmp_path / "updater"
     UpdaterService.generate(cfg, out)
@@ -128,3 +130,70 @@ def test_should_report_the_newer_version_when_one_is_published(
     update = _load_updater(tmp_path, monkeypatch, repo_dir, endpoint, "1.0.0")
 
     assert update.get_latest_version() == "1.1.0"
+
+
+def test_should_find_updates_through_an_environment_variable(
+    make_tuf_tree, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo_dir, _keys = make_tuf_tree(["1.0.0", "1.1.0"])
+    _serve(repo_dir, tmp_path / "my share" / "app")
+    monkeypatch.setenv("EZ_ROOT", str(tmp_path / "my share"))
+    update = _load_updater(
+        tmp_path,
+        monkeypatch,
+        repo_dir,
+        "%EZ_ROOT%/app",
+        "1.0.0",
+        tuf_update_url_env="EZ_ROOT",
+        tuf_update_url_path="app",
+    )
+
+    assert update.get_latest_version() == "1.1.0"
+
+
+def test_should_let_the_app_start_without_an_update_location(
+    make_tuf_tree, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+) -> None:
+    repo_dir, _keys = make_tuf_tree(["1.0.0"])
+    monkeypatch.delenv("EZ_ROOT", raising=False)
+    update = _load_updater(
+        tmp_path, monkeypatch, repo_dir, "", "1.0.0", tuf_update_url_env="EZ_ROOT"
+    )
+    monkeypatch.setattr(update, "Client", None)  # must not even be built
+
+    with pytest.raises(update.UpdateCheckError, match="no update location"):
+        update.get_latest_version()
+    update.main()
+    assert "could not check for updates" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("file:///C:/share/app/a%20b.json", "/C:/share/app/a%20b.json"),
+        # Path.as_uri() puts the host of a network share in the authority.
+        ("file://server/share/app/a.json", "//server/share/app/a.json"),
+        ("file:////server/share/app/a.json", "//server/share/app/a.json"),
+    ],
+)
+def test_file_fetcher_should_keep_the_host_of_a_network_share(
+    make_tuf_tree,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    url: str,
+    expected: str,
+) -> None:
+    repo_dir, _keys = make_tuf_tree(["1.0.0"])
+    update = _load_updater(tmp_path, monkeypatch, repo_dir, tmp_path, "1.0.0")
+    served = tmp_path / "a.json"
+    served.write_bytes(b"{}")
+    asked: list[str] = []
+
+    def fake_url2pathname(path: str) -> str:
+        asked.append(path)
+        return str(served)
+
+    monkeypatch.setattr(update, "url2pathname", fake_url2pathname)
+
+    assert b"".join(update._FileFetcher()._fetch(url)) == b"{}"
+    assert asked == [expected]

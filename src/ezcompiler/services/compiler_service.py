@@ -18,6 +18,7 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
+import contextlib
 import logging
 import shutil
 import sys
@@ -34,7 +35,7 @@ from .._types import CompilerPort
 from ..adapters import CompilerFactory
 from ..shared import CompilationResult, CompilerConfig
 from ..shared.exceptions import CompilationError, ConfigurationError
-from ..utils import CompilerUtils, ZipUtils
+from ..utils import CompilerUtils, ZipUtils, expand_env_vars
 from ..utils.validators import validate_compiler_name
 
 # ///////////////////////////////////////////////////////////////
@@ -311,8 +312,7 @@ class CompilerService:
             *(config.target_version_filename(name) for name in config.targets),
             repo_dir,
             config.tuf_keys_dir,
-            config.repo_endpoint if config.repo_destination == "disk" else None,
-            config.release_endpoint if config.release_destination == "disk" else None,
+            *self._disk_publication_folders(),
             config.installer.output_dir,
             config.installer.iss_path,
             config.installer.license_file,
@@ -331,6 +331,23 @@ class CompilerService:
             )
             return
         CompilerUtils.clear_folder(folder, keep)
+
+    def _disk_publication_folders(self) -> list[str]:
+        """Publication folders on disk, environment variables expanded.
+
+        A folder whose variable is not set on this machine cannot have been
+        published to from here: it is left out rather than failing the build.
+        """
+        config = self._config
+        folders = []
+        for destination, endpoint in (
+            (config.repo_destination, config.repo_endpoint),
+            (config.release_destination, config.release_endpoint),
+        ):
+            if destination == "disk":
+                with contextlib.suppress(ConfigurationError):
+                    folders.append(expand_env_vars(endpoint))
+        return folders
 
     def _compile_cx_freeze_together(
         self, target_configs: list[CompilerConfig]

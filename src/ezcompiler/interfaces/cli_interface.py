@@ -65,7 +65,7 @@ from ..shared.exceptions import (
     VersionError,
     ZipError,
 )
-from ..utils import is_prerelease
+from ..utils import expand_env_vars, is_prerelease
 
 # ///////////////////////////////////////////////////////////////
 # MODULE-LEVEL LOGGING (lib_mode — passive proxies)
@@ -1317,7 +1317,7 @@ def _describe_update_target(
     base = destination or cfg.resolved_repo_destination or ""
     if repo_dest == "server":
         return base.rstrip("/") + "/update/"
-    return str(Path(base or ".") / "update")
+    return str(Path(expand_env_vars(base) or ".") / "update")
 
 
 publish = typer.Typer(
