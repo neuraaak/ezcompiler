@@ -368,18 +368,18 @@ Re-sign the short-lived TUF roles to extend their expiration without publishing 
 ezcompiler tuf refresh --role timestamp --days 60
 ```
 
-| Option              | Required | Default                            | Description                                             |
-| :------------------ | :------- | :--------------------------------- | :------------------------------------------------------ |
-| `--config`, `-c`    | No       | —                                  | Config file path (YAML, JSON; auto-detected if omitted) |
-| `--pyproject`, `-p` | No       | —                                  | Explicit `pyproject.toml` path                          |
-| `--role`            | No       | `targets`, `snapshot`, `timestamp` | TUF role to refresh (repeatable)                        |
-| `--days`            | No       | config `tuf_expiration_days`       | Expiration in days from now                             |
+| Option              | Required | Default                              | Description                                             |
+| :------------------ | :------- | :----------------------------------- | :------------------------------------------------------ |
+| `--config`, `-c`    | No       | —                                    | Config file path (YAML, JSON; auto-detected if omitted) |
+| `--pyproject`, `-p` | No       | —                                    | Explicit `pyproject.toml` path                          |
+| `--role`            | No       | `targets`, `snapshot`, `timestamp`   | TUF role to refresh (repeatable)                        |
+| `--days`            | No       | config `tuf_expiration_days`, or 365 | Expiration in days from now                             |
 
 ---
 
 ### `tuf status`
 
-Show the local TUF tree (`tuf_repo_dir`) without touching eztuf or the signing keys: signed versions from the most recent to the oldest (with the `obligatoire` and `patch` flags), the expiration of each role, and the versions withdrawn by `tuf remove-latest`. A role expiring in less than 7 days is flagged with a warning that names the command to run (`ezcompiler tuf refresh`, or `ezcompiler tuf refresh --role root` for root); an expired role is reported as an error. Read-only.
+Show the local TUF tree (`tuf_repo_dir`) without touching eztuf or the signing keys: signed versions from the most recent to the oldest (with the `obligatoire` and `patch` flags), the expiration of each role, and the versions withdrawn by `tuf remove-latest`. A role with fewer than `tuf_expiration_warn_days` days left (30 by default) is flagged with a warning that names the command to run (`ezcompiler tuf refresh`, or `ezcompiler tuf refresh --role root` for root); an expired role is reported as an error. Read-only.
 
 Exits with code 1 when the tree is not initialized (`metadata/root.json` missing) or unreadable.
 

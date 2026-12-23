@@ -30,6 +30,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from ..shared import DEFAULT_TUF_EXPIRATION_DAYS
 from ..shared.exceptions import ReleaseError, SigningKeyError
 from .base_releaser import BaseReleaser
 
@@ -249,7 +250,7 @@ class EztufReleaser(BaseReleaser):
             keys_dir: Directory holding the private signing keys.
             roles: Role names whose expiration should be refreshed.
             days: Number of days from now. None → the repo's configured
-                per-role ``expiration_days`` (or eztuf defaults).
+                per-role ``expiration_days`` (365 days by default).
 
         Returns:
             Path: The local repository directory.
@@ -433,10 +434,14 @@ class EztufReleaser(BaseReleaser):
         self, eztuf_repo: Any, app_name: str, repo_dir: Path, keys_dir: Path
     ) -> Any:
         """Instantiate an eztuf Repository bound to this releaser's config."""
-        # ezcompiler accepts partial overrides. eztuf 1.x requires all four roles.
-        days = self._config.get("expiration_days")
-        if days is not None:
-            days = {**eztuf_repo.DEFAULT_EXPIRATION_DAYS, **days}
+        # eztuf's own defaults (timestamp: 1 day) suit a server that re-signs
+        # continuously: between two desktop releases they would expire and
+        # clients would stop updating. eztuf 1.x requires all four roles, so a
+        # partial override is completed.
+        days = {
+            **DEFAULT_TUF_EXPIRATION_DAYS,
+            **(self._config.get("expiration_days") or {}),
+        }
         return eztuf_repo.Repository(
             app_name=app_name,
             repo_dir=str(repo_dir),

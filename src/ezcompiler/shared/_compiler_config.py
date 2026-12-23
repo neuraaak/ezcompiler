@@ -74,6 +74,7 @@ SECTION_SCHEMA: dict[str, frozenset[str]] = {
             "tuf_repo_dir",
             "tuf_keys_dir",
             "tuf_expiration_days",
+            "tuf_expiration_warn_days",
             "tuf_updater_gui",
             "tuf_updater_gui_theme",
             "tuf_updater_gui_accent",
@@ -180,6 +181,10 @@ class CompilerConfig:
         tuf_enabled: Enable TUF secure release pipeline (default: False)
         tuf_repo_dir: Path to TUF repository directory
         tuf_keys_dir: Path to TUF keys directory
+        tuf_expiration_days: Metadata lifetime in days, by TUF role
+            (default: 365 for every role)
+        tuf_expiration_warn_days: Warn when a role has fewer days left than
+            this (default: 30)
 
     Example:
         >>> config = CompilerConfig(
@@ -251,10 +256,13 @@ class CompilerConfig:
     tuf_repo_dir: Path | None = None
     tuf_keys_dir: Path | None = None
     # Per-role metadata lifetimes (days). Maps TUF role names
-    # (root/targets/snapshot/timestamp) to expiration days. None → eztuf
-    # defaults (root=365, targets=7, snapshot=7, timestamp=1). Raise these for
-    # projects updated irregularly so metadata does not expire between releases.
+    # (root/targets/snapshot/timestamp) to expiration days. Missing
+    # roles, or None → 365 days, so that metadata does not expire between two
+    # releases. Shorter values need a scheduled `ezcompiler tuf refresh`.
     tuf_expiration_days: dict[str, int] | None = None
+    # A release and `ezcompiler tuf status` warn about each role that has fewer
+    # days left than this. 0 only reports expired roles.
+    tuf_expiration_warn_days: int = 30
     # Install updates through eztuf's native GUI installer:
     # the generated client passes gui=True and the compilers embed the
     # Windows binary where eztuf looks for it inside the bundle.
@@ -496,6 +504,21 @@ class CompilerConfig:
             self.tuf_keys_dir = Path(self.tuf_keys_dir)
 
         self._validate_tuf_keys_location()
+        self._validate_tuf_expiration_warning()
+
+    def _validate_tuf_expiration_warning(self) -> None:
+        """
+        Validate the expiration warning threshold.
+
+        Raises:
+            ConfigurationError: If it is not a whole number of days, 0 or more
+        """
+        days = self.tuf_expiration_warn_days
+        if isinstance(days, bool) or not isinstance(days, int) or days < 0:
+            raise ConfigurationError(
+                "tuf_expiration_warn_days must be a whole number of days, "
+                f"0 or more (got {days!r})"
+            )
 
     def _validate_tuf_keys_location(self) -> None:
         """
@@ -838,6 +861,7 @@ class CompilerConfig:
                 "tuf_repo_dir": str(self.tuf_repo_dir) if self.tuf_repo_dir else None,
                 "tuf_keys_dir": str(self.tuf_keys_dir) if self.tuf_keys_dir else None,
                 "tuf_expiration_days": self.tuf_expiration_days,
+                "tuf_expiration_warn_days": self.tuf_expiration_warn_days,
                 "tuf_updater_gui": self.tuf_updater_gui,
                 "tuf_updater_gui_theme": self.tuf_updater_gui_theme,
                 "tuf_updater_gui_accent": self.tuf_updater_gui_accent,

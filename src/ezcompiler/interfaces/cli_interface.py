@@ -20,11 +20,9 @@ from __future__ import annotations
 # Standard library imports
 import dataclasses
 import json
-import math
 import sys
 import tomllib
 import webbrowser
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
@@ -1964,9 +1962,6 @@ def tuf_refresh(
         sys.exit(1)
 
 
-_EXPIRY_WARN_DAYS = 7
-
-
 @tuf.command("status")
 def tuf_status(
     config: Annotated[
@@ -2015,16 +2010,13 @@ def tuf_status(
         printer.info(f"   {v.version:<12} {'  '.join(flags)}".rstrip())
 
     printer.info("Expirations")
-    now = datetime.now(UTC)
     for role, expires in status.expirations.items():
         refresh = "ezcompiler tuf refresh" + (" --role root" if role == "root" else "")
-        # Rounded up to the next day: a role signed for 7 days shows
-        # "7 d" right after signing, with no warning.
-        days = math.ceil((expires - now).total_seconds() / 86400)
+        days = status.days_left(role)
         line = f"   {role:<10} {expires:%Y-%m-%d}   ({days} d)"
-        if expires <= now:
+        if days <= 0:
             printer.error(f"{line}   expired: run `{refresh}`")
-        elif timedelta(days=days) < timedelta(days=_EXPIRY_WARN_DAYS):
+        elif days < cfg.tuf_expiration_warn_days:
             printer.warning(f"{line}   expiring soon: run `{refresh}`")
         else:
             printer.info(line)

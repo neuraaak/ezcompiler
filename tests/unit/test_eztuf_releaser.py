@@ -147,7 +147,27 @@ def test_release_forwards_expiration_days(eztuf_calls, tmp_path: Path) -> None:
         _make_bundle(tmp_path), "MyApp", "1.0.0", repo_dir
     )
 
-    assert eztuf_calls["init"]["expiration_days"] == {**_DEFAULT_DAYS, "timestamp": 30}
+    assert eztuf_calls["init"]["expiration_days"] == {
+        "root": 365,
+        "targets": 365,
+        "snapshot": 365,
+        "timestamp": 30,
+    }
+
+
+def test_release_should_not_use_the_short_eztuf_lifetimes(
+    eztuf_calls, tmp_path: Path
+) -> None:
+    keys = tmp_path / "keystore"
+    keys.mkdir()
+    repo_dir = tmp_path / "repo"
+    _make_initialized_repo(repo_dir)
+
+    EztufReleaser({"keys_dir": keys, "expiration_days": None}).release(
+        _make_bundle(tmp_path), "MyApp", "1.0.0", repo_dir
+    )
+
+    assert set(eztuf_calls["init"]["expiration_days"].values()) == {365}
 
 
 def test_refresh_expiration_refreshes_roles_and_publishes(

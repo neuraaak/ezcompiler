@@ -681,7 +681,7 @@ class EzCompiler:
             )
         repo_dir = TufService.repo_dir(self._config)
         keys_dir = TufService.keys_dir(self._config)
-        return ReleaseService.release_and_publish(
+        repository_path = ReleaseService.release_and_publish(
             bundle_dir=bundle_dir,
             app_name=self._config.project_name,
             version=self._config.version,
@@ -695,6 +695,8 @@ class EzCompiler:
             },
             required=required,
         )
+        self._warn_expiring_metadata()
+        return repository_path
 
     def init_release(self) -> bool:
         """Initialize the TUF keys/repo from the current config.
@@ -738,7 +740,7 @@ class EzCompiler:
         Args:
             roles: Role names to refresh (default: targets/snapshot/timestamp).
             days: Days from now. None → the config's ``tuf_expiration_days``
-                (or eztuf defaults) for each role.
+                (365 days by default) for each role.
 
         Returns:
             Path: The local TUF repository directory.
@@ -939,6 +941,8 @@ class EzCompiler:
 
         self._printer.success("Build pipeline finished")
         self._logger.info("Build pipeline finished")
+        if should_release:
+            self._warn_expiring_metadata()
 
     # ////////////////////////////////////////////////
     # PIPELINE STEPS
@@ -1136,6 +1140,35 @@ class EzCompiler:
                 f"Signing keys not found in {keys_dir}. "
                 "Run `ezcompiler tuf init` first."
             )
+
+    def _warn_expiring_metadata(self) -> None:
+        """Warn when the tree just signed expires before the configured horizon.
+
+        Clients refuse an expired tree: updates stop without any error on the
+        maintainer's side. A release does not re-sign root, so its own date
+        can be close even with long lifetimes.
+        """
+        config = cast("CompilerConfig", self._config)
+        try:
+            status = TufService.status(config)
+        except ReleaseError as e:
+            # The release itself succeeded: do not fail it for a missing hint.
+            self._logger.warning(f"Cannot read the TUF expiration dates: {e}")
+            return
+        expiring = status.expiring_roles(config.tuf_expiration_warn_days)
+        if not expiring:
+            return
+        roles = ", ".join(f"{role} ({days} d)" for role, days in expiring.items())
+        command = "ezcompiler tuf refresh"
+        if "root" in expiring:
+            command += "".join(f" --role {role}" for role in expiring)
+        message = (
+            f"TUF metadata expires soon: {roles}. Installed clients stop "
+            f"updating after that date. Before then, run `{command}` and "
+            "`ezcompiler publish update`, or raise tuf_expiration_days."
+        )
+        self._printer.warning(message)
+        self._logger.warning(message)
 
     def _zip_progress_callback(self, filename: str, progress: int) -> None:
         """
