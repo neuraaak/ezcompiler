@@ -1875,7 +1875,7 @@
 <h2 id="prerequisites">🔧 Prerequisites<a class="headerlink" href="#prerequisites" title="Anchor link to this section">&para;</a></h2>
 <ul>
 <li>A working compiler configuration (see <a data-preview="" href="../configuration/">Configuration</a>).</li>
-<li><a href="https://jrsoftware.org/isdl.php">Inno Setup 6</a> installed on the build machine.
+<li><a href="https://jrsoftware.org/isdl.php">Inno Setup 6</a> installed on the build machine (6.3 or later with the default <code>architecture</code>).
   Make <code>ISCC.exe</code> available on <code>PATH</code>, use its default Program Files installation,
   or set <code>installer.iscc_path</code> explicitly.</li>
 </ul>
@@ -2013,7 +2013,7 @@ keep its identity across a rename. In the script, a literal GUID uses
 <tr>
 <td style="text-align: left;"><code>MainExe</code></td>
 <td style="text-align: left;">Detected executable name at the bundle root</td>
-<td style="text-align: left;">Shortcuts and post-install launch</td>
+<td style="text-align: left;">Shortcuts, launch, uninstall icon</td>
 </tr>
 </tbody>
 </table>
@@ -2027,7 +2027,7 @@ script. A hardcoded <code>AppVersion=1.0.0</code> or an unconditional
 configuration has advanced. <code>VersionInfo</code> is supplied separately so a release
 suffix is never sent to the numeric-only <code>VersionInfoVersion</code> directive.</p>
 <h2 id="installer-options">⚙️ Installer options<a class="headerlink" href="#installer-options" title="Anchor link to this section">&para;</a></h2>
-<p>This is the complete reference for the 24 <code>InstallerConfig</code> fields. TOML keys
+<p>This is the complete reference for the 25 <code>InstallerConfig</code> fields. TOML keys
 live under <code>[tool.ezcompiler.installer]</code>; Python defaults use <code>None</code> for unset
 paths or optional values. In TOML, omit those keys instead of writing <code>null</code>.
 Effects describe generated scripts; file mode follows the rule above.</p>
@@ -2082,8 +2082,8 @@ Effects describe generated scripts; file mode follows the rule above.</p>
 </tr>
 <tr>
 <td style="text-align: left;"><code>architecture</code></td>
-<td style="text-align: left;"><code>"x64"</code></td>
-<td style="text-align: left;">Emit <code>ArchitecturesAllowed</code> and <code>ArchitecturesInstallIn64BitMode</code> with the selected value (<code>x64</code>, <code>x86</code>, or <code>arm64</code>); <code>auto</code> omits both and leaves Inno's defaults in effect.</td>
+<td style="text-align: left;"><code>"x64compatible"</code></td>
+<td style="text-align: left;">Emit <code>ArchitecturesAllowed</code> and <code>ArchitecturesInstallIn64BitMode</code> with the selected value: <code>x64compatible</code> (x64 Windows, and Windows 11 on Arm through emulation), <code>x64os</code> (x64 Windows only), <code>x64</code> (deprecated name of <code>x64os</code>), <code>x86</code>, or <code>arm64</code>; <code>auto</code> omits both and leaves Inno's defaults in effect. <code>x64compatible</code> and <code>x64os</code> need Inno Setup 6.3 or later; with an older 6.x, set <code>x64</code>.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>per_user</code></td>
@@ -2109,6 +2109,11 @@ Effects describe generated scripts; file mode follows the rule above.</p>
 <td style="text-align: left;"><code>add_to_path</code></td>
 <td style="text-align: left;"><code>False</code></td>
 <td style="text-align: left;">Append <code>{app}</code> to the user's <code>HKCU\Environment\Path</code> through <code>[Registry]</code>; uses <code>preservestringtype</code>. A generated <code>[Code]</code> block guards against duplicate entries on reinstall and removes the entry again at uninstall (never <code>uninsdeletevalue</code>, which would wipe the whole <code>Path</code>). Its routines are prefixed with <code>Ez</code>, so <code>extra_sections.Code</code> can define its own <code>CurUninstallStepChanged</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>path_task_description</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Label of the unchecked PATH task offered when a target is a console application. By default, a built-in label follows each entry of <code>languages</code> (English for Armenian and Corsican); a value replaces it in every language.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>close_running_app</code></td>
@@ -2184,12 +2189,20 @@ Effects describe generated scripts; file mode follows the rule above.</p>
 Both bypass typed-value escaping: write valid Inno syntax yourself, including
 quotes and constants. Typed literal values escape only <code>{</code> to <code>{{</code>; quotes,
 newlines, carriage returns, and tabs in those values raise <code>InstallerRenderError</code>.</p>
+<p>The entry in Windows' installed apps list shows the main executable's icon
+(<code>UninstallDisplayIcon</code>). Set that key in <code>extra_setup_directives</code> to use another
+one, for example <code>"{app}\\assets\\app.ico"</code>.</p>
 <p>Do not override directives owned by the typed configuration, such as <code>AppId</code>,
 <code>AppVersion</code>, <code>DefaultDirName</code>, or <code>OutputDir</code>. Managed sections are <code>Setup</code>,
 <code>Files</code>, <code>Icons</code>, <code>Run</code>, <code>Tasks</code>, <code>Languages</code>, <code>Registry</code>, and <code>UninstallDelete</code>.
 Collisions with these managed names raise <code>ConfigurationError</code> even if that
 section would be omitted for the current options. Adopt a generated file when
 you need to edit those directives or sections.</p>
+<p>To reword the PATH task in one language only, redefine its <code>EzAddToPath</code> message
+and leave <code>path_task_description</code> unset. The last definition wins in Inno Setup:</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">[tool.ezcompiler.installer.extra_sections]</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">CustomMessages</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"french.EzAddToPath=Rendre my-app disponible dans le terminal"</span><span class="p">]</span>
+</span></code></pre></div>
 <h3 id="reserved-names-in-code">Reserved names in <code>[Code]</code><a class="headerlink" href="#reserved-names-in-code" title="Anchor link to this section">&para;</a></h3>
 <p>When <code>add_to_path</code> is set or a target is a console application, the generated
 <code>[Code]</code> section defines <code>EzNeedsAddPath</code>, <code>EzRemoveFromPath</code> and
@@ -2198,15 +2211,15 @@ duplicate identifier. Event functions stay free: the PATH cleanup is attached
 with an event attribute, and you can add more handlers the same way. The
 attribute goes on the line <strong>before</strong> the declaration; after it, ISCC reports
 <code>'BEGIN' expected</code>:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">[tool.ezcompiler.installer.extra_sections]</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">Code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="s2">"&lt;event('CurUninstallStepChanged')&gt;"</span><span class="p">,</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="s2">"procedure RemoveMyCache(CurUninstallStep: TUninstallStep);"</span><span class="p">,</span>
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="s2">"begin"</span><span class="p">,</span>
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span><span class="s2">"  if CurUninstallStep = usPostUninstall then"</span><span class="p">,</span>
-</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="s2">"    DelTree(ExpandConstant('{localappdata}</span><span class="se">\\</span><span class="s2">my-app</span><span class="se">\\</span><span class="s2">cache'), True, True, True);"</span><span class="p">,</span>
-</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span><span class="s2">"end;"</span><span class="p">,</span>
-</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="p">]</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">[tool.ezcompiler.installer.extra_sections]</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">Code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span><span class="s2">"&lt;event('CurUninstallStepChanged')&gt;"</span><span class="p">,</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span><span class="s2">"procedure RemoveMyCache(CurUninstallStep: TUninstallStep);"</span><span class="p">,</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span><span class="s2">"begin"</span><span class="p">,</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">  </span><span class="s2">"  if CurUninstallStep = usPostUninstall then"</span><span class="p">,</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">  </span><span class="s2">"    DelTree(ExpandConstant('{localappdata}</span><span class="se">\\</span><span class="s2">my-app</span><span class="se">\\</span><span class="s2">cache'), True, True, True);"</span><span class="p">,</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">  </span><span class="s2">"end;"</span><span class="p">,</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="p">]</span>
 </span></code></pre></div>
 <h2 id="migration-400">Migration 4.0.0<a class="headerlink" href="#migration-400" title="Anchor link to this section">&para;</a></h2>
 <h3 id="move-flat-toml-keys-into-the-installer-section">Move flat TOML keys into the installer section<a class="headerlink" href="#move-flat-toml-keys-into-the-installer-section" title="Anchor link to this section">&para;</a></h3>
@@ -2214,22 +2227,22 @@ attribute goes on the line <strong>before</strong> the declaration; after it, IS
 <code>installer_per_user</code> keys are removed. Flat <code>installer_*</code> keys passed through
 configuration loading raise an explicit <code>ConfigurationError</code> naming the keys
 and the required nested section. For example, replace:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">[tool.ezcompiler]</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">installer_enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">installer_per_user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">installer_output_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dist/installer"</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">[tool.ezcompiler]</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">installer_enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="n">installer_per_user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">installer_output_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dist/installer"</span>
 </span></code></pre></div>
 <p>with:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">[tool.ezcompiler.installer]</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="n">per_user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">output_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dist/installer"</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="k">[tool.ezcompiler.installer]</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">per_user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="n">output_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dist/installer"</span>
 </span></code></pre></div>
 <p>A configuration written by ezcompiler 3.4.0 carries the same keys <em>inside</em> the
 installer table, because that version's own <code>to_dict()</code> emitted them there:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="k">[tool.ezcompiler.installer]</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">installer_enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">installer_per_user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">[tool.ezcompiler.installer]</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="n">installer_enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="n">installer_per_user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
 </span></code></pre></div>
 <p>Both shapes raise the same <code>ConfigurationError</code>, which spells out every
 replacement (<code>installer_enabled -&gt; enabled</code>, and so on).</p>

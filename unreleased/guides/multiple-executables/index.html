@@ -1903,7 +1903,8 @@ reusing it. A folder that also holds the project (the working directory or a
   target gets its own Start menu entry.</li>
 <li>When a target is a console application, the installer offers an unchecked
   "Add the command-line tools to PATH" task (unless <code>installer.add_to_path</code> already
-  adds it unconditionally).</li>
+  adds it unconditionally). The label follows <code>installer.languages</code>;
+  <code>installer.path_task_description</code> replaces it.</li>
 <li>eztuf sees one application: one <code>app_name</code>, one archive holding every
   executable, so they are always updated together. The generated update module can
   be called from any executable (GUI, CLI or both): where to wire it is up to you.
