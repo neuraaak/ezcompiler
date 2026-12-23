@@ -106,10 +106,16 @@ class DiskUploader(BaseUploader):
 
         Note:
             Creates parent directories automatically if they don't exist.
+            A destination that is the source itself is already up to date:
+            nothing is copied.
         """
         try:
             self._validate_source_path(source_path)
             dest_path = Path(destination)
+            if source_path.is_dir() and self._is_already_in_place(
+                source_path, dest_path
+            ):
+                return
 
             # For file uploads, treat destination as a directory and
             # preserve the source filename (e.g., "releases/Nuitka" + "build.zip"
@@ -166,6 +172,26 @@ class DiskUploader(BaseUploader):
     # ////////////////////////////////////////////////
     # PRIVATE METHODS
     # ////////////////////////////////////////////////
+
+    @staticmethod
+    def _is_already_in_place(source_path: Path, dest_path: Path) -> bool:
+        """
+        Tell whether a directory would be uploaded onto itself.
+
+        Overwriting deletes the destination before the copy: applied to the
+        source, or to a folder that contains it, it would destroy the files
+        to upload.
+
+        Raises:
+            UploadError: If the destination contains the source
+        """
+        source, dest = source_path.resolve(), dest_path.resolve()
+        if dest in source.parents:
+            raise UploadError(
+                f"Destination {dest_path} contains the folder to upload "
+                f"({source_path}): choose another destination."
+            )
+        return source == dest
 
     def _upload_file(self, source_path: Path, dest_path: Path) -> None:
         """
