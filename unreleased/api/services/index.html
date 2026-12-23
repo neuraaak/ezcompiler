@@ -6273,6 +6273,8 @@ not produced by the build of this version (see
 ├── &lt;App&gt;.zip                     (if the file exists)
 └── &lt;App&gt;-&lt;version&gt;-setup.exe      (if installer.enabled=True)
 </code></pre></div>
+<p>With <code>release_latest_alias</code>, each file is also copied under a fixed
+name: <code>&lt;App&gt;-latest.zip</code> and <code>&lt;App&gt;-latest-setup.exe</code>.</p>
 <p>The TUF tree (metadata/ + targets/) stays in tuf_repo_dir and is
 pushed straight to the update backend by upload().</p>
 <p>Artifact resolution is shared by both publication paths (see
@@ -6737,7 +6739,8 @@ service.upload(
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Destination path or URL</p>
+                <p>Destination path or URL. Environment variables are
+expanded in a disk path.</p>
               </div>
             </td>
             <td>
@@ -7648,7 +7651,9 @@ print(types)
             <td>
               <div class="doc-md-description">
                 <p>If config is invalid (tuf_enabled=False,
-root.json absent, repo_public_url missing for non-disk).</p>
+root.json absent, repo_public_url missing for non-disk,
+environment variable in repo_endpoint without
+tuf_update_url_env).</p>
               </div>
             </td>
           </tr>

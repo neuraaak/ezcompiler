@@ -1007,6 +1007,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#shared-folder-with-a-different-path-on-each-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Shared folder with a different path on each machine
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#metadata-expiration-on-irregularly-updated-projects" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1741,6 +1752,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#shared-folder-with-a-different-path-on-each-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Shared folder with a different path on each machine
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#metadata-expiration-on-irregularly-updated-projects" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2024,11 +2046,35 @@ never leaves the machine.</p>
 deleted, read-only files are overwritten, and <code>metadata/</code> is copied after the
 archives it announces. This suits a folder synchronised by OneDrive or
 SharePoint. Installers of earlier versions therefore stay in <code>release/</code>, as they
-do on <code>server</code> and <code>r2</code>. To delete each destination folder before the copy, as
+do on <code>server</code> and <code>r2</code>, unless <code>release_keep</code> is set (see below). To delete each destination folder before the copy, as
 ezcompiler 5.3 and older did:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">[tool.ezcompiler.upload]</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">disk_upload_mode</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"replace"</span><span class="w">   </span><span class="c1"># default: "merge"</span>
 </span></code></pre></div>
+<p>To give first-time users a link that does not change, and to stop old
+installers from piling up:</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">[tool.ezcompiler.upload]</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">release_latest_alias</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">   </span><span class="c1"># default: false</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="n">release_keep</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="w">              </span><span class="c1"># default: 0, keep every version</span>
+</span></code></pre></div>
+<ul>
+<li><code>release_latest_alias</code> also publishes <code>&lt;project&gt;-latest-setup.exe</code> and
+  <code>&lt;project&gt;-latest.zip</code>. It applies to <code>disk</code>, <code>server</code> and <code>r2</code>.</li>
+<li><code>release_keep</code> is the number of versions kept in <code>release/</code>, the one just
+  published included. It applies to <code>disk</code> only. Older files named
+  <code>&lt;project&gt;-&lt;version&gt;-setup.exe</code> or <code>&lt;project&gt;-&lt;version&gt;.zip</code> are deleted after
+  the copy; nothing else in the folder is touched. A file in use is skipped with
+  a warning and deleted by a later publication.</li>
+</ul>
+<p>A disk <code>repo_endpoint</code>, <code>release_endpoint</code> or <code>--destination</code> can name
+environment variables, as <code>%VAR%</code>, <code>$VAR</code> or <code>${VAR}</code>. They are replaced when
+publishing, so each machine uses its own path to the synchronised folder:</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="k">[tool.ezcompiler.upload]</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">repo_endpoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"%SHARED_ROOT%/Apps/my-app"</span>
+</span></code></pre></div>
+<p>Publishing stops with an error when a variable is not set or is empty. Write
+<code>%%</code> or <code>$$</code> for a literal <code>%</code> or <code>$</code>. The client needs its own setting: see
+<a data-preview="" href="#shared-folder-with-a-different-path-on-each-machine">Shared folder with a different path on each machine</a>.</p>
 <p>For <code>r2</code>, each tree is uploaded straight to its bucket prefix (no <code>/update/</code>
 or <code>/release/</code> subdir). The <code>/update/</code> suffix is what the
 generated client polls — keep <code>repo_public_url</code> pointing at the same root
@@ -2044,26 +2090,26 @@ in v5: use the <code>ezcompiler publish</code> commands. The calls still work bu
 <hr />
 <h2 id="step-5-generate-client-updater-files">📝 Step 5 — Generate client updater files<a class="headerlink" href="#step-5-generate-client-updater-files" title="Anchor link to this section">&para;</a></h2>
 <p>Once the TUF repository is initialized and the config contains a valid <code>repo_public_url</code>, generate the client-side bootstrap files:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ezcompiler</span><span class="w"> </span><span class="kn">import</span> <span class="n">EzCompiler</span><span class="p">,</span> <span class="n">CompilerConfig</span>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>
-</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">config</span> <span class="o">=</span> <span class="n">CompilerConfig</span><span class="p">(</span>
-</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>    <span class="n">version</span><span class="o">=</span><span class="s2">"2.0.0"</span><span class="p">,</span>
-</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>    <span class="n">project_name</span><span class="o">=</span><span class="s2">"MyApp"</span><span class="p">,</span>
-</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>    <span class="n">main_file</span><span class="o">=</span><span class="s2">"src/main.py"</span><span class="p">,</span>
-</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>    <span class="n">include_files</span><span class="o">=</span><span class="p">{</span><span class="s2">"files"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"folders"</span><span class="p">:</span> <span class="p">[]},</span>
-</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>    <span class="n">output_folder</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"dist"</span><span class="p">),</span>
-</span><span id="__span-8-10"><a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a>    <span class="n">tuf_enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span id="__span-8-11"><a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a>    <span class="n">tuf_repo_dir</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"repo"</span><span class="p">),</span>
-</span><span id="__span-8-12"><a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a>    <span class="n">tuf_keys_dir</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"keystore"</span><span class="p">),</span>
-</span><span id="__span-8-13"><a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a>    <span class="n">repo_public_url</span><span class="o">=</span><span class="s2">"https://updates.example.com/MyApp"</span><span class="p">,</span>
-</span><span id="__span-8-14"><a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a><span class="p">)</span>
-</span><span id="__span-8-15"><a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a>
-</span><span id="__span-8-16"><a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a><span class="n">compiler</span> <span class="o">=</span> <span class="n">EzCompiler</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
-</span><span id="__span-8-17"><a id="__codelineno-8-17" name="__codelineno-8-17" href="#__codelineno-8-17"></a><span class="n">generated</span> <span class="o">=</span> <span class="n">compiler</span><span class="o">.</span><span class="n">generate_updater</span><span class="p">(</span><span class="n">output_dir</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"src/updater"</span><span class="p">))</span>
-</span><span id="__span-8-18"><a id="__codelineno-8-18" name="__codelineno-8-18" href="#__codelineno-8-18"></a><span class="c1"># Returns a list of generated paths: [update.py, settings.py, root.json]</span>
-</span><span id="__span-8-19"><a id="__codelineno-8-19" name="__codelineno-8-19" href="#__codelineno-8-19"></a><span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">generated</span><span class="p">:</span>
-</span><span id="__span-8-20"><a id="__codelineno-8-20" name="__codelineno-8-20" href="#__codelineno-8-20"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Generated: </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ezcompiler</span><span class="w"> </span><span class="kn">import</span> <span class="n">EzCompiler</span><span class="p">,</span> <span class="n">CompilerConfig</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="n">config</span> <span class="o">=</span> <span class="n">CompilerConfig</span><span class="p">(</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>    <span class="n">version</span><span class="o">=</span><span class="s2">"2.0.0"</span><span class="p">,</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>    <span class="n">project_name</span><span class="o">=</span><span class="s2">"MyApp"</span><span class="p">,</span>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>    <span class="n">main_file</span><span class="o">=</span><span class="s2">"src/main.py"</span><span class="p">,</span>
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>    <span class="n">include_files</span><span class="o">=</span><span class="p">{</span><span class="s2">"files"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"folders"</span><span class="p">:</span> <span class="p">[]},</span>
+</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a>    <span class="n">output_folder</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"dist"</span><span class="p">),</span>
+</span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a>    <span class="n">tuf_enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a>    <span class="n">tuf_repo_dir</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"repo"</span><span class="p">),</span>
+</span><span id="__span-10-12"><a id="__codelineno-10-12" name="__codelineno-10-12" href="#__codelineno-10-12"></a>    <span class="n">tuf_keys_dir</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"keystore"</span><span class="p">),</span>
+</span><span id="__span-10-13"><a id="__codelineno-10-13" name="__codelineno-10-13" href="#__codelineno-10-13"></a>    <span class="n">repo_public_url</span><span class="o">=</span><span class="s2">"https://updates.example.com/MyApp"</span><span class="p">,</span>
+</span><span id="__span-10-14"><a id="__codelineno-10-14" name="__codelineno-10-14" href="#__codelineno-10-14"></a><span class="p">)</span>
+</span><span id="__span-10-15"><a id="__codelineno-10-15" name="__codelineno-10-15" href="#__codelineno-10-15"></a>
+</span><span id="__span-10-16"><a id="__codelineno-10-16" name="__codelineno-10-16" href="#__codelineno-10-16"></a><span class="n">compiler</span> <span class="o">=</span> <span class="n">EzCompiler</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
+</span><span id="__span-10-17"><a id="__codelineno-10-17" name="__codelineno-10-17" href="#__codelineno-10-17"></a><span class="n">generated</span> <span class="o">=</span> <span class="n">compiler</span><span class="o">.</span><span class="n">generate_updater</span><span class="p">(</span><span class="n">output_dir</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"src/updater"</span><span class="p">))</span>
+</span><span id="__span-10-18"><a id="__codelineno-10-18" name="__codelineno-10-18" href="#__codelineno-10-18"></a><span class="c1"># Returns a list of generated paths: [update.py, settings.py, root.json]</span>
+</span><span id="__span-10-19"><a id="__codelineno-10-19" name="__codelineno-10-19" href="#__codelineno-10-19"></a><span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">generated</span><span class="p">:</span>
+</span><span id="__span-10-20"><a id="__codelineno-10-20" name="__codelineno-10-20" href="#__codelineno-10-20"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Generated: </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </span></code></pre></div>
 <p>This produces three files in <code>output_dir</code> (defaults to the project root):</p>
 <table>
@@ -2089,12 +2135,12 @@ in v5: use the <code>ezcompiler publish</code> commands. The calls still work bu
 </tbody>
 </table>
 <p>By default (<code>patch_config=True</code>), <code>generate_updater()</code> adds the three generated files to <code>include_files</code> so they are bundled into the compiled app. Because it mutates the config, <strong>call it before <code>run_pipeline()</code></strong>:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">tuf_enabled</span><span class="p">:</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>    <span class="n">compiler</span><span class="o">.</span><span class="n">generate_updater</span><span class="p">()</span>   <span class="c1"># must precede run_pipeline()</span>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">compiler</span><span class="o">.</span><span class="n">run_pipeline</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">tuf_enabled</span><span class="p">:</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>    <span class="n">compiler</span><span class="o">.</span><span class="n">generate_updater</span><span class="p">()</span>   <span class="c1"># must precede run_pipeline()</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="n">compiler</span><span class="o">.</span><span class="n">run_pipeline</span><span class="p">()</span>
 </span></code></pre></div>
 <p>Via CLI:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>ezcompiler<span class="w"> </span>updater<span class="w"> </span>generate<span class="w"> </span>--output-dir<span class="w"> </span>src/updater
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>ezcompiler<span class="w"> </span>updater<span class="w"> </span>generate<span class="w"> </span>--output-dir<span class="w"> </span>src/updater
 </span></code></pre></div>
 <p>When upgrading to eztuf 1.x, regenerate the updater before rebuilding the app.
 Merge any local changes to the generated scripts. The new client passes an explicit
@@ -2111,18 +2157,18 @@ signature check fails during refresh, <code>get_latest_version()</code> and
 For refresh errors wrapped by eztuf, they raise <code>update.UpdateCheckError</code>.
 <code>update.main()</code> and <code>report_latest()</code> print <code>could not check for updates</code>
 instead. Catch <code>UpdateCheckError</code> to show that state in your own UI:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="k">try</span><span class="p">:</span>
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>    <span class="n">latest</span> <span class="o">=</span> <span class="n">update</span><span class="o">.</span><span class="n">get_latest_version</span><span class="p">()</span>
-</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="k">except</span> <span class="n">update</span><span class="o">.</span><span class="n">UpdateCheckError</span><span class="p">:</span>
-</span><span id="__span-11-4"><a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>    <span class="n">show_status</span><span class="p">(</span><span class="s2">"Could not check for updates"</span><span class="p">)</span>  <span class="c1"># not "up to date"</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="k">try</span><span class="p">:</span>
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>    <span class="n">latest</span> <span class="o">=</span> <span class="n">update</span><span class="o">.</span><span class="n">get_latest_version</span><span class="p">()</span>
+</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="k">except</span> <span class="n">update</span><span class="o">.</span><span class="n">UpdateCheckError</span><span class="p">:</span>
+</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>    <span class="n">show_status</span><span class="p">(</span><span class="s2">"Could not check for updates"</span><span class="p">)</span>  <span class="c1"># not "up to date"</span>
 </span></code></pre></div>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># main.py</span>
-</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="k">try</span><span class="p">:</span>
-</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>    <span class="kn">import</span><span class="w"> </span><span class="nn">update</span>  <span class="c1"># generated by generate_updater(), bundled at compile time</span>
-</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>
-</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>    <span class="n">update</span><span class="o">.</span><span class="n">main</span><span class="p">()</span>
-</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
-</span><span id="__span-12-7"><a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a>    <span class="k">pass</span>  <span class="c1"># updater files absent in dev — app still runs</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># main.py</span>
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="k">try</span><span class="p">:</span>
+</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>    <span class="kn">import</span><span class="w"> </span><span class="nn">update</span>  <span class="c1"># generated by generate_updater(), bundled at compile time</span>
+</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>
+</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>    <span class="n">update</span><span class="o">.</span><span class="n">main</span><span class="p">()</span>
+</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>    <span class="k">pass</span>  <span class="c1"># updater files absent in dev — app still runs</span>
 </span></code></pre></div>
 <p>The generated client is bundler-agnostic (PyInstaller, cx_Freeze, Nuitka) and
 resolves its own install directory from the running executable. The TUF
@@ -2151,13 +2197,32 @@ production.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Rebuild after changing the destination</p>
-<p><code>UPDATE_URL</code> is baked into the compiled <code>settings.py</code>. Changing
-<code>repo_destination</code>/<code>repo_public_url</code> requires regenerating the client and
+<p><code>UPDATE_URL</code>, or the variable it is resolved from, is baked into the
+compiled <code>settings.py</code>. Changing <code>repo_destination</code>/<code>repo_public_url</code> requires regenerating the client and
 recompiling — an already-shipped executable keeps its original URL.</p>
 </div>
 <hr />
 <h2 id="variations">⚙️ Variations<a class="headerlink" href="#variations" title="Anchor link to this section">&para;</a></h2>
 <p>The steps above cover the regular release loop. The cases below apply only under the stated condition.</p>
+<h3 id="shared-folder-with-a-different-path-on-each-machine">Shared folder with a different path on each machine<a class="headerlink" href="#shared-folder-with-a-different-path-on-each-machine" title="Anchor link to this section">&para;</a></h3>
+<p>By default, <code>UPDATE_URL</code> is computed on the build machine. When the update
+folder is synchronised by OneDrive, SharePoint or a similar client, its path
+differs for every user. Name the environment variable that holds its root:</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">[tool.ezcompiler.upload]</span>
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="n">repo_endpoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"%SHARED_ROOT%/Apps/my-app"</span>
+</span><span id="__span-15-3"><a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>
+</span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="k">[tool.ezcompiler.release]</span>
+</span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="n">tuf_update_url_env</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"SHARED_ROOT"</span><span class="w">     </span><span class="c1"># name only, without % or $</span>
+</span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="n">tuf_update_url_path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"Apps/my-app"</span><span class="w">    </span><span class="c1"># the rest of repo_endpoint</span>
+</span></code></pre></div>
+<p>The generated <code>settings.py</code> then resolves <code>UPDATE_URL</code> when the app starts, to
+<code>&lt;SHARED_ROOT&gt;/Apps/my-app/update</code>. The final <code>update</code> is added for you.</p>
+<p>On a machine where the variable is not set, or does not hold an absolute path,
+<code>UPDATE_URL</code> is empty and the repository is not contacted. <code>update.main()</code>
+prints that it could not check for updates and lets the app start;
+<code>get_latest_version()</code> and <code>check_and_apply()</code> raise <code>UpdateCheckError</code>.</p>
+<p>These settings require <code>repo_destination = "disk"</code>. Generating the updater fails
+when <code>repo_endpoint</code> names a variable and <code>tuf_update_url_env</code> is not set.</p>
 <h3 id="metadata-expiration-on-irregularly-updated-projects">Metadata expiration on irregularly-updated projects<a class="headerlink" href="#metadata-expiration-on-irregularly-updated-projects" title="Anchor link to this section">&para;</a></h3>
 <p>TUF metadata carries an expiration date <strong>per role</strong>. Once a role has expired,
 clients refuse to trust the repository <strong>even if no new version was published</strong>,
@@ -2180,20 +2245,20 @@ roles that have not expired.</p>
 can hide newer versions from a client until that copy expires. If you re-sign on
 a schedule, shorten the online roles with <code>tuf_expiration_days</code>. Roles you leave
 out keep 365 days. It is applied on <code>tuf init</code>, every release and <code>tuf refresh</code>:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">config</span> <span class="o">=</span> <span class="n">CompilerConfig</span><span class="p">(</span>
-</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>    <span class="o">...</span><span class="p">,</span>
-</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>    <span class="n">tuf_enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span id="__span-13-4"><a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>    <span class="n">tuf_expiration_days</span><span class="o">=</span><span class="p">{</span><span class="s2">"timestamp"</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span> <span class="s2">"snapshot"</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span> <span class="s2">"targets"</span><span class="p">:</span> <span class="mi">30</span><span class="p">},</span>
-</span><span id="__span-13-5"><a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>    <span class="n">tuf_expiration_warn_days</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-</span><span id="__span-13-6"><a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="n">config</span> <span class="o">=</span> <span class="n">CompilerConfig</span><span class="p">(</span>
+</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>    <span class="o">...</span><span class="p">,</span>
+</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>    <span class="n">tuf_enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>    <span class="n">tuf_expiration_days</span><span class="o">=</span><span class="p">{</span><span class="s2">"timestamp"</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span> <span class="s2">"snapshot"</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span> <span class="s2">"targets"</span><span class="p">:</span> <span class="mi">30</span><span class="p">},</span>
+</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>    <span class="n">tuf_expiration_warn_days</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="p">)</span>
 </span></code></pre></div>
 <h4 id="2-keep-alive-re-sign">2. Keep-alive re-sign<a class="headerlink" href="#2-keep-alive-re-sign" title="Anchor link to this section">&para;</a></h4>
 <p>Re-sign the metadata to push the expiration forward
 without cutting a new release — run this periodically (e.g. a scheduled job):</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>refresh<span class="w">                          </span><span class="c1"># targets/snapshot/timestamp</span>
-</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>refresh<span class="w"> </span>--role<span class="w"> </span>timestamp<span class="w"> </span>--days<span class="w"> </span><span class="m">60</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>refresh<span class="w">                          </span><span class="c1"># targets/snapshot/timestamp</span>
+</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>refresh<span class="w"> </span>--role<span class="w"> </span>timestamp<span class="w"> </span>--days<span class="w"> </span><span class="m">60</span>
 </span></code></pre></div>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="n">compiler</span><span class="o">.</span><span class="n">refresh_release_expiration</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="n">compiler</span><span class="o">.</span><span class="n">refresh_release_expiration</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>
 </span></code></pre></div>
 <p>Both require the signing keys (<code>tuf init</code>). After a refresh, re-run
 <code>ezcompiler publish update</code> so the freshly-signed metadata reaches the clients.
@@ -2208,11 +2273,11 @@ Compiled applications restart with their original arguments and working director
 Running the generated script from source disables automatic restart.
 Closing the window during the countdown skips the restart. Enable it in the
 <code>release</code> section:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="k">[tool.ezcompiler.release]</span>
-</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="n">tuf_enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="n">tuf_updater_gui</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="n">tuf_updater_gui_theme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dark"</span><span class="w">      </span><span class="c1"># "light", "dark" or "system" (default)</span>
-</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="n">tuf_updater_gui_accent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"#1E90FF"</span><span class="w">  </span><span class="c1"># #RRGGBB, default "#6C63FF"</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="k">[tool.ezcompiler.release]</span>
+</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="n">tuf_enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="n">tuf_updater_gui</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="n">tuf_updater_gui_theme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dark"</span><span class="w">      </span><span class="c1"># "light", "dark" or "system" (default)</span>
+</span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="n">tuf_updater_gui_accent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"#1E90FF"</span><span class="w">  </span><span class="c1"># #RRGGBB, default "#6C63FF"</span>
 </span></code></pre></div>
 <p>The theme follows the OS setting with <code>system</code>. The accent colour is used for
 the progress bar and the other highlighted elements of the window. Both are
@@ -2230,11 +2295,11 @@ every original file is restored, the window offers to reopen the previous
 version.</p>
 <h3 id="withdraw-a-broken-version">Withdraw a broken version<a class="headerlink" href="#withdraw-a-broken-version" title="Anchor link to this section">&para;</a></h3>
 <p>When the latest published version turns out to be broken, withdraw it from the signed tree, then ship a mandatory fix:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>remove-latest<span class="w">           </span><span class="c1"># withdraw 1.2.3 from the local tree, re-sign</span>
-</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>update<span class="w">              </span><span class="c1"># republish the tree without 1.2.3</span>
-</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="c1"># set `version` to 1.2.4 in the config before building</span>
-</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>ezcompiler<span class="w"> </span>compile<span class="w"> </span>--required<span class="w">          </span><span class="c1"># build 1.2.4, mandatory</span>
-</span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>update<span class="w">              </span><span class="c1"># clients on 1.2.3 move to 1.2.4</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>remove-latest<span class="w">           </span><span class="c1"># withdraw 1.2.3 from the local tree, re-sign</span>
+</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>update<span class="w">              </span><span class="c1"># republish the tree without 1.2.3</span>
+</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="c1"># set `version` to 1.2.4 in the config before building</span>
+</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>ezcompiler<span class="w"> </span>compile<span class="w"> </span>--required<span class="w">          </span><span class="c1"># build 1.2.4, mandatory</span>
+</span><span id="__span-20-5"><a id="__codelineno-20-5" name="__codelineno-20-5" href="#__codelineno-20-5"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>update<span class="w">              </span><span class="c1"># clients on 1.2.3 move to 1.2.4</span>
 </span></code></pre></div>
 <p>Bump <code>version</code> in the config first: a build that keeps 1.2.3 is refused, because a new release must be above every withdrawn version.</p>
 <p><code>ezcompiler tuf status</code> shows the versions, their flags, the role expirations and the withdrawn versions before and after.</p>
@@ -2281,15 +2346,15 @@ version.</p>
 </tr>
 </tbody>
 </table>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ezcompiler</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReleaseError</span>
-</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ezcompiler.shared.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">SigningKeyError</span>
-</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>
-</span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="k">try</span><span class="p">:</span>
-</span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>    <span class="n">compiler</span><span class="o">.</span><span class="n">release</span><span class="p">(</span><span class="n">bundle_dir</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"dist/MyApp"</span><span class="p">))</span>
-</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="k">except</span> <span class="n">SigningKeyError</span><span class="p">:</span>
-</span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Initialize keys first — see Step 1."</span><span class="p">)</span>
-</span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="k">except</span> <span class="n">ReleaseError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span id="__span-18-9"><a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Release failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ezcompiler</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReleaseError</span>
+</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">ezcompiler.shared.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">SigningKeyError</span>
+</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>
+</span><span id="__span-21-4"><a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a><span class="k">try</span><span class="p">:</span>
+</span><span id="__span-21-5"><a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a>    <span class="n">compiler</span><span class="o">.</span><span class="n">release</span><span class="p">(</span><span class="n">bundle_dir</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s2">"dist/MyApp"</span><span class="p">))</span>
+</span><span id="__span-21-6"><a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a><span class="k">except</span> <span class="n">SigningKeyError</span><span class="p">:</span>
+</span><span id="__span-21-7"><a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"Initialize keys first — see Step 1."</span><span class="p">)</span>
+</span><span id="__span-21-8"><a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="k">except</span> <span class="n">ReleaseError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="__span-21-9"><a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Release failed: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </span></code></pre></div>
 <hr />
 <h2 id="result">✅ Result<a class="headerlink" href="#result" title="Anchor link to this section">&para;</a></h2>
