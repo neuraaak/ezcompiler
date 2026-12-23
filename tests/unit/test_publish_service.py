@@ -239,8 +239,9 @@ def test_publish_update_should_accept_a_withdrawn_config_version(
 def test_publish_update_should_still_report_a_tree_never_initialized(
     tmp_path: Path,
 ) -> None:
+    cfg = _make_config(tmp_path, tuf_enabled=True)
     with pytest.raises(UploadError, match="tuf init"):
-        PublishService.publish_update(_make_config(tmp_path, tuf_enabled=True))
+        PublishService.publish_update(cfg)
 
 
 def test_should_upload_the_tuf_tree_to_the_update_subdir(tmp_path) -> None:
