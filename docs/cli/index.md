@@ -264,13 +264,14 @@ ezcompiler generate template --type version --output dist
 
 ### `publish update`
 
-Publish the signed TUF update tree to `<repo_endpoint>/update/`. Before transferring anything, the command prints a recap — backend, destination, the version that becomes current, file count — and asks for confirmation. The version is read from the signed tree (`metadata/targets.json`), not from the config; when the two differ, the recap warns.
+Publish the signed TUF update tree to `<repo_endpoint>/update/`. Before transferring anything, the command prints a recap — backend, destination, the version that becomes current, file count — and asks for confirmation. The version is read from the signed tree (`metadata/targets.json`), not from the config.
 
 This is the less reversible of the two publications: TUF metadata versions are monotonic and installed clients update on their own. A published tree cannot be rolled back, only superseded by a higher version. After `ezcompiler tuf remove-latest`, the recap explains that the config version was withdrawn and that clients already running it stay on it until a higher version; the command can then publish a tree emptied of versions.
 
 ```bash
 ezcompiler publish update
 ezcompiler publish update --repo-destination r2 --yes
+ezcompiler publish update --allow-stale   # re-publish an earlier release
 ```
 
 | Option               | Required | Default | Description                                                         |
@@ -280,8 +281,12 @@ ezcompiler publish update --repo-destination r2 --yes
 | `--repo-destination` | No       | —       | Backend for the TUF tree: `disk`, `server`, `r2` (overrides config) |
 | `--destination`      | No       | —       | Destination override                                                |
 | `--yes`, `-y`        | No       | off     | Skip the confirmation prompt                                        |
+| `--allow-stale`      | No       | off     | Publish even if the tree does not hold the config version           |
 
-The command fails before the recap when no signed tree exists in the TUF repository directory: run the build pipeline first.
+The command fails before the recap, with or without `--yes`, in two cases:
+
+- No signed tree exists in the TUF repository directory: run the build pipeline first.
+- The version of the config is not signed in the tree, for example after a build with `--skip-release`: clients would see no update. Run the release step, or pass `--allow-stale` to publish the tree as it is. A version withdrawn with `tuf remove-latest` is accepted.
 
 ---
 
@@ -290,7 +295,7 @@ The command fails before the recap when no signed tree exists in the TUF reposit
 Publish the installer `setup.exe` (when `installer.enabled`) and the ZIP. The path depends on `release_destination`:
 
 - **`github`** — creates a GitHub Release through the [`gh` CLI](https://cli.github.com/), with the artifacts attached; the ZIP is attached under its versioned name, `<Project>-<version>.zip`. `release_endpoint` is the `owner/repo`; when empty, `gh` infers the repository from the current git remote, and the recap says so. `--destination` is rejected on this path. When `installer.enabled` is true, a missing `setup.exe` stops the command instead of publishing an incomplete release. Requires `gh` on the `PATH` and an authenticated session (`gh auth login`, or `GH_TOKEN` in the environment). No credential goes through the configuration or the command line. Every check (`gh` installed and authenticated, existing tag, artifacts, notes file) runs before the recap; the release is never overwritten — an existing tag stops the command.
-- **`disk`, `server`, `r2`** — copies the release directory to `<release_endpoint>/release/`, as `ezcompiler upload` did; for `disk`, an empty `release_endpoint` means `release/` in the working directory (the ZIP keeps its unversioned name, and whatever artifacts exist are copied), without a recap or confirmation prompt. `--tag`, `--title`, `--notes`, `--notes-file`, `--draft` and `--prerelease` do not apply there; the command warns when they are given. It fails when no artifact was built.
+- **`disk`, `server`, `r2`** — copies the release directory to `<release_endpoint>/release/`, as `ezcompiler upload` did; for `disk`, an empty `release_endpoint` means `release/` in the working directory, and files already in the folder are kept unless `disk_upload_mode` is `replace` (the ZIP keeps its unversioned name, and whatever artifacts exist are copied), without a recap or confirmation prompt. `--tag`, `--title`, `--notes`, `--notes-file`, `--draft` and `--prerelease` do not apply there; the command warns when they are given. It fails when no artifact was built.
 
 `gitlab` is not supported yet: selecting it fails with an explicit error.
 
@@ -368,18 +373,18 @@ Re-sign the short-lived TUF roles to extend their expiration without publishing 
 ezcompiler tuf refresh --role timestamp --days 60
 ```
 
-| Option              | Required | Default                            | Description                                             |
-| :------------------ | :------- | :--------------------------------- | :------------------------------------------------------ |
-| `--config`, `-c`    | No       | —                                  | Config file path (YAML, JSON; auto-detected if omitted) |
-| `--pyproject`, `-p` | No       | —                                  | Explicit `pyproject.toml` path                          |
-| `--role`            | No       | `targets`, `snapshot`, `timestamp` | TUF role to refresh (repeatable)                        |
-| `--days`            | No       | config `tuf_expiration_days`       | Expiration in days from now                             |
+| Option              | Required | Default                              | Description                                             |
+| :------------------ | :------- | :----------------------------------- | :------------------------------------------------------ |
+| `--config`, `-c`    | No       | —                                    | Config file path (YAML, JSON; auto-detected if omitted) |
+| `--pyproject`, `-p` | No       | —                                    | Explicit `pyproject.toml` path                          |
+| `--role`            | No       | `targets`, `snapshot`, `timestamp`   | TUF role to refresh (repeatable)                        |
+| `--days`            | No       | config `tuf_expiration_days`, or 365 | Expiration in days from now                             |
 
 ---
 
 ### `tuf status`
 
-Show the local TUF tree (`tuf_repo_dir`) without touching eztuf or the signing keys: signed versions from the most recent to the oldest (with the `obligatoire` and `patch` flags), the expiration of each role, and the versions withdrawn by `tuf remove-latest`. A role expiring in less than 7 days is flagged with a warning that names the command to run (`ezcompiler tuf refresh`, or `ezcompiler tuf refresh --role root` for root); an expired role is reported as an error. Read-only.
+Show the local TUF tree (`tuf_repo_dir`) without touching eztuf or the signing keys: signed versions from the most recent to the oldest (with the `obligatoire` and `patch` flags), the expiration of each role, and the versions withdrawn by `tuf remove-latest`. A role with fewer than `tuf_expiration_warn_days` days left (30 by default) is flagged with a warning that names the command to run (`ezcompiler tuf refresh`, or `ezcompiler tuf refresh --role root` for root); an expired role is reported as an error. Read-only.
 
 Exits with code 1 when the tree is not initialized (`metadata/root.json` missing) or unreadable.
 

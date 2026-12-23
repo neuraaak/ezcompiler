@@ -324,7 +324,10 @@ class UploaderService:
                 source_path=staged_dir,
                 upload_type="disk",
                 destination=str(Path(base) / UPDATE_SUBDIR),
-                upload_config=upload_config,
+                upload_config={
+                    "mode": config.disk_upload_mode,
+                    **(upload_config or {}),
+                },
             )
 
     @staticmethod
@@ -360,7 +363,10 @@ class UploaderService:
                     source_path=release_root,
                     upload_type="disk",
                     destination=str(Path(base) / RELEASE_SUBDIR),
-                    upload_config=upload_config,
+                    upload_config={
+                        "mode": config.disk_upload_mode,
+                        **(upload_config or {}),
+                    },
                 )
         except UploadError as e:
             raise UploadError(f"Release zip upload failed: {e}") from e

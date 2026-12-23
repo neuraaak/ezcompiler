@@ -438,9 +438,49 @@ class TufService:
         Raises:
             ReleaseError: If ``targets.json`` exists but cannot be read.
         """
+        versions = TufService._signed_versions(repo_dir, app_name)
+        return max(versions)[1] if versions else None
+
+    @staticmethod
+    def ensure_version_in_tree(config: CompilerConfig) -> None:
+        """Refuse a tree that does not hold the version of the config.
+
+        Publishing it would succeed without shipping anything: the usual cause
+        is a version bumped, then built without the release step. A withdrawn
+        version is missing on purpose and is accepted.
+
+        A tree that was never initialized is left to the caller to report.
+
+        Raises:
+            ReleaseError: If ``config.version`` is neither signed in the tree
+                nor withdrawn from it, or if the tree cannot be read.
+        """
+        repo_dir = TufService.repo_dir(config)
+        if not (repo_dir / "metadata").is_dir():
+            return
+        signed = TufService._signed_versions(repo_dir, config.project_name)
+        known = [raw for _, raw in signed] + TufService.withdrawn_versions(repo_dir)
+        if any(TufService.same_version(config.version, v) for v in known):
+            return
+        latest = max(signed)[1] if signed else "none"
+        raise ReleaseError(
+            f"Version {config.version} is not signed in the TUF tree {repo_dir} "
+            f"(latest: {latest}): clients would see no update. Run the build "
+            "pipeline with its release step first. To publish the tree as it "
+            "is, use `ezcompiler publish update --allow-stale` "
+            "(allow_stale=True in Python)."
+        )
+
+    @staticmethod
+    def _signed_versions(repo_dir: Path, app_name: str) -> list[tuple[Version, str]]:
+        """Archives signed in ``repo_dir``, as (parsed, raw) version pairs.
+
+        Raises:
+            ReleaseError: If ``targets.json`` exists but cannot be read.
+        """
         targets_meta = repo_dir / "metadata" / "targets.json"
         if not targets_meta.is_file():
-            return None
+            return []
         try:
             doc = json.loads(targets_meta.read_text(encoding="utf-8"))
             names = doc["signed"]["targets"]
@@ -459,7 +499,7 @@ class TufService:
                 versions.append((Version(match.group(1)), match.group(1)))
             except InvalidVersion:
                 continue
-        return max(versions)[1] if versions else None
+        return versions
 
     @staticmethod
     def needs_full_archive(repo_dir: Path, app_name: str) -> bool:

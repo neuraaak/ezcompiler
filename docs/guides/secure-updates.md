@@ -131,6 +131,18 @@ The two commands perform **two independent transfers**, mirrored by the client's
 the default keystore `<tuf_repo_dir>/keystore/` when `tuf_keys_dir` is unset —
 never leaves the machine.
 
+For `disk`, files are copied one by one over the existing folder: nothing is
+deleted, read-only files are overwritten, and `metadata/` is copied after the
+archives it announces. This suits a folder synchronised by OneDrive or
+SharePoint. Installers of earlier versions therefore stay in `release/`, as they
+do on `server` and `r2`. To delete each destination folder before the copy, as
+ezcompiler 5.3 and older did:
+
+```toml
+[tool.ezcompiler.upload]
+disk_upload_mode = "replace"   # default: "merge"
+```
+
 For `r2`, each tree is uploaded straight to its bucket prefix (no `/update/`
 or `/release/` subdir). The `/update/` suffix is what the
 generated client polls — keep `repo_public_url` pointing at the same root
@@ -270,25 +282,37 @@ The steps above cover the regular release loop. The cases below apply only under
 
 ### Metadata expiration on irregularly-updated projects
 
-TUF metadata carries an expiration date **per role**. eztuf's defaults are short
-for the online roles — `root=365`, `targets=7`, `snapshot=7`, `timestamp=1` (days).
-Once `timestamp`/`snapshot` expire, clients refuse to trust the repository **even
-if no new version was published**. For a project you release irregularly, that
-silently breaks updates between releases.
+TUF metadata carries an expiration date **per role**. Once a role has expired,
+clients refuse to trust the repository **even if no new version was published**,
+and updates stop until the metadata is signed again.
 
-Two native eztuf mechanisms address this:
+ezcompiler signs every role for **365 days**. eztuf's own defaults are much
+shorter (`targets=7`, `snapshot=7`, `timestamp=1`): they suit a server that
+re-signs the metadata continuously, not an application released every few weeks.
 
-#### 1. Longer lifetimes via config
+A release re-signs `targets`, `snapshot` and `timestamp`, but not `root`. When a
+role has fewer than 30 days left after a release, ezcompiler warns and names the
+command to run. `ezcompiler tuf status` shows the dates at any time. Change the
+threshold with `tuf_expiration_warn_days`; `0` turns the release warning off for
+roles that have not expired.
 
-Set `tuf_expiration_days` to raise the per-role
-lifetime (unset roles fall back to eztuf defaults). It is applied on `tuf init`
-and every release:
+!!! note "Trees signed by ezcompiler 5.3 or older"
+    The dates already signed do not change by themselves. The next release, or
+    `ezcompiler tuf refresh`, applies the new lifetimes.
+
+#### 1. Shorter lifetimes via config
+
+A long lifetime has a cost: someone who can serve an old copy of the repository
+can hide newer versions from a client until that copy expires. If you re-sign on
+a schedule, shorten the online roles with `tuf_expiration_days`. Roles you leave
+out keep 365 days. It is applied on `tuf init`, every release and `tuf refresh`:
 
 ```python
 config = CompilerConfig(
     ...,
     tuf_enabled=True,
-    tuf_expiration_days={"timestamp": 30, "snapshot": 30, "targets": 90},
+    tuf_expiration_days={"timestamp": 7, "snapshot": 7, "targets": 30},
+    tuf_expiration_warn_days=3,
 )
 ```
 
@@ -308,6 +332,8 @@ compiler.refresh_release_expiration(days=60)
 
 Both require the signing keys (`tuf init`). After a refresh, re-run
 `ezcompiler publish update` so the freshly-signed metadata reaches the clients.
+Add `--allow-stale` if the version in the config has been bumped since the last
+release: the command otherwise refuses a tree that does not hold it.
 
 ### Install through the GUI installer
 

@@ -426,7 +426,9 @@ def test_update_should_name_the_tree_version_not_the_config(tmp_path):
         ),
         patch("ezcompiler.interfaces.cli_interface.PublishService.publish_update"),
     ):
-        result = CliRunner().invoke(main, ["publish", "update"], input="n\n")
+        result = CliRunner().invoke(
+            main, ["publish", "update", "--allow-stale"], input="n\n"
+        )
     assert "1.2.9" in result.output
     assert "1.3.0" in result.output  # avertissement de divergence
 
@@ -469,6 +471,7 @@ def test_update_should_forward_its_overrides(tmp_path):
     assert pub.call_args.kwargs == {
         "destination": "https://h/x",
         "repo_destination": "server",
+        "allow_stale": False,
     }
 
 
@@ -541,7 +544,7 @@ def _withdraw(tmp_path: Path, version: str) -> None:
     TufService.record_withdrawn(tmp_path / "repo", version)
 
 
-def _invoke_update(cfg: CompilerConfig):
+def _invoke_update(cfg: CompilerConfig, *args: str):
     with (
         patch(
             "ezcompiler.interfaces.cli_interface.ConfigService.build_compiler_config",
@@ -551,7 +554,7 @@ def _invoke_update(cfg: CompilerConfig):
             "ezcompiler.interfaces.cli_interface.PublishService.publish_update"
         ) as publish,
     ):
-        result = CliRunner().invoke(main, ["publish", "update", "--yes"])
+        result = CliRunner().invoke(main, ["publish", "update", "--yes", *args])
     return result, publish
 
 
@@ -614,10 +617,39 @@ def test_update_should_say_no_version_is_offered_when_the_tree_is_emptied(tmp_pa
     (meta / "targets.json").write_text('{"signed": {"targets": {}}}', encoding="utf-8")
     _withdraw(tmp_path, "1.0.0")
 
-    result, publish = _invoke_update(cfg)
+    result, publish = _invoke_update(cfg, "--allow-stale")
 
     out = " ".join(result.output.split())
     assert result.exit_code == 0, result.output
     assert "no longer offers any version" in out
     assert "passeront en" not in out
     publish.assert_called_once()
+
+
+# ------------------------------------------------
+# publish update without the current version (#75)
+# ------------------------------------------------
+
+
+def test_update_should_refuse_a_version_missing_from_the_tree(tmp_path):
+    cfg = _make_config(tmp_path, repo_destination="disk", version="1.3.0")
+    _sign_tree(tmp_path, "1.2.9")
+
+    result, publish = _invoke_update(cfg)
+
+    out = " ".join(result.output.split())
+    assert result.exit_code == 1
+    assert "1.3.0 is not signed" in out
+    assert "--allow-stale" in out
+    publish.assert_not_called()
+
+
+def test_update_should_republish_a_stale_tree_on_purpose(tmp_path):
+    cfg = _make_config(tmp_path, repo_destination="disk", version="1.3.0")
+    _sign_tree(tmp_path, "1.2.9")
+
+    result, publish = _invoke_update(cfg, "--allow-stale")
+
+    assert result.exit_code == 0, result.output
+    assert "1.2.9 is what will be published" in " ".join(result.output.split())
+    assert publish.call_args.kwargs["allow_stale"] is True

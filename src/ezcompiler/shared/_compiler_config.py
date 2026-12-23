@@ -23,7 +23,7 @@ import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 # Local imports
 from ._constants import TUF_PUBLIC_DIRS
@@ -65,6 +65,7 @@ SECTION_SCHEMA: dict[str, frozenset[str]] = {
             "repo_endpoint",
             "release_endpoint",
             "repo_public_url",
+            "disk_upload_mode",
         }
     ),
     "advanced": frozenset({"debug"}),
@@ -74,6 +75,7 @@ SECTION_SCHEMA: dict[str, frozenset[str]] = {
             "tuf_repo_dir",
             "tuf_keys_dir",
             "tuf_expiration_days",
+            "tuf_expiration_warn_days",
             "tuf_updater_gui",
             "tuf_updater_gui_theme",
             "tuf_updater_gui_accent",
@@ -169,6 +171,9 @@ class CompilerConfig:
             github, or gitlab
         repo_endpoint: Endpoint for TUF repo upload (path, URL, or "bucket/prefix")
         release_endpoint: Release endpoint (path, URL, bucket/prefix, or owner/repo)
+        disk_upload_mode: How publishing to a folder treats what is already
+            there - "merge" copies file by file and deletes nothing,
+            "replace" deletes the folder first (default: "merge")
         optimize: Optimize code (default: True)
         strip: Strip debug info (default: False)
         debug: Enable debug mode (default: False)
@@ -180,6 +185,10 @@ class CompilerConfig:
         tuf_enabled: Enable TUF secure release pipeline (default: False)
         tuf_repo_dir: Path to TUF repository directory
         tuf_keys_dir: Path to TUF keys directory
+        tuf_expiration_days: Metadata lifetime in days, by TUF role
+            (default: 365 for every role)
+        tuf_expiration_warn_days: Warn when a role has fewer days left than
+            this (default: 30)
 
     Example:
         >>> config = CompilerConfig(
@@ -234,6 +243,7 @@ class CompilerConfig:
     repo_endpoint: str = ""
     release_endpoint: str = ""
     repo_public_url: str = ""
+    disk_upload_mode: Literal["merge", "replace"] = "merge"
 
     # ////////////////////////////////////////////////
     # ADVANCED OPTIONS
@@ -251,10 +261,13 @@ class CompilerConfig:
     tuf_repo_dir: Path | None = None
     tuf_keys_dir: Path | None = None
     # Per-role metadata lifetimes (days). Maps TUF role names
-    # (root/targets/snapshot/timestamp) to expiration days. None → eztuf
-    # defaults (root=365, targets=7, snapshot=7, timestamp=1). Raise these for
-    # projects updated irregularly so metadata does not expire between releases.
+    # (root/targets/snapshot/timestamp) to expiration days. Missing
+    # roles, or None → 365 days, so that metadata does not expire between two
+    # releases. Shorter values need a scheduled `ezcompiler tuf refresh`.
     tuf_expiration_days: dict[str, int] | None = None
+    # A release and `ezcompiler tuf status` warn about each role that has fewer
+    # days left than this. 0 only reports expired roles.
+    tuf_expiration_warn_days: int = 30
     # Install updates through eztuf's native GUI installer:
     # the generated client passes gui=True and the compilers embed the
     # Windows binary where eztuf looks for it inside the bundle.
@@ -496,6 +509,21 @@ class CompilerConfig:
             self.tuf_keys_dir = Path(self.tuf_keys_dir)
 
         self._validate_tuf_keys_location()
+        self._validate_tuf_expiration_warning()
+
+    def _validate_tuf_expiration_warning(self) -> None:
+        """
+        Validate the expiration warning threshold.
+
+        Raises:
+            ConfigurationError: If it is not a whole number of days, 0 or more
+        """
+        days = self.tuf_expiration_warn_days
+        if isinstance(days, bool) or not isinstance(days, int) or days < 0:
+            raise ConfigurationError(
+                "tuf_expiration_warn_days must be a whole number of days, "
+                f"0 or more (got {days!r})"
+            )
 
     def _validate_tuf_keys_location(self) -> None:
         """
@@ -582,6 +610,12 @@ class CompilerConfig:
             raise ConfigurationError(
                 f"Invalid release_destination: {self.release_destination}. "
                 f"Must be one of {valid_release}"
+            )
+
+        if self.disk_upload_mode not in ("merge", "replace"):
+            raise ConfigurationError(
+                f"Invalid disk_upload_mode: {self.disk_upload_mode}. "
+                "Must be one of ['merge', 'replace']"
             )
 
         if self.repo_destination != "disk" and not self.repo_endpoint:
@@ -829,6 +863,7 @@ class CompilerConfig:
                 "repo_endpoint": self.repo_endpoint,
                 "release_endpoint": self.release_endpoint,
                 "repo_public_url": self.repo_public_url,
+                "disk_upload_mode": self.disk_upload_mode,
             },
             "advanced": {
                 "debug": self.debug,
@@ -838,6 +873,7 @@ class CompilerConfig:
                 "tuf_repo_dir": str(self.tuf_repo_dir) if self.tuf_repo_dir else None,
                 "tuf_keys_dir": str(self.tuf_keys_dir) if self.tuf_keys_dir else None,
                 "tuf_expiration_days": self.tuf_expiration_days,
+                "tuf_expiration_warn_days": self.tuf_expiration_warn_days,
                 "tuf_updater_gui": self.tuf_updater_gui,
                 "tuf_updater_gui_theme": self.tuf_updater_gui_theme,
                 "tuf_updater_gui_accent": self.tuf_updater_gui_accent,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -8,9 +9,11 @@ import pytest
 
 from ezcompiler import CompilerConfig
 from ezcompiler.services.publish_service import PublishService
+from ezcompiler.services.tuf_service import TufService
 from ezcompiler.shared.exceptions import (
     PublishError,
     PublisherTypeError,
+    ReleaseError,
     UploadError,
 )
 
@@ -188,11 +191,64 @@ def test_should_forward_every_publication_flag(tmp_path) -> None:
 # ------------------------------------------------
 
 
+def _sign_tree(tmp_path: Path, *versions: str) -> None:
+    metadata = tmp_path / "repo" / "metadata"
+    metadata.mkdir(parents=True)
+    targets = {f"App-{version}.tar.gz": {} for version in versions}
+    (metadata / "targets.json").write_text(
+        json.dumps({"signed": {"targets": targets}}), encoding="utf-8"
+    )
+
+
+@pytest.mark.parametrize("signed", [(), ("0.9.0",)])
+def test_publish_update_should_refuse_a_tree_without_the_config_version(
+    tmp_path: Path, signed: tuple[str, ...]
+) -> None:
+    cfg = _make_config(tmp_path, tuf_enabled=True)
+    _sign_tree(tmp_path, *signed)
+    with (
+        patch("ezcompiler.services.publish_service.UploaderService.upload") as upload,
+        pytest.raises(ReleaseError, match="1.0.0 is not signed"),
+    ):
+        PublishService.publish_update(cfg)
+    upload.assert_not_called()
+
+
+def test_publish_update_should_accept_a_stale_tree_when_allowed(
+    tmp_path: Path,
+) -> None:
+    cfg = _make_config(tmp_path, tuf_enabled=True)
+    _sign_tree(tmp_path, "0.9.0")
+    with patch("ezcompiler.services.publish_service.UploaderService.upload") as upload:
+        PublishService.publish_update(cfg, allow_stale=True)
+    upload.assert_called_once()
+
+
+def test_publish_update_should_accept_a_withdrawn_config_version(
+    tmp_path: Path,
+) -> None:
+    """Publishing the tree is how a withdrawal reaches the clients."""
+    cfg = _make_config(tmp_path, tuf_enabled=True)
+    _sign_tree(tmp_path, "0.9.0")
+    TufService.record_withdrawn(tmp_path / "repo", "1.0.0")
+    with patch("ezcompiler.services.publish_service.UploaderService.upload") as upload:
+        PublishService.publish_update(cfg)
+    upload.assert_called_once()
+
+
+def test_publish_update_should_still_report_a_tree_never_initialized(
+    tmp_path: Path,
+) -> None:
+    cfg = _make_config(tmp_path, tuf_enabled=True)
+    with pytest.raises(UploadError, match="tuf init"):
+        PublishService.publish_update(cfg)
+
+
 def test_should_upload_the_tuf_tree_to_the_update_subdir(tmp_path) -> None:
     cfg = _make_config(
         tmp_path, repo_destination="disk", release_endpoint="", tuf_enabled=True
     )
-    (tmp_path / "repo" / "metadata").mkdir(parents=True)
+    _sign_tree(tmp_path, "1.0.0")
     with patch("ezcompiler.services.publish_service.UploaderService.upload") as upload:
         PublishService.publish_update(cfg)
     assert "update" in str(upload.call_args.kwargs["destination"])
@@ -201,7 +257,7 @@ def test_should_upload_the_tuf_tree_to_the_update_subdir(tmp_path) -> None:
 def test_publish_update_never_resolves_a_publisher(tmp_path) -> None:
     """Un arbre TUF exige des chemins HTTP stables : jamais d'assets de release."""
     cfg = _make_config(tmp_path, repo_destination="disk", tuf_enabled=True)
-    (tmp_path / "repo" / "metadata").mkdir(parents=True)
+    _sign_tree(tmp_path, "1.0.0")
     with (
         patch("ezcompiler.services.publish_service.UploaderService.upload"),
         patch.object(PublishService, "resolve_publisher") as resolve,

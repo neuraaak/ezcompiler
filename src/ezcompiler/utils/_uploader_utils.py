@@ -198,12 +198,13 @@ class UploaderUtils:
         Example:
             >>> config = UploaderUtils.get_default_disk_config()
             >>> print(config)
-            {'preserve_permissions': True, 'overwrite': True, 'create_backup': False}
+            {'preserve_permissions': True, 'overwrite': True, 'create_backup': False, 'mode': 'replace'}
         """
         return {
             "preserve_permissions": True,
             "overwrite": True,
             "create_backup": False,
+            "mode": "replace",
         }
 
     @staticmethod

@@ -96,24 +96,34 @@ def test_status_should_warn_when_a_role_expires_soon(tmp_path: Path) -> None:
     assert "ezcompiler tuf refresh" in _flat(result.output)
 
 
-def test_status_should_round_days_up_and_not_warn_at_seven_days(
+def test_status_should_round_days_up_and_not_warn_at_the_threshold(
     tmp_path: Path,
 ) -> None:
-    almost_week = datetime.now(UTC) + timedelta(days=7) - timedelta(minutes=1)
+    almost_a_month = datetime.now(UTC) + timedelta(days=30) - timedelta(minutes=1)
     st = _status(tmp_path)
-    st = _status(tmp_path, expirations={**st.expirations, "targets": almost_week})
+    st = _status(tmp_path, expirations={**st.expirations, "targets": almost_a_month})
 
     result = _run(tmp_path, st, "status")
 
     assert result.exit_code == 0
-    assert "(7 d)" in result.output
+    assert "(30 d)" in result.output
     assert "expiring soon" not in result.output
 
 
-def test_status_should_not_warn_on_a_freshly_signed_default_tree(
+def test_status_should_use_the_configured_warning_threshold(tmp_path: Path) -> None:
+    cfg = _cfg(tmp_path, tuf_expiration_warn_days=31)
+    with (
+        patch(f"{_CLI}.ConfigService.build_compiler_config", return_value=cfg),
+        patch(f"{_CLI}.TufService.status", return_value=_status(tmp_path)),
+    ):
+        result = CliRunner().invoke(main, ["tuf", "status"])
+
+    assert result.output.count("expiring soon") == 3
+
+
+def test_status_should_show_a_year_for_every_role_of_a_default_tree(
     make_tuf_tree, tmp_path: Path
 ) -> None:
-    """tufup defaults: targets and snapshot expire after 7 days."""
     make_tuf_tree(["1.0.0"])
     with patch(
         f"{_CLI}.ConfigService.build_compiler_config", return_value=_cfg(tmp_path)
@@ -121,10 +131,8 @@ def test_status_should_not_warn_on_a_freshly_signed_default_tree(
         result = CliRunner().invoke(main, ["tuf", "status"])
 
     assert result.exit_code == 0, result.output
-    for role in ("targets", "snapshot"):
-        line = next(ln for ln in result.output.splitlines() if f" {role} " in ln)
-        assert "(7 d)" in line, line
-        assert "expiring soon" not in line, line
+    assert result.output.count("(365 d)") == 4
+    assert "expiring soon" not in result.output
 
 
 def test_status_should_flag_an_expired_root_with_its_refresh_command(

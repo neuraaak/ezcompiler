@@ -76,7 +76,9 @@ owns `<tuf_repo_dir>/withdrawn.json` (`withdrawn_versions`, `record_withdrawn`,
 helpers `read_tree_version` / `same_version`. `ReleaseService` calls
 `TufService.ensure_releasable()` before any release: a version not strictly
 above every withdrawn version raises `ReleaseError`, from the CLI and the Python
-API alike. The `ezcompiler tuf` group (`init`, `refresh`, `status`, `migrate-keys`,
+API alike. `PublishService.publish_update()` calls
+`TufService.ensure_version_in_tree()` first: a config version neither signed nor
+withdrawn is refused unless `allow_stale` is set. The `ezcompiler tuf` group (`init`, `refresh`, `status`, `migrate-keys`,
 `migrate-config`, `remove-latest`) only prints and confirms; `release init` / `release refresh`
 remain as hidden deprecated aliases.
 
