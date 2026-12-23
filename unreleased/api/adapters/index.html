@@ -1725,6 +1725,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#ezcompiler.adapters.base_releaser.BaseReleaser.migrate_config" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;migrate_config
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#eztufreleaser" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1801,6 +1812,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;migrate_keys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ezcompiler.adapters._eztuf_releaser.EztufReleaser.migrate_config" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;migrate_config
       </span>
     </span>
   </a>
@@ -3182,6 +3204,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#ezcompiler.adapters.base_releaser.BaseReleaser.migrate_config" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;migrate_config
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#eztufreleaser" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3258,6 +3291,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;migrate_keys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ezcompiler.adapters._eztuf_releaser.EztufReleaser.migrate_config" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;migrate_config
       </span>
     </span>
   </a>
@@ -6052,6 +6096,28 @@ it returns an empty list. Raises SigningKeyError on failure.</p>
 
 </div>
 
+<div class="doc doc-object doc-function">
+
+
+<h3 id="ezcompiler.adapters.base_releaser.BaseReleaser.migrate_config" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">migrate_config</span>
+
+
+<a href="#ezcompiler.adapters.base_releaser.BaseReleaser.migrate_config" class="headerlink" title="Anchor link to this section">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">migrate_config</span><span class="p">(</span><span class="n">keys_dir</span><span class="p">:</span> <span class="n"><span title="pathlib.Path">Path</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="pathlib.Path">Path</span></span> <span class="o">|</span> <span class="kc">None</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Convert the repository config from an older format, once.</p>
+<p>A backend without a legacy config has nothing to convert: it returns
+None. Raises ReleaseError on failure.</p>
+
+
+    </div>
+
+</div>
+
 
 
   </div>
@@ -6271,7 +6337,7 @@ expiration date of the short-lived roles (<code>targets</code>/<code>snapshot</c
             <td>
               <div class="doc-md-description">
                 <p>Number of days from now. None → the repo's configured
-per-role <code>expiration_days</code> (or eztuf defaults).</p>
+per-role <code>expiration_days</code> (365 days by default).</p>
               </div>
             </td>
             <td>
@@ -6598,6 +6664,109 @@ prompt for their password.</p>
               <div class="doc-md-description">
                 <p>If the source is missing, the target is invalid
 or already holds key files, or a key cannot be converted.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="ezcompiler.adapters._eztuf_releaser.EztufReleaser.migrate_config" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">migrate_config</span>
+
+
+<a href="#ezcompiler.adapters._eztuf_releaser.EztufReleaser.migrate_config" class="headerlink" title="Anchor link to this section">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">migrate_config</span><span class="p">(</span><span class="n">keys_dir</span><span class="p">:</span> <span class="n"><span title="pathlib.Path">Path</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="pathlib.Path">Path</span></span> <span class="o">|</span> <span class="kc">None</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Convert tufup's <code>.tufup-repo-config</code> to eztuf settings, once.</p>
+<p>eztuf reads that file from the current directory and refuses the
+settings only tufup knew. They are dropped and <code>keys_dir</code> points at
+the converted keystore. The result is validated before anything is
+written, and the original is kept as <code>.tufup-repo-config.bak</code>.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>keys_dir</code>
+            </td>
+            <td>
+                  <code><span title="pathlib.Path">Path</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Directory holding the converted key files.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="pathlib.Path">Path</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Path | None: The backup, or None when there is no config file or
+it already fits.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;ReleaseError&lt;/span&gt; (&lt;code&gt;ezcompiler.shared.exceptions.ReleaseError&lt;/code&gt;)" href="../shared/#ezcompiler.shared.exceptions.ReleaseError">ReleaseError</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>If the file cannot be read, converted or written, or
+a backup already exists.</p>
               </div>
             </td>
           </tr>
@@ -7368,7 +7537,10 @@ configurable behavior for permissions, overwrites, and backups.</p>
   <summary>Configuration keys</summary>
   <p>preserve_permissions (bool): Preserve file permissions (default: True)
 overwrite (bool): Allow overwriting existing files (default: True)
-create_backup (bool): Create backup before overwrite (default: False)</p>
+create_backup (bool): Create backup before overwrite (default: False)
+mode (str): How a directory reaches an existing destination.
+    "replace" deletes the destination first (default); "merge" copies
+    file by file and deletes nothing.</p>
 </details>
 
 <details class="example" open>
@@ -7409,7 +7581,8 @@ uploader.upload(Path("source.zip"), "/path/to/destination.zip")</p>
                 <p>Optional configuration dictionary with keys:
 - preserve_permissions (bool): Preserve file permissions
 - overwrite (bool): Allow overwriting existing files
-- create_backup (bool): Create backup before overwrite</p>
+- create_backup (bool): Create backup before overwrite
+- mode (str): "replace" or "merge"</p>
               </div>
             </td>
             <td>
@@ -7571,7 +7744,9 @@ uploader.upload(Path("source.zip"), "/path/to/destination.zip")</p>
 
 <details class="note" open>
   <summary>Note</summary>
-  <p>Creates parent directories automatically if they don't exist.</p>
+  <p>Creates parent directories automatically if they don't exist.
+A destination that is the source itself is already up to date:
+nothing is copied.</p>
 </details>
 
     </div>

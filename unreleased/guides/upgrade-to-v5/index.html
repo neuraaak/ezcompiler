@@ -1743,6 +1743,16 @@ read a 4.x keystore. Convert it once into a new directory:</p>
 still verifies, and installed clients keep trusting the repository. The
 original files are left untouched. Encrypted keys ask for their password and
 stay encrypted with it.</p>
+<p>Run the command from the project directory: it also converts the
+<code>.tufup-repo-config</code> file found there, which holds a setting eztuf refuses
+(<code>binary_diff</code>) and the path of the old keystore. The original is kept as
+<code>.tufup-repo-config.bak</code>.</p>
+<div class="admonition note">
+<p class="admonition-title">Keys already converted with ezcompiler 5.3 or older</p>
+<p>These versions left <code>.tufup-repo-config</code> unchanged, and the next release
+fails with <code>Unknown repository settings: ['binary_diff']</code>. Convert the file
+alone with <code>ezcompiler tuf migrate-config .tuf_keys_v5</code>.</p>
+</div>
 <p>Then point the configuration at the new directory:</p>
 <div class="language-toml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">[tool.ezcompiler.release]</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">tuf_keys_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">".tuf_keys_v5"</span>

@@ -1035,6 +1035,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Extend the generated script">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reserved-names-in-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reserved names in <code>[Code]</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1682,6 +1699,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Extend the generated script">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#reserved-names-in-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Reserved names in <code>[Code]</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2074,7 +2108,7 @@ Effects describe generated scripts; file mode follows the rule above.</p>
 <tr>
 <td style="text-align: left;"><code>add_to_path</code></td>
 <td style="text-align: left;"><code>False</code></td>
-<td style="text-align: left;">Append <code>{app}</code> to the user's <code>HKCU\Environment\Path</code> through <code>[Registry]</code>; uses <code>preservestringtype</code>. A generated <code>[Code]</code> block guards against duplicate entries on reinstall and removes the entry again at uninstall (never <code>uninsdeletevalue</code>, which would wipe the whole <code>Path</code>). Defining your own <code>CurUninstallStepChanged</code> in <code>extra_sections.Code</code> collides with it.</td>
+<td style="text-align: left;">Append <code>{app}</code> to the user's <code>HKCU\Environment\Path</code> through <code>[Registry]</code>; uses <code>preservestringtype</code>. A generated <code>[Code]</code> block guards against duplicate entries on reinstall and removes the entry again at uninstall (never <code>uninsdeletevalue</code>, which would wipe the whole <code>Path</code>). Its routines are prefixed with <code>Ez</code>, so <code>extra_sections.Code</code> can define its own <code>CurUninstallStepChanged</code>.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>close_running_app</code></td>
@@ -2156,28 +2190,46 @@ newlines, carriage returns, and tabs in those values raise <code>InstallerRender
 Collisions with these managed names raise <code>ConfigurationError</code> even if that
 section would be omitted for the current options. Adopt a generated file when
 you need to edit those directives or sections.</p>
+<h3 id="reserved-names-in-code">Reserved names in <code>[Code]</code><a class="headerlink" href="#reserved-names-in-code" title="Anchor link to this section">&para;</a></h3>
+<p>When <code>add_to_path</code> is set or a target is a console application, the generated
+<code>[Code]</code> section defines <code>EzNeedsAddPath</code>, <code>EzRemoveFromPath</code> and
+<code>EzRemoveFromPathOnUninstall</code>. Do not reuse these names: ISCC refuses a
+duplicate identifier. Event functions stay free: the PATH cleanup is attached
+with an event attribute, and you can add more handlers the same way. The
+attribute goes on the line <strong>before</strong> the declaration; after it, ISCC reports
+<code>'BEGIN' expected</code>:</p>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">[tool.ezcompiler.installer.extra_sections]</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">Code</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span><span class="s2">"&lt;event('CurUninstallStepChanged')&gt;"</span><span class="p">,</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span><span class="s2">"procedure RemoveMyCache(CurUninstallStep: TUninstallStep);"</span><span class="p">,</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span><span class="s2">"begin"</span><span class="p">,</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span><span class="s2">"  if CurUninstallStep = usPostUninstall then"</span><span class="p">,</span>
+</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span><span class="s2">"    DelTree(ExpandConstant('{localappdata}</span><span class="se">\\</span><span class="s2">my-app</span><span class="se">\\</span><span class="s2">cache'), True, True, True);"</span><span class="p">,</span>
+</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span><span class="s2">"end;"</span><span class="p">,</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="p">]</span>
+</span></code></pre></div>
 <h2 id="migration-400">Migration 4.0.0<a class="headerlink" href="#migration-400" title="Anchor link to this section">&para;</a></h2>
 <h3 id="move-flat-toml-keys-into-the-installer-section">Move flat TOML keys into the installer section<a class="headerlink" href="#move-flat-toml-keys-into-the-installer-section" title="Anchor link to this section">&para;</a></h3>
 <p>The old <code>installer_enabled</code>, <code>installer_iss_path</code>, <code>installer_output_dir</code>, and
 <code>installer_per_user</code> keys are removed. Flat <code>installer_*</code> keys passed through
 configuration loading raise an explicit <code>ConfigurationError</code> naming the keys
 and the required nested section. For example, replace:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="k">[tool.ezcompiler]</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">installer_enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">installer_per_user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="n">installer_output_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dist/installer"</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">[tool.ezcompiler]</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">installer_enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">installer_per_user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">installer_output_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dist/installer"</span>
 </span></code></pre></div>
 <p>with:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="k">[tool.ezcompiler.installer]</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">per_user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">output_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dist/installer"</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">[tool.ezcompiler.installer]</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="n">per_user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">output_dir</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dist/installer"</span>
 </span></code></pre></div>
 <p>A configuration written by ezcompiler 3.4.0 carries the same keys <em>inside</em> the
 installer table, because that version's own <code>to_dict()</code> emitted them there:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="k">[tool.ezcompiler.installer]</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">installer_enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="n">installer_per_user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<div class="language-toml highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="k">[tool.ezcompiler.installer]</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">installer_enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">installer_per_user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
 </span></code></pre></div>
 <p>Both shapes raise the same <code>ConfigurationError</code>, which spells out every
 replacement (<code>installer_enabled -&gt; enabled</code>, and so on).</p>
