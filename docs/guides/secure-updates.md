@@ -135,13 +135,30 @@ For `disk`, files are copied one by one over the existing folder: nothing is
 deleted, read-only files are overwritten, and `metadata/` is copied after the
 archives it announces. This suits a folder synchronised by OneDrive or
 SharePoint. Installers of earlier versions therefore stay in `release/`, as they
-do on `server` and `r2`. To delete each destination folder before the copy, as
+do on `server` and `r2`, unless `release_keep` is set (see below). To delete each destination folder before the copy, as
 ezcompiler 5.3 and older did:
 
 ```toml
 [tool.ezcompiler.upload]
 disk_upload_mode = "replace"   # default: "merge"
 ```
+
+To give first-time users a link that does not change, and to stop old
+installers from piling up:
+
+```toml
+[tool.ezcompiler.upload]
+release_latest_alias = true   # default: false
+release_keep = 3              # default: 0, keep every version
+```
+
+- `release_latest_alias` also publishes `<project>-latest-setup.exe` and
+  `<project>-latest.zip`. It applies to `disk`, `server` and `r2`.
+- `release_keep` is the number of versions kept in `release/`, the one just
+  published included. It applies to `disk` only. Older files named
+  `<project>-<version>-setup.exe` or `<project>-<version>.zip` are deleted after
+  the copy; nothing else in the folder is touched. A file in use is skipped with
+  a warning and deleted by a later publication.
 
 A disk `repo_endpoint`, `release_endpoint` or `--destination` can name
 environment variables, as `%VAR%`, `$VAR` or `${VAR}`. They are replaced when

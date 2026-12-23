@@ -66,6 +66,8 @@ SECTION_SCHEMA: dict[str, frozenset[str]] = {
             "release_endpoint",
             "repo_public_url",
             "disk_upload_mode",
+            "release_latest_alias",
+            "release_keep",
         }
     ),
     "advanced": frozenset({"debug"}),
@@ -179,6 +181,11 @@ class CompilerConfig:
         disk_upload_mode: How publishing to a folder treats what is already
             there - "merge" copies file by file and deletes nothing,
             "replace" deletes the folder first (default: "merge")
+        release_latest_alias: Also publish the installer and the zip as
+            <project>-latest-setup.exe and <project>-latest.zip, on disk,
+            server and r2 (default: False)
+        release_keep: Number of versions kept in a disk release folder,
+            the published one included. 0 keeps them all (default: 0)
         optimize: Optimize code (default: True)
         strip: Strip debug info (default: False)
         debug: Enable debug mode (default: False)
@@ -254,6 +261,8 @@ class CompilerConfig:
     release_endpoint: str = ""
     repo_public_url: str = ""
     disk_upload_mode: Literal["merge", "replace"] = "merge"
+    release_latest_alias: bool = False
+    release_keep: int = 0
 
     # ////////////////////////////////////////////////
     # ADVANCED OPTIONS
@@ -332,6 +341,7 @@ class CompilerConfig:
         self._validate_compiler_option()
         self._validate_compile_timeout()
         self._validate_destinations()
+        self._validate_release_folder()
         self._validate_installer_icon()
         self._validate_updater_gui()
         self._validate_update_url_env()
@@ -699,6 +709,39 @@ class CompilerConfig:
                 "(e.g. 'https://updates.myapp.com')."
             )
 
+    def _validate_release_folder(self) -> None:
+        """
+        Validate the options of a release published as files.
+
+        Raises:
+            ConfigurationError: If a value is invalid, or if the release
+                destination cannot apply it
+        """
+        if not isinstance(self.release_latest_alias, bool):
+            raise ConfigurationError(
+                "release_latest_alias must be true or false "
+                f"(got {self.release_latest_alias!r})"
+            )
+        keep = self.release_keep
+        if isinstance(keep, bool) or not isinstance(keep, int) or keep < 0:
+            raise ConfigurationError(
+                "release_keep must be a whole number of versions, "
+                f"0 to keep them all (got {keep!r})"
+            )
+        if self.release_latest_alias and self.release_destination in (
+            "github",
+            "gitlab",
+        ):
+            raise ConfigurationError(
+                "release_latest_alias does not apply to "
+                f"release_destination='{self.release_destination}'"
+            )
+        if keep and self.release_destination != "disk":
+            raise ConfigurationError(
+                "release_keep requires release_destination='disk' "
+                f"(got '{self.release_destination}')"
+            )
+
     def _validate_installer_icon(self) -> None:
         """
         Validate the icon format when the installer stage is enabled.
@@ -910,6 +953,8 @@ class CompilerConfig:
                 "release_endpoint": self.release_endpoint,
                 "repo_public_url": self.repo_public_url,
                 "disk_upload_mode": self.disk_upload_mode,
+                "release_latest_alias": self.release_latest_alias,
+                "release_keep": self.release_keep,
             },
             "advanced": {
                 "debug": self.debug,

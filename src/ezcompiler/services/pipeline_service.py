@@ -333,6 +333,9 @@ class PipelineService:
             ├── <App>.zip                     (if the file exists)
             └── <App>-<version>-setup.exe      (if installer.enabled=True)
 
+        With ``release_latest_alias``, each file is also copied under a fixed
+        name: ``<App>-latest.zip`` and ``<App>-latest-setup.exe``.
+
         The TUF tree (metadata/ + targets/) stays in tuf_repo_dir and is
         pushed straight to the update backend by upload().
 
@@ -357,6 +360,13 @@ class PipelineService:
             shutil.copy2(zip_path, release_dir / zip_path.name)
         if installer_exe is not None:
             shutil.copy2(installer_exe, release_dir / installer_exe.name)
+
+        if config.release_latest_alias:
+            latest = f"{config.project_name}-latest"
+            if zip_path is not None:
+                shutil.copy2(zip_path, release_dir / f"{latest}.zip")
+            if installer_exe is not None:
+                shutil.copy2(installer_exe, release_dir / f"{latest}-setup.exe")
 
         return release_dir
 
