@@ -1518,8 +1518,17 @@ def publish_update_command(
     yes: Annotated[
         bool, typer.Option("--yes", "-y", help="Do not ask for confirmation")
     ] = False,
+    allow_stale: Annotated[
+        bool,
+        typer.Option(
+            "--allow-stale",
+            help="Publish even if the tree does not hold the config version",
+        ),
+    ] = False,
 ) -> None:
     """Publish the TUF update tree.
+
+    Refused when the version of the config is not signed in the tree.
 
     The more irreversible of the two publications: TUF metadata versions
     are monotonic and clients auto-update with no human action. You do
@@ -1546,6 +1555,10 @@ def publish_update_command(
         # clients will receive, not necessarily the config one.
         withdrawn = TufService.withdrawn_versions(repo_dir)
         tree_version = TufService.read_tree_version(cfg, allow_empty=bool(withdrawn))
+        # Before the recap: --yes must not turn a forgotten release step into
+        # a successful publication of the previous version.
+        if not allow_stale:
+            TufService.ensure_version_in_tree(cfg)
         config_withdrawn = any(
             TufService.same_version(cfg.version, w) for w in withdrawn
         )
@@ -1584,7 +1597,7 @@ def publish_update_command(
                 printer.warning(
                     f"The config announces {cfg.version}, but the signed tree "
                     f"carries {tree_version}: {tree_version} is what will be "
-                    "published. Run the pipeline again if that is not intended."
+                    "published."
                 )
             printer.warning(
                 f"Installed clients will move to {shown} automatically. "
@@ -1597,7 +1610,10 @@ def publish_update_command(
             sys.exit(1)
 
         PublishService.publish_update(
-            cfg, destination=destination, repo_destination=repo_destination
+            cfg,
+            destination=destination,
+            repo_destination=repo_destination,
+            allow_stale=allow_stale,
         )
         printer.success(f"TUF tree published ({repo_dest})")
         logger.info("TUF update tree published (%s)", repo_dest)

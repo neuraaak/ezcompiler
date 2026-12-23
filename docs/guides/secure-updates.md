@@ -332,6 +332,8 @@ compiler.refresh_release_expiration(days=60)
 
 Both require the signing keys (`tuf init`). After a refresh, re-run
 `ezcompiler publish update` so the freshly-signed metadata reaches the clients.
+Add `--allow-stale` if the version in the config has been bumped since the last
+release: the command otherwise refuses a tree that does not hold it.
 
 ### Install through the GUI installer
 

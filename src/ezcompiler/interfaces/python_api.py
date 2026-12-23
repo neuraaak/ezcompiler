@@ -511,6 +511,8 @@ class EzCompiler:
         destination: str | None = None,
         repo_destination: RepoDestination | None = None,
         upload_config: dict[str, Any] | None = None,
+        *,
+        allow_stale: bool = False,
     ) -> None:
         """Publish the signed TUF tree to the update backend.
 
@@ -522,9 +524,13 @@ class EzCompiler:
             destination: Override for the resolved update destination.
             repo_destination: Override for ``config.repo_destination``.
             upload_config: Extra options passed to the uploader.
+            allow_stale: Publish even when the tree does not hold the version
+                of the config, to re-publish an earlier release.
 
         Raises:
             ConfigurationError: If the project is not initialized.
+            ReleaseError: If the version of the config is not signed in the
+                tree and ``allow_stale`` is False.
             UploadError: If the transfer fails.
         """
         if not self._config:
@@ -535,6 +541,7 @@ class EzCompiler:
             destination=destination,
             repo_destination=repo_destination,
             upload_config=upload_config,
+            allow_stale=allow_stale,
         )
         self._logger.info("TUF update tree published")
 

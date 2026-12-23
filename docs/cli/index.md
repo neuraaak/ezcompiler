@@ -264,13 +264,14 @@ ezcompiler generate template --type version --output dist
 
 ### `publish update`
 
-Publish the signed TUF update tree to `<repo_endpoint>/update/`. Before transferring anything, the command prints a recap — backend, destination, the version that becomes current, file count — and asks for confirmation. The version is read from the signed tree (`metadata/targets.json`), not from the config; when the two differ, the recap warns.
+Publish the signed TUF update tree to `<repo_endpoint>/update/`. Before transferring anything, the command prints a recap — backend, destination, the version that becomes current, file count — and asks for confirmation. The version is read from the signed tree (`metadata/targets.json`), not from the config.
 
 This is the less reversible of the two publications: TUF metadata versions are monotonic and installed clients update on their own. A published tree cannot be rolled back, only superseded by a higher version. After `ezcompiler tuf remove-latest`, the recap explains that the config version was withdrawn and that clients already running it stay on it until a higher version; the command can then publish a tree emptied of versions.
 
 ```bash
 ezcompiler publish update
 ezcompiler publish update --repo-destination r2 --yes
+ezcompiler publish update --allow-stale   # re-publish an earlier release
 ```
 
 | Option               | Required | Default | Description                                                         |
@@ -280,8 +281,12 @@ ezcompiler publish update --repo-destination r2 --yes
 | `--repo-destination` | No       | —       | Backend for the TUF tree: `disk`, `server`, `r2` (overrides config) |
 | `--destination`      | No       | —       | Destination override                                                |
 | `--yes`, `-y`        | No       | off     | Skip the confirmation prompt                                        |
+| `--allow-stale`      | No       | off     | Publish even if the tree does not hold the config version           |
 
-The command fails before the recap when no signed tree exists in the TUF repository directory: run the build pipeline first.
+The command fails before the recap, with or without `--yes`, in two cases:
+
+- No signed tree exists in the TUF repository directory: run the build pipeline first.
+- The version of the config is not signed in the tree, for example after a build with `--skip-release`: clients would see no update. Run the release step, or pass `--allow-stale` to publish the tree as it is. A version withdrawn with `tuf remove-latest` is accepted.
 
 ---
 

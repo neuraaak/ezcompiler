@@ -153,6 +153,7 @@ class PublishService:
         destination: str | None = None,
         repo_destination: str | None = None,
         upload_config: dict[str, Any] | None = None,
+        allow_stale: bool = False,
     ) -> None:
         """Transfer the signed TUF tree to the update backend.
 
@@ -164,10 +165,16 @@ class PublishService:
             destination: Override for the resolved repo destination.
             repo_destination: Override for ``config.repo_destination``.
             upload_config: Extra options forwarded to the uploader.
+            allow_stale: Publish even when the tree does not hold
+                ``config.version``, to re-publish an earlier release.
 
         Raises:
+            ReleaseError: If ``config.version`` is not signed in the tree and
+                ``allow_stale`` is False.
             UploadError: If the transfer fails.
         """
+        if not allow_stale:
+            TufService.ensure_version_in_tree(config)
         repo_dir = TufService.repo_dir(config)
         repo_dest = repo_destination or config.repo_destination
         logger.info("Publishing TUF update tree (%s)", repo_dest)

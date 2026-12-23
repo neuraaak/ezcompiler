@@ -33,9 +33,10 @@ def test_should_delegate_to_the_service_when_publishing_the_update_tree(
     cfg: CompilerConfig,
 ) -> None:
     with patch.object(PublishService, "publish_update") as publish:
-        EzCompiler(cfg).publish_update(destination="D:/out")
+        EzCompiler(cfg).publish_update(destination="D:/out", allow_stale=True)
     publish.assert_called_once()
     assert publish.call_args.kwargs["destination"] == "D:/out"
+    assert publish.call_args.kwargs["allow_stale"] is True
 
 
 def test_should_default_the_tag_to_the_config_version_when_publishing(
