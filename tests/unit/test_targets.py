@@ -710,7 +710,7 @@ def test_render_iss_should_add_shortcuts_and_the_path_task() -> None:
     assert 'Name: "{group}\\MyTray"; Filename: "{app}\\MyTray.exe"' in script
     assert 'Name: "addtopath"' in script
     assert "Tasks: addtopath" in script
-    assert "function NeedsAddPath" in script
+    assert "function EzNeedsAddPath" in script
 
 
 def test_render_iss_add_to_path_should_win_over_the_task() -> None:
