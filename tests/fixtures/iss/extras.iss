@@ -22,6 +22,7 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=force
 RestartApplications=yes
+UninstallDisplayIcon={app}\{#MainExe}
 AppCopyright=(c) 2026 ACME
 
 [Languages]

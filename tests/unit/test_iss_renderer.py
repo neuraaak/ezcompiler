@@ -232,6 +232,25 @@ def test_architecture_should_feed_both_directives(architecture: str) -> None:
     assert f"ArchitecturesInstallIn64BitMode={architecture}\n" in rendered
 
 
+def test_uninstall_icon_should_default_to_the_main_executable() -> None:
+    rendered = _render(InstallerConfig(enabled=True))
+    assert "UninstallDisplayIcon={app}\\{#MainExe}\n" in rendered
+
+
+@pytest.mark.parametrize("key", ["UninstallDisplayIcon", "uninstalldisplayicon"])
+def test_uninstall_icon_should_yield_to_an_extra_directive(key: str) -> None:
+    """ISCC refuses a directive written twice, whatever its case."""
+    rendered = _render(
+        InstallerConfig(enabled=True, extra_setup_directives={key: r"{app}\other.ico"})
+    )
+    lines = [
+        line
+        for line in rendered.splitlines()
+        if line.lower().startswith("uninstalldisplayicon=")
+    ]
+    assert lines == [rf"{key}={{app}}\other.ico"]
+
+
 def test_add_to_path_emits_a_registry_section() -> None:
     rendered = _render(InstallerConfig(enabled=True, add_to_path=True))
     assert "[Registry]" in rendered

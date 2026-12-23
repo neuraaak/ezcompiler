@@ -64,6 +64,9 @@ RestartApplications=yes
 <% if icon %>
 SetupIconFile=<< icon | iss >>
 <% endif %>
+<% if "uninstalldisplayicon" not in config.extra_setup_directives | map("lower") %>
+UninstallDisplayIcon={app}\{#MainExe}
+<% endif %>
 <% if config.sign_tool_name %>
 SignTool=<< config.sign_tool_name | iss >>
 <% endif %>

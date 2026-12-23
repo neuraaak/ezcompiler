@@ -120,7 +120,7 @@ Every build passes five volatile values as ISCC `/D` preprocessor defines:
 | `VersionInfo`  | Numeric four-part version, e.g. `1.2.3.0` from `1.2.3-rc1` | `VersionInfoVersion`                |
 | `BundleDir`    | Absolute compiled bundle directory                         | `[Files]` source                    |
 | `OutputDir`    | Absolute installer output directory                        | `OutputDir`                         |
-| `MainExe`      | Detected executable name at the bundle root                | Shortcuts and post-install launch   |
+| `MainExe`      | Detected executable name at the bundle root                | Shortcuts, launch, uninstall icon   |
 
 The adapter chooses the sole bundle-root `.exe`, otherwise the executable
 matching the project name; an unresolved ambiguity is an error.
@@ -195,6 +195,10 @@ Code = [
 Both bypass typed-value escaping: write valid Inno syntax yourself, including
 quotes and constants. Typed literal values escape only `{` to `{{`; quotes,
 newlines, carriage returns, and tabs in those values raise `InstallerRenderError`.
+
+The entry in Windows' installed apps list shows the main executable's icon
+(`UninstallDisplayIcon`). Set that key in `extra_setup_directives` to use another
+one, for example `"{app}\\assets\\app.ico"`.
 
 Do not override directives owned by the typed configuration, such as `AppId`,
 `AppVersion`, `DefaultDirName`, or `OutputDir`. Managed sections are `Setup`,

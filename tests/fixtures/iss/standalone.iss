@@ -38,6 +38,7 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=force
 RestartApplications=yes
+UninstallDisplayIcon={app}\{#MainExe}
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

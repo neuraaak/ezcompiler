@@ -25,6 +25,7 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=force
 RestartApplications=yes
+UninstallDisplayIcon={app}\{#MainExe}
 SignTool=mytool
 
 [Languages]
