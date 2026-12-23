@@ -74,10 +74,10 @@ ezcompiler.zip_compiled_project()
 
 1. Supported backends: `"PyInstaller"`, `"Cx_Freeze"`, `"Nuitka"`.
 
-Publication is a separate CLI step, never done by the Python API:
+Publication is a separate, deliberate step:
 
 ```bash
-# Publication is a separate CLI step: it reads your ezcompiler.yaml / pyproject.toml
+# Reads your ezcompiler.yaml / pyproject.toml
 ezcompiler publish release --release-destination disk --destination ./releases
 ```
 
@@ -85,7 +85,9 @@ ezcompiler publish release --release-destination disk --destination ./releases
 
 - Multi-backend compilation: Cx_Freeze, PyInstaller, and Nuitka.
 - ZIP packaging with configurable compression.
-- Publication to disk, HTTP servers, R2 or GitHub Releases with `ezcompiler publish`.
+- Windows installer built with Inno Setup.
+- Signed automatic updates (TUF) with a generated client.
+- Publication to disk or a shared folder, HTTP servers, R2 or GitHub Releases with `ezcompiler publish`.
 - Template-based generation for config, build, and version files.
 - Complete Python 3.13+ type hints throughout the public API.
 

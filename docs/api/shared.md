@@ -25,6 +25,20 @@ from ezcompiler.shared import CompilerConfig
 
 ---
 
+### InstallerConfig
+
+Options of the Inno Setup installer, held by `CompilerConfig.installer`. The
+[Windows installer guide](../guides/windows-installer.md#installer-options)
+describes the effect of each option.
+
+```python
+from ezcompiler.shared import InstallerConfig
+```
+
+::: ezcompiler.shared.InstallerConfig
+
+---
+
 ### CompilationResult
 
 Result type returned by compilation operations.

@@ -385,7 +385,8 @@ def build_model() -> dict[str, Any]:
                 "when": {"onefile": [True], "installer_enabled": [False]},
             },
             {
-                "text": "The setup.exe needs Inno Setup 6 on the build machine.",
+                "text": "The setup.exe needs Inno Setup 6.3 or later on "
+                "the build machine.",
                 "when": installer,
             },
             {

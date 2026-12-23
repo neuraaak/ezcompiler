@@ -6,6 +6,8 @@ tufup's on-disk layout, so your TUF repository and the applications already
 installed keep working. Two things change on your side: the extra to install
 and the format of the signing keys.
 
+Already on 5.x? Go to [From an earlier 5.x to 5.4](#from-an-earlier-5x-to-54).
+
 ---
 
 ## 🔧 Prerequisites
@@ -92,6 +94,30 @@ The 4.x spellings still work in 5.x and emit a `DeprecationWarning` where a
 warning is possible; they are removed in 6.0.
 
 ---
+
+## 🔄 From an earlier 5.x to 5.4
+
+5.4 needs no migration, but four defaults change:
+
+| What                       | Before 5.4                               | From 5.4                                                           | To keep the old behaviour                              |
+| :------------------------- | :--------------------------------------- | :----------------------------------------------------------------- | :----------------------------------------------------- |
+| Publishing to a folder     | The destination folder is deleted first  | Files are merged into it; older installers stay                    | `disk_upload_mode = "replace"` in `upload`             |
+| TUF metadata lifetime      | 1 day (`timestamp`) to 7 days, 1 year for `root` | 365 days for every role                                    | Set `tuf_expiration_days` in `release`                 |
+| `publish update`           | Warns when the config version is not in the tree | Stops, even with `--yes`                                   | `--allow-stale`, or `allow_stale=True` in Python       |
+| Installer architecture     | `x64`                                    | `x64compatible`: also installs on Windows 11 on Arm, and needs Inno Setup 6.3 or later | `architecture = "x64"` in `installer` |
+
+Also check these points:
+
+- `%VAR%`, `$VAR` and `${VAR}` in a disk destination are now replaced by the
+  environment variable. If a folder name really contains such a text, write
+  `%%` or `$$`.
+- The new metadata lifetime applies at the next release. To apply it now, run
+  `ezcompiler tuf refresh`, then `ezcompiler publish update`.
+- An installer script adopted through `iss_path` is not modified. Regenerate it
+  with `ezcompiler generate iss`, then carry over your own changes, to get the
+  new architecture, the translated PATH task and the uninstall icon.
+- To use `tuf_update_url_env`, regenerate the updater and rebuild the app.
+  Applications already installed keep their update URL.
 
 ## ✅ Result
 

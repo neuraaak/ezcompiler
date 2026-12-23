@@ -34,7 +34,7 @@ Task-oriented guides for configuring and extending **EzCompiler**.
 
     ---
 
-    Move a 4.x project from tufup to eztuf.
+    Move a 4.x project from tufup to eztuf, and see what changes in 5.4.
 
 - :material-package-down: **[How to build a Windows installer](windows-installer.md)**
 

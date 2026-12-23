@@ -181,9 +181,41 @@ Choose the backend that matches your distribution requirements.
     )
     ```
 
-    Twenty more options cover shortcuts, languages, signing, `PATH` and extra
-    script sections; see [Windows installer](windows-installer.md) for the full
+    More options cover shortcuts, languages, signing, `PATH`, user data and
+    extra script sections; see [Windows installer](windows-installer.md) for the full
     table and the 4.0.0 migration.
+
+## 📋 Publication and update options
+
+`upload` section:
+
+| Key                    | Default   | Description                                                                                                             |
+| :--------------------- | :-------- | :---------------------------------------------------------------------------------------------------------------------- |
+| `repo_destination`     | `"disk"`  | Where the update tree is published: `disk`, `server` or `r2`                                                            |
+| `repo_endpoint`        | `""`      | Path, URL or `bucket/prefix` for the update tree. Environment variables in a disk path are expanded when publishing     |
+| `repo_public_url`      | `""`      | URL the app reads updates from. Required with `tuf_enabled` unless `repo_destination` is `disk`                         |
+| `release_destination`  | `"disk"`  | Where the installer and the ZIP are published: `disk`, `server`, `r2` or `github`                                       |
+| `release_endpoint`     | `""`      | Path, URL, `bucket/prefix` or `owner/repo`. Same expansion as `repo_endpoint`                                           |
+| `disk_upload_mode`     | `"merge"` | `merge` keeps what is already in a disk folder; `replace` deletes the folder first                                      |
+| `release_latest_alias` | `false`   | Also publish `<project>-latest-setup.exe` and `<project>-latest.zip`. Not for `github`                                  |
+| `release_keep`         | `0`       | Versions kept in a disk release folder; `0` keeps them all                                                              |
+
+`release` section:
+
+| Key                        | Default                    | Description                                                                         |
+| :------------------------- | :------------------------- | :---------------------------------------------------------------------------------- |
+| `tuf_enabled`              | `false`                    | Build a signed update tree                                                          |
+| `tuf_repo_dir`             | `<output_folder>/repo`     | Local update tree. Must be set to generate the updater                              |
+| `tuf_keys_dir`             | `<tuf_repo_dir>/keystore`  | Signing keys. Never commit or publish them                                          |
+| `tuf_expiration_days`      | 365 for every role         | Lifetime in days of the metadata, by role                                           |
+| `tuf_expiration_warn_days` | `30`                       | Warn when a role has fewer days left; `0` only reports expired roles                |
+| `tuf_update_url_env`       | `""`                       | Environment variable that holds the root of a shared update folder on each machine  |
+| `tuf_update_url_path`      | `""`                       | Path from that root to the update folder, without the final `update`                |
+| `tuf_updater_gui`          | `false`                    | Install updates through the graphical installer                                     |
+| `tuf_updater_gui_theme`    | `"system"`                 | `light`, `dark` or `system`                                                         |
+| `tuf_updater_gui_accent`   | `"#6C63FF"`                | Accent colour, as `#RRGGBB`                                                         |
+
+[Secure updates](secure-updates.md) explains when to use them.
 
 ## ✅ Result
 

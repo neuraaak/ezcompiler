@@ -101,7 +101,7 @@ ask for confirmation (`--yes` skips it); a release to `disk|server|r2` is
 copied without a prompt, as before. This is pinned by `test_run_pipeline_does_not_upload`, and
 the deprecation message of `release(publish=True)` names that sequence.
 `EzCompiler.upload()` and `ezcompiler upload` still work but are **deprecated**
-(removal in v5). `ezcompiler upload` delegates to `publish update` (when
+(removal in a future major version). `ezcompiler upload` delegates to `publish update` (when
 `tuf_enabled`) then `publish release`, both with an implicit `--yes`, and refuses
 a platform release destination (`test_cli_upload.py`). The publisher/uploader
 routing (`github` → `PublisherPort`, `disk|server|r2` → `UploaderPort`) lives in

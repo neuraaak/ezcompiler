@@ -70,6 +70,14 @@ Service orchestrating secure-release packaging (TUF) and, optionally, publicatio
 
 ---
 
+## PublishService
+
+Service publishing the TUF tree and the release artifacts, after the local checks.
+
+::: ezcompiler.services.publish_service.PublishService
+
+---
+
 ## TufService
 
 Service reading the local TUF tree without eztuf (status, expirations), recording withdrawn versions in `withdrawn.json`, and enforcing the release version rule.

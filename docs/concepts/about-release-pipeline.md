@@ -28,7 +28,9 @@ The two publications are not equivalent, which is why they are two commands rath
 | Consumer             | Installed clients that **update on their own**, with no human action.                                                       | Manual download.                                  |
 | Effect of a bad push | Existing installations migrate by themselves.                                                                               | Nothing until someone downloads it.               |
 
-The confirmation lives in the CLI only. A Python method must never read stdin, so the Python publication paths (`EzCompiler.upload()`, `release(publish=True)`) cannot offer that guard: they are deprecated and will be removed in v5.
+The confirmation lives in the CLI only: a Python method must never read stdin. From Python, `publish_update()`, `preflight_release()` and `publish_release()` run the same checks without a prompt; calling them is the deliberate step. The older `EzCompiler.upload()` and `release(publish=True)` are deprecated and will be removed in a future major version.
+
+From the CLI or from Python, publishing an update tree that does not hold the version of the config is refused, because installed clients would see no update. `--allow-stale` (`allow_stale=True` in Python) publishes it anyway.
 
 ---
 
@@ -44,6 +46,12 @@ When `tuf_enabled=True`, the two publications target independent destinations:
 The ZIP archive is named `<Project>.zip`, without a version. When the pipeline builds it, it records the project, version and SHA-256 of the archive in `<Project>.zip.build.json`. `publish release` refuses a ZIP whose record is missing or names another version, or whose content changed since: an archive left over by an earlier build is never published under the current version. Rebuild, or delete the stale archive when the current build produces no ZIP (single-file compilation).
 
 The TUF tree (`repo_destination`/`repo_endpoint`) and the release directory (`release_destination`/`release_endpoint`) are decoupled so each can target a different backend (`disk`, `server`, or `r2` for the TUF tree). The release can also go to a **GitHub Release** (`release_destination = "github"`, `release_endpoint = "owner/repo"`), created through the `gh` CLI; the TUF tree never can, because it must be served over HTTP on stable paths. For `r2`, each tree is written straight to its bucket prefix, with no `update/` or `release/` sub-folder.
+
+---
+
+### Publishing to a folder
+
+A folder destination is often shared: other files live in it, and a client such as OneDrive may lock or synchronise it during the copy. Publishing therefore merges by default. Files are copied one by one, nothing is deleted, and `timestamp.json` is written last, so that a client never reads metadata that announces an archive not copied yet. The cost is that older installers accumulate; `release_keep` removes them. `disk_upload_mode = "replace"` restores the deletion of the folder before the copy.
 
 ---
 

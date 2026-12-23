@@ -636,7 +636,7 @@ wheels = [
 
 [[package]]
 name = "ezcompiler"
-version = "5.3.1"
+version = "5.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "ezplog" },

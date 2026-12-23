@@ -85,10 +85,10 @@ ezcompiler.zip_compiled_project()                   # (2)!
 
 ### 5. Publish
 
-Publication is a deliberate step of the CLI, never of the Python API:
+Publication is a separate, deliberate step:
 
 ```bash
-# Publication is a separate CLI step: it reads your ezcompiler.yaml / pyproject.toml
+# Reads your ezcompiler.yaml / pyproject.toml
 ezcompiler publish release --release-destination disk --destination ./releases
 ```
 
