@@ -135,7 +135,7 @@ suffix is never sent to the numeric-only `VersionInfoVersion` directive.
 
 ## ⚙️ Installer options
 
-This is the complete reference for the 25 `InstallerConfig` fields. TOML keys
+This is the complete reference for the 28 `InstallerConfig` fields. TOML keys
 live under `[tool.ezcompiler.installer]`; Python defaults use `None` for unset
 paths or optional values. In TOML, omit those keys instead of writing `null`.
 Effects describe generated scripts; file mode follows the rule above.
@@ -159,6 +159,8 @@ Effects describe generated scripts; file mode follows the rule above.
 | `path_task_description`  | `None`        | Label of the unchecked PATH task offered when a target is a console application. By default, a built-in label follows each entry of `languages` (English for Armenian and Corsican); a value replaces it in every language.                                                                                                                                                                        |
 | `close_running_app`      | `True`        | Emit `CloseApplications=force` and `RestartApplications=yes` (an unattended upgrade closes the running app instead of prompting); `False` omits both directives rather than explicitly setting them to `no`.                                                                                                                                                                  |
 | `uninstall_delete`       | `[]`          | Emit each value verbatim as a `[UninstallDelete]` `Name` with `Type: filesandordirs`; use application-relative entries such as `{app}\cache`. Absolute paths and `..` segments are rejected.                                                                                                                                                                                  |
+| `uninstall_user_data`    | `[]`          | Folders the uninstaller offers to delete, below `{localappdata}`, `{userappdata}` or `{userdocs}`. See [Offer to delete user data](#offer-to-delete-user-data). |
+| `uninstall_user_data_prompt` | `True`    | Ask the question about `uninstall_user_data`. `False` asks nothing and keeps the folders. |
 | `license_file`           | `None`        | Emit `LicenseFile`; the supplied file must exist when enabled. A relative path is resolved against the working directory for an ephemeral build and kept verbatim in a generated script, which warns — ISCC itself resolves it against the `.iss` directory.                                                                                                                  |
 | `languages`              | `["english"]` | Emit `[Languages]`: English uses `compiler:Default.isl`, others use bundled language files. Names must be supported, non-empty, and unique, e.g. `["english", "french"]`.                                                                                                                                                                                                     |
 | `wizard_style`           | `"modern"`    | Emit `WizardStyle` (`modern` or `classic`).                                                                                                                                                                                                                                                                                                                                   |
@@ -171,6 +173,34 @@ Effects describe generated scripts; file mode follows the rule above.
 Shape validation also runs when the stage is disabled. Existing `iss_path` and
 `license_file` checks run when enabled. Invalid installer options raise
 `ConfigurationError`.
+
+### Offer to delete user data
+
+Settings, caches and saved files usually live outside `{app}`, so uninstalling
+keeps them. To let the user remove them too:
+
+```toml
+[tool.ezcompiler.installer]
+uninstall_user_data = ["{localappdata}\\my-app", "{userappdata}\\my-app"]
+```
+
+Once the application is removed, the uninstaller lists the folders that exist
+and asks whether to delete them, in the language chosen at installation
+(English for Armenian and Corsican). "No" is the default answer. A silent
+uninstall asks nothing and keeps the data, as does
+`uninstall_user_data_prompt = false`.
+
+Each entry must be a folder below `{localappdata}`, `{userappdata}` or
+`{userdocs}`: the constant alone, `..`, wildcards and other constants raise
+`ConfigurationError`. The client's update cache is in `{localappdata}\<app>\tuf`.
+
+These constants point to the account that runs the uninstaller. With
+`per_user = false`, a standard user who enters an administrator's credentials is
+offered the administrator's folders, not their own. The data of other accounts
+is never deleted.
+
+To reword the question, redefine the `EzDeleteUserData` message as shown below
+for `EzAddToPath`.
 
 ## Extend the generated script
 
@@ -219,9 +249,10 @@ CustomMessages = ["french.EzAddToPath=Rendre my-app disponible dans le terminal"
 
 When `add_to_path` is set or a target is a console application, the generated
 `[Code]` section defines `EzNeedsAddPath`, `EzRemoveFromPath` and
-`EzRemoveFromPathOnUninstall`. Do not reuse these names: ISCC refuses a
-duplicate identifier. Event functions stay free: the PATH cleanup is attached
-with an event attribute, and you can add more handlers the same way. The
+`EzRemoveFromPathOnUninstall`. With `uninstall_user_data`, it defines
+`EzOfferToDeleteUserData`. Do not reuse these names: ISCC refuses a
+duplicate identifier. Event functions stay free: the generated handlers are
+attached with an event attribute, and you can add more handlers the same way. The
 attribute goes on the line **before** the declaration; after it, ISCC reports
 `'BEGIN' expected`:
 

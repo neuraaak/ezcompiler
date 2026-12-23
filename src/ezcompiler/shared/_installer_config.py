@@ -110,6 +110,14 @@ _GUID_RE = re.compile(
     r"-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}$"
 )
 
+# A folder strictly below a user-scoped constant. No brace, quote or wildcard,
+# and no segment made of dots or ending with a dot or a space: Windows drops
+# those, so "{localappdata}\\.." or "{localappdata}\\ " would be another folder.
+_USER_DATA_RE = re.compile(
+    r"\{(?:localappdata|userappdata|userdocs)\}"
+    r"(?:[\\/][^\\/:*?\"<>|{}\x00-\x1f]*[^\\/:*?\"<>|{}\x00-\x1f. ])+"
+)
+
 _LEGACY_PREFIX = "installer_"
 # "x64" is the name "x64os" had before Inno Setup 6.3: ISCC still accepts it, with
 # a deprecation warning.
@@ -201,6 +209,10 @@ class InstallerConfig:
 
     close_running_app: bool = True
     uninstall_delete: list[str] = field(default_factory=list)
+    # Folders the uninstaller offers to delete, "No" being the default answer.
+    uninstall_user_data: list[str] = field(default_factory=list)
+    # False -> no question, and the folders are kept.
+    uninstall_user_data_prompt: bool = True
 
     # ////////////////////////////////////////////////
     # WIZARD UX
@@ -250,6 +262,7 @@ class InstallerConfig:
         self._validate_app_id()
         self._validate_sign_tool()
         self._validate_uninstall_delete()
+        self._validate_uninstall_user_data()
         self._validate_extra_setup_directives()
         self._validate_extra_sections()
         if self.enabled:
@@ -362,6 +375,29 @@ class InstallerConfig:
                     f"directory with '..': {entry!r}"
                 )
 
+    def _validate_uninstall_user_data(self) -> None:
+        """
+        Validate uninstall_user_data entries name a folder of the user.
+
+        Raises:
+            ConfigurationError: If an entry is not a folder below
+                ``{localappdata}``, ``{userappdata}`` or ``{userdocs}``.
+        """
+        if not isinstance(self.uninstall_user_data, list):
+            raise ConfigurationError("uninstall_user_data must be a list of folders")
+        for entry in self.uninstall_user_data:
+            if not isinstance(entry, str) or not _USER_DATA_RE.fullmatch(entry):
+                raise ConfigurationError(
+                    "uninstall_user_data entry must be a folder below "
+                    "{localappdata}, {userappdata} or {userdocs}, such as "
+                    f"'{{localappdata}}\\my-app', got: {entry!r}"
+                )
+        if not isinstance(self.uninstall_user_data_prompt, bool):
+            raise ConfigurationError(
+                "uninstall_user_data_prompt must be true or false "
+                f"(got {self.uninstall_user_data_prompt!r})"
+            )
+
     def _validate_extra_setup_directives(self) -> None:
         """
         Validate extra_setup_directives does not shadow a managed directive.
@@ -430,6 +466,8 @@ class InstallerConfig:
             "path_task_description": self.path_task_description,
             "close_running_app": self.close_running_app,
             "uninstall_delete": self.uninstall_delete,
+            "uninstall_user_data": self.uninstall_user_data,
+            "uninstall_user_data_prompt": self.uninstall_user_data_prompt,
             "license_file": (
                 str(self.license_file) if self.license_file is not None else None
             ),

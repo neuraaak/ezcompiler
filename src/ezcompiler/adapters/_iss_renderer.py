@@ -70,6 +70,35 @@ _PATH_TASK_MESSAGES = {
     "ukrainian": "Додати інструменти командного рядка до PATH",
 }
 
+# Question of the uninstaller about ``uninstall_user_data``, followed by the
+# folders. Same fallback.
+_USER_DATA_MESSAGES = {
+    "brazilianportuguese": "Excluir também seus dados pessoais (configurações, arquivos salvos)? Esta ação não pode ser desfeita.",
+    "bulgarian": "Да се изтрият ли и личните ви данни (настройки, запазени файлове)? Това действие е необратимо.",
+    "catalan": "Voleu suprimir també les vostres dades personals (configuració, fitxers desats)? Aquesta acció no es pot desfer.",
+    "czech": "Odstranit také vaše osobní data (nastavení, uložené soubory)? Tuto akci nelze vrátit zpět.",
+    "danish": "Vil du også slette dine personlige data (indstillinger, gemte filer)? Handlingen kan ikke fortrydes.",
+    "dutch": "Ook uw persoonlijke gegevens verwijderen (instellingen, opgeslagen bestanden)? Dit kan niet ongedaan worden gemaakt.",
+    "english": "Also delete your personal data (settings, saved files)? This cannot be undone.",
+    "finnish": "Poistetaanko myös henkilökohtaiset tietosi (asetukset, tallennetut tiedostot)? Toimintoa ei voi kumota.",
+    "french": "Supprimer aussi vos données personnelles (paramètres, fichiers enregistrés) ? Cette action est irréversible.",
+    "german": "Auch Ihre persönlichen Daten (Einstellungen, gespeicherte Dateien) löschen? Dies kann nicht rückgängig gemacht werden.",
+    "hebrew": "למחוק גם את הנתונים האישיים שלך (הגדרות, קבצים שמורים)? לא ניתן לבטל פעולה זו.",
+    "hungarian": "Törli a személyes adatait is (beállítások, mentett fájlok)? Ez a művelet nem vonható vissza.",
+    "icelandic": "Eyða einnig persónulegum gögnum þínum (stillingum, vistuðum skrám)? Ekki er hægt að afturkalla þetta.",
+    "italian": "Eliminare anche i dati personali (impostazioni, file salvati)? L'operazione non può essere annullata.",
+    "japanese": "個人データ (設定、保存したファイル) も削除しますか? この操作は元に戻せません。",
+    "norwegian": "Vil du også slette dine personlige data (innstillinger, lagrede filer)? Dette kan ikke angres.",
+    "polish": "Czy usunąć także dane osobiste (ustawienia, zapisane pliki)? Tej operacji nie można cofnąć.",
+    "portuguese": "Eliminar também os seus dados pessoais (definições, ficheiros guardados)? Esta ação não pode ser anulada.",
+    "russian": "Удалить также ваши личные данные (настройки, сохранённые файлы)? Это действие нельзя отменить.",
+    "slovak": "Odstrániť aj vaše osobné údaje (nastavenia, uložené súbory)? Túto akciu nemožno vrátiť späť.",
+    "slovenian": "Želite izbrisati tudi svoje osebne podatke (nastavitve, shranjene datoteke)? Tega dejanja ni mogoče razveljaviti.",
+    "spanish": "¿Eliminar también sus datos personales (configuración, archivos guardados)? Esta acción no se puede deshacer.",
+    "turkish": "Kişisel verileriniz de (ayarlar, kaydedilmiş dosyalar) silinsin mi? Bu işlem geri alınamaz.",
+    "ukrainian": "Видалити також ваші особисті дані (налаштування, збережені файли)? Цю дію не можна скасувати.",
+}
+
 _FORBIDDEN_IN_ISS = ('"', "\n", "\r", "\t")
 _VERSION_QUAD_RE = re.compile(r"\d+(?:\.\d+)*")
 
@@ -192,9 +221,21 @@ def render_iss(
             shortcuts=list(shortcuts),
             path_task=path_task and not config.add_to_path,
             path_task_messages=_PATH_TASK_MESSAGES,
+            user_data=_user_data_literals(config),
+            user_data_messages=_USER_DATA_MESSAGES,
         )
     except jinja2.TemplateError as exc:
         raise InstallerRenderError(f"failed to render .iss template: {exc}") from exc
+
+
+def _user_data_literals(config: InstallerConfig) -> list[str]:
+    """Folders the uninstaller offers to delete, as Pascal string contents."""
+    if not config.uninstall_user_data_prompt:
+        return []
+    return [
+        entry.replace("/", "\\").replace("'", "''")
+        for entry in config.uninstall_user_data
+    ]
 
 
 def _validate_escaped_fields(

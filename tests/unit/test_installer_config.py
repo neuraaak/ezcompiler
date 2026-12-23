@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -154,6 +155,57 @@ def test_uninstall_delete_rejects_escaping_paths(entry: str) -> None:
 def test_uninstall_delete_accepts_inno_constant_paths(entry: str) -> None:
     config = InstallerConfig(enabled=True, uninstall_delete=[entry])
     assert config.uninstall_delete == [entry]
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "{localappdata}",
+        "{localappdata}\\",
+        r"{localappdata}\..\other",
+        r"{localappdata}\...",
+        "{localappdata}\\ ",
+        r"{localappdata}\my-app\.",
+        r"{localappdata}\my-app\*",
+        r"{localappdata}\{username}",
+        r"{localappdata}my-app",
+        r"{app}\data",
+        r"{commonappdata}\my-app",
+        r"C:\Users\me\my-app",
+        r"{localappdata}\C:\my-app",
+        "{localappdata}\\my\napp",
+        "",
+        1,
+    ],
+)
+def test_uninstall_user_data_rejects_anything_but_a_user_folder(entry: object) -> None:
+    with pytest.raises(ConfigurationError, match="uninstall_user_data entry"):
+        InstallerConfig(uninstall_user_data=[entry])  # type: ignore[list-item]
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        r"{localappdata}\my-app",
+        "{userappdata}/Éditeur/L'app 2.0",
+        r"{userdocs}\.my-app",
+    ],
+)
+def test_uninstall_user_data_accepts_user_folders(entry: str) -> None:
+    config = InstallerConfig(uninstall_user_data=[entry])
+    assert InstallerConfig.from_dict(config.to_dict()) == config
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        {"uninstall_user_data": r"{localappdata}\my-app"},
+        {"uninstall_user_data_prompt": "no"},
+    ],
+)
+def test_uninstall_user_data_rejects_a_wrong_type(settings: dict[str, Any]) -> None:
+    with pytest.raises(ConfigurationError, match="uninstall_user_data"):
+        InstallerConfig(**settings)
 
 
 # ////////////////////////////////////////////////

@@ -143,6 +143,36 @@ def test_should_build_setup_when_the_path_task_is_localised(
     assert setup_exe.is_file()
 
 
+def test_should_build_setup_when_user_data_can_be_deleted(tmp_path: Path) -> None:
+    """The question is Pascal Script, next to the PATH cleanup and user code
+    handling the same event."""
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / "MyApp.exe").write_bytes(b"MZ" + b"\x00" * 128)
+    installer = InstallerFactory.create_installer(
+        "innosetup",
+        InstallerConfig(
+            enabled=True,
+            per_user=True,
+            add_to_path=True,
+            languages=["english", "french", "hebrew", "japanese"],
+            uninstall_user_data=[r"{localappdata}\MyApp", "{userdocs}/L'éditeur"],
+            extra_sections={
+                "Code": [
+                    "procedure CurUninstallStepChanged("
+                    "CurUninstallStep: TUninstallStep);",
+                    "begin",
+                    "end;",
+                ]
+            },
+        ),
+    )
+
+    setup_exe = installer.build(bundle, "MyApp", "1.2.3", tmp_path / "out")
+
+    assert setup_exe.is_file()
+
+
 def test_should_compile_the_standalone_script_as_generated(tmp_path: Path) -> None:
     """Success criterion 6: `generate iss` output compiles as-is. It differs
     from the ephemeral script by the #ifndef block and the verbatim icon."""
