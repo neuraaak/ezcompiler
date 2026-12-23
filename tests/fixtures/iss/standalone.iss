@@ -26,8 +26,8 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 VersionInfoVersion={#VersionInfo}
 AppPublisher={#MyAppPublisher}
-ArchitecturesAllowed=x64
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 DefaultDirName={autopf}\{#MyAppName}
 PrivilegesRequired=admin
 DefaultGroupName=MyApp
@@ -38,6 +38,7 @@ SolidCompression=yes
 WizardStyle=modern
 CloseApplications=force
 RestartApplications=yes
+UninstallDisplayIcon={app}\{#MainExe}
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

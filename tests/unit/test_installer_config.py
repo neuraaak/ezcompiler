@@ -25,7 +25,7 @@ def test_defaults_are_inert() -> None:
     assert config.iss_path is None
     assert config.output_dir is None
     assert config.iscc_path is None
-    assert config.architecture == "x64"
+    assert config.architecture == "x64compatible"
     assert config.languages == ["english"]
     assert config.compression == "lzma2/max"
     assert config.desktop_icon is True

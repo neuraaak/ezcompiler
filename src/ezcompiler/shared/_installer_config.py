@@ -111,7 +111,9 @@ _GUID_RE = re.compile(
 )
 
 _LEGACY_PREFIX = "installer_"
-_ARCHITECTURES = ("x64", "x86", "arm64", "auto")
+# "x64" is the name "x64os" had before Inno Setup 6.3: ISCC still accepts it, with
+# a deprecation warning.
+_ARCHITECTURES = ("x64compatible", "x64os", "x64", "x86", "arm64", "auto")
 _WIZARD_STYLES = ("modern", "classic")
 
 # ///////////////////////////////////////////////////////////////
@@ -172,7 +174,9 @@ class InstallerConfig:
     publisher_url: str = ""
     support_url: str = ""
     updates_url: str = ""
-    architecture: Literal["x64", "x86", "arm64", "auto"] = "x64"
+    architecture: Literal["x64compatible", "x64os", "x64", "x86", "arm64", "auto"] = (
+        "x64compatible"
+    )
 
     # ////////////////////////////////////////////////
     # LOCATION AND PRIVILEGES
@@ -188,6 +192,8 @@ class InstallerConfig:
     start_menu_group: str | None = None
     launch_after_install: bool = True
     add_to_path: bool = False
+    # None -> built-in label, translated for each configured language.
+    path_task_description: str | None = None
 
     # ////////////////////////////////////////////////
     # UPGRADE AND UNINSTALL
@@ -421,6 +427,7 @@ class InstallerConfig:
             "start_menu_group": self.start_menu_group,
             "launch_after_install": self.launch_after_install,
             "add_to_path": self.add_to_path,
+            "path_task_description": self.path_task_description,
             "close_running_app": self.close_running_app,
             "uninstall_delete": self.uninstall_delete,
             "license_file": (

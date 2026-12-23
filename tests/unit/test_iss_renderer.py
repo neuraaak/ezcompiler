@@ -19,6 +19,7 @@ from ezcompiler.adapters._iss_renderer import (
     sanitize_version_info,
 )
 from ezcompiler.shared import InstallerConfig
+from ezcompiler.shared._installer_config import INNO_LANGUAGES
 from ezcompiler.shared.exceptions import InstallerRenderError
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "iss"
@@ -219,6 +220,37 @@ def test_per_user_switches_directory_and_privileges() -> None:
     assert "PrivilegesRequired=lowest" in rendered
 
 
+@pytest.mark.parametrize("architecture", ["x64compatible", "x64os", "x64"])
+def test_architecture_should_feed_both_directives(architecture: str) -> None:
+    rendered = _render(
+        InstallerConfig(
+            enabled=True,
+            architecture=architecture,  # pyright: ignore[reportArgumentType]
+        )
+    )
+    assert f"ArchitecturesAllowed={architecture}\n" in rendered
+    assert f"ArchitecturesInstallIn64BitMode={architecture}\n" in rendered
+
+
+def test_uninstall_icon_should_default_to_the_main_executable() -> None:
+    rendered = _render(InstallerConfig(enabled=True))
+    assert "UninstallDisplayIcon={app}\\{#MainExe}\n" in rendered
+
+
+@pytest.mark.parametrize("key", ["UninstallDisplayIcon", "uninstalldisplayicon"])
+def test_uninstall_icon_should_yield_to_an_extra_directive(key: str) -> None:
+    """ISCC refuses a directive written twice, whatever its case."""
+    rendered = _render(
+        InstallerConfig(enabled=True, extra_setup_directives={key: r"{app}\other.ico"})
+    )
+    lines = [
+        line
+        for line in rendered.splitlines()
+        if line.lower().startswith("uninstalldisplayicon=")
+    ]
+    assert lines == [rf"{key}={{app}}\other.ico"]
+
+
 def test_add_to_path_emits_a_registry_section() -> None:
     rendered = _render(InstallerConfig(enabled=True, add_to_path=True))
     assert "[Registry]" in rendered
@@ -293,6 +325,54 @@ def test_add_to_path_should_not_define_names_user_code_may_use() -> None:
 def test_add_to_path_omits_the_registry_section_when_off() -> None:
     rendered = _render(InstallerConfig(enabled=True, add_to_path=False))
     assert "[Registry]" not in rendered
+
+
+def _render_path_task(config: InstallerConfig) -> str:
+    return render_iss(
+        config,
+        project_name="MyApp",
+        company_name="ACME Corp",
+        icon="",
+        standalone=False,
+        path_task=True,
+    )
+
+
+def test_path_task_label_should_follow_the_configured_languages() -> None:
+    rendered = _render_path_task(
+        InstallerConfig(enabled=True, languages=["french", "english"])
+    )
+    assert 'Name: "addtopath"; Description: "{cm:EzAddToPath}"' in rendered
+    assert (
+        "[CustomMessages]\n"
+        "french.EzAddToPath=Ajouter les outils en ligne de commande au PATH\n"
+        "english.EzAddToPath=Add the command-line tools to PATH\n" in rendered
+    )
+
+
+def test_path_task_label_should_exist_for_every_inno_language() -> None:
+    """ISCC refuses a {cm:...} message missing from one of the languages."""
+    rendered = _render_path_task(
+        InstallerConfig(enabled=True, languages=sorted(INNO_LANGUAGES))
+    )
+    labelled = re.findall(r"^(\w+)\.EzAddToPath=\S", rendered, re.MULTILINE)
+    assert labelled == sorted(INNO_LANGUAGES)
+    assert "armenian.EzAddToPath=Add the command-line tools to PATH" in rendered
+
+
+def test_path_task_description_should_replace_the_built_in_label() -> None:
+    rendered = _render_path_task(
+        InstallerConfig(enabled=True, path_task_description="Use {x} in a terminal")
+    )
+    assert 'Name: "addtopath"; Description: "Use {{x} in a terminal"' in rendered
+    assert "EzAddToPath" not in rendered
+
+
+def test_path_task_description_should_be_named_when_it_cannot_be_escaped() -> None:
+    with pytest.raises(InstallerRenderError, match="path_task_description"):
+        _render_path_task(
+            InstallerConfig(enabled=True, path_task_description='bad"label')
+        )
 
 
 def test_languages_are_emitted_in_order() -> None:

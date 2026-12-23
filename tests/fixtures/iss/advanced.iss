@@ -22,6 +22,7 @@ WizardStyle=modern
 CloseApplications=force
 RestartApplications=yes
 SetupIconFile=assets/icon.ico
+UninstallDisplayIcon={app}\{#MainExe}
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

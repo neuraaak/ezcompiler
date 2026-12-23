@@ -5,7 +5,7 @@ Package a compiled bundle into a first-deployment `setup.exe` with Inno Setup.
 ## 🔧 Prerequisites
 
 - A working compiler configuration (see [Configuration](configuration.md)).
-- [Inno Setup 6](https://jrsoftware.org/isdl.php) installed on the build machine.
+- [Inno Setup 6](https://jrsoftware.org/isdl.php) installed on the build machine (6.3 or later with the default `architecture`).
   Make `ISCC.exe` available on `PATH`, use its default Program Files installation,
   or set `installer.iscc_path` explicitly.
 
@@ -120,7 +120,7 @@ Every build passes five volatile values as ISCC `/D` preprocessor defines:
 | `VersionInfo`  | Numeric four-part version, e.g. `1.2.3.0` from `1.2.3-rc1` | `VersionInfoVersion`                |
 | `BundleDir`    | Absolute compiled bundle directory                         | `[Files]` source                    |
 | `OutputDir`    | Absolute installer output directory                        | `OutputDir`                         |
-| `MainExe`      | Detected executable name at the bundle root                | Shortcuts and post-install launch   |
+| `MainExe`      | Detected executable name at the bundle root                | Shortcuts, launch, uninstall icon   |
 
 The adapter chooses the sole bundle-root `.exe`, otherwise the executable
 matching the project name; an unresolved ambiguity is an error.
@@ -135,7 +135,7 @@ suffix is never sent to the numeric-only `VersionInfoVersion` directive.
 
 ## ⚙️ Installer options
 
-This is the complete reference for the 24 `InstallerConfig` fields. TOML keys
+This is the complete reference for the 25 `InstallerConfig` fields. TOML keys
 live under `[tool.ezcompiler.installer]`; Python defaults use `None` for unset
 paths or optional values. In TOML, omit those keys instead of writing `null`.
 Effects describe generated scripts; file mode follows the rule above.
@@ -150,12 +150,13 @@ Effects describe generated scripts; file mode follows the rule above.
 | `publisher_url`          | `""`          | Emit `AppPublisherURL` when non-empty.                                                                                                                                                                                                                                                                                                                                        |
 | `support_url`            | `""`          | Emit `AppSupportURL` when non-empty.                                                                                                                                                                                                                                                                                                                                          |
 | `updates_url`            | `""`          | Emit `AppUpdatesURL` when non-empty.                                                                                                                                                                                                                                                                                                                                          |
-| `architecture`           | `"x64"`       | Emit `ArchitecturesAllowed` and `ArchitecturesInstallIn64BitMode` with the selected value (`x64`, `x86`, or `arm64`); `auto` omits both and leaves Inno's defaults in effect.                                                                                                                                                                                                 |
+| `architecture`           | `"x64compatible"` | Emit `ArchitecturesAllowed` and `ArchitecturesInstallIn64BitMode` with the selected value: `x64compatible` (x64 Windows, and Windows 11 on Arm through emulation), `x64os` (x64 Windows only), `x64` (deprecated name of `x64os`), `x86`, or `arm64`; `auto` omits both and leaves Inno's defaults in effect. `x64compatible` and `x64os` need Inno Setup 6.3 or later; with an older 6.x, set `x64`. |
 | `per_user`               | `False`       | Select `{autopf}\<App>` with `PrivilegesRequired=admin`, or `{localappdata}\Programs\<App>` with `PrivilegesRequired=lowest`.                                                                                                                                                                                                                                                 |
 | `desktop_icon`           | `True`        | Emit an optional, initially unchecked `desktopicon` task and its `[Icons]` entry; disabling it omits both.                                                                                                                                                                                                                                                                    |
 | `start_menu_group`       | `None`        | Set `DefaultGroupName`; default to the project name. A Start Menu shortcut is always emitted.                                                                                                                                                                                                                                                                                 |
 | `launch_after_install`   | `True`        | Emit the `[Run]` launch entry with `postinstall` and `skipifsilent`; disabling it omits that entry.                                                                                                                                                                                                                                                                           |
 | `add_to_path`            | `False`       | Append `{app}` to the user's `HKCU\Environment\Path` through `[Registry]`; uses `preservestringtype`. A generated `[Code]` block guards against duplicate entries on reinstall and removes the entry again at uninstall (never `uninsdeletevalue`, which would wipe the whole `Path`). Its routines are prefixed with `Ez`, so `extra_sections.Code` can define its own `CurUninstallStepChanged`. |
+| `path_task_description`  | `None`        | Label of the unchecked PATH task offered when a target is a console application. By default, a built-in label follows each entry of `languages` (English for Armenian and Corsican); a value replaces it in every language.                                                                                                                                                                        |
 | `close_running_app`      | `True`        | Emit `CloseApplications=force` and `RestartApplications=yes` (an unattended upgrade closes the running app instead of prompting); `False` omits both directives rather than explicitly setting them to `no`.                                                                                                                                                                  |
 | `uninstall_delete`       | `[]`          | Emit each value verbatim as a `[UninstallDelete]` `Name` with `Type: filesandordirs`; use application-relative entries such as `{app}\cache`. Absolute paths and `..` segments are rejected.                                                                                                                                                                                  |
 | `license_file`           | `None`        | Emit `LicenseFile`; the supplied file must exist when enabled. A relative path is resolved against the working directory for an ephemeral build and kept verbatim in a generated script, which warns — ISCC itself resolves it against the `.iss` directory.                                                                                                                  |
@@ -195,12 +196,24 @@ Both bypass typed-value escaping: write valid Inno syntax yourself, including
 quotes and constants. Typed literal values escape only `{` to `{{`; quotes,
 newlines, carriage returns, and tabs in those values raise `InstallerRenderError`.
 
+The entry in Windows' installed apps list shows the main executable's icon
+(`UninstallDisplayIcon`). Set that key in `extra_setup_directives` to use another
+one, for example `"{app}\\assets\\app.ico"`.
+
 Do not override directives owned by the typed configuration, such as `AppId`,
 `AppVersion`, `DefaultDirName`, or `OutputDir`. Managed sections are `Setup`,
 `Files`, `Icons`, `Run`, `Tasks`, `Languages`, `Registry`, and `UninstallDelete`.
 Collisions with these managed names raise `ConfigurationError` even if that
 section would be omitted for the current options. Adopt a generated file when
 you need to edit those directives or sections.
+
+To reword the PATH task in one language only, redefine its `EzAddToPath` message
+and leave `path_task_description` unset. The last definition wins in Inno Setup:
+
+```toml
+[tool.ezcompiler.installer.extra_sections]
+CustomMessages = ["french.EzAddToPath=Rendre my-app disponible dans le terminal"]
+```
 
 ### Reserved names in `[Code]`
 

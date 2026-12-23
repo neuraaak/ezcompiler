@@ -54,6 +54,21 @@ def test_should_build_setup_when_real_iscc_compiles_a_generated_script(
     assert setup_exe.is_file()
 
 
+def test_should_build_setup_when_architecture_is_x64os(tmp_path: Path) -> None:
+    """The default x64compatible is covered by every other build here."""
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / "MyApp.exe").write_bytes(b"MZ" + b"\x00" * 128)
+    installer = InstallerFactory.create_installer(
+        "innosetup",
+        InstallerConfig(enabled=True, per_user=True, architecture="x64os"),
+    )
+
+    setup_exe = installer.build(bundle, "MyApp", "1.2.3", tmp_path / "out")
+
+    assert setup_exe.is_file()
+
+
 def test_should_build_setup_when_app_name_contains_accents_and_braces(
     tmp_path: Path,
 ) -> None:
@@ -97,6 +112,33 @@ def test_should_build_setup_when_add_to_path_emits_its_code_helper(
     )
 
     setup_exe = installer.build(bundle, "MyApp", "1.2.3", tmp_path / "out")
+
+    assert setup_exe.is_file()
+
+
+@pytest.mark.parametrize("path_task_description", [None, "Use {MyApp} in a terminal"])
+def test_should_build_setup_when_the_path_task_is_localised(
+    tmp_path: Path, path_task_description: str | None
+) -> None:
+    """ISCC checks that {cm:EzAddToPath} exists in every language, and accepts
+    a project redefining the message for one of them."""
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / "MyApp.exe").write_bytes(b"MZ" + b"\x00" * 128)
+    installer = InstallerFactory.create_installer(
+        "innosetup",
+        InstallerConfig(
+            enabled=True,
+            per_user=True,
+            languages=["english", "french", "japanese"],
+            path_task_description=path_task_description,
+            extra_sections={"CustomMessages": ["french.EzAddToPath=Terminal"]},
+        ),
+    )
+
+    setup_exe = installer.build(
+        bundle, "MyApp", "1.2.3", tmp_path / "out", path_task=True
+    )
 
     assert setup_exe.is_file()
 
