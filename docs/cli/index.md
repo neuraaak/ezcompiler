@@ -264,7 +264,7 @@ ezcompiler generate template --type version --output dist
 
 ### `publish update`
 
-Publish the signed TUF update tree to `<repo_endpoint>/update/`. Before transferring anything, the command prints a recap — backend, destination, the version that becomes current, file count — and asks for confirmation. The version is read from the signed tree (`metadata/targets.json`), not from the config.
+Publish the signed TUF update tree to `<repo_endpoint>/update/`. For `disk`, [environment variables in the path](../guides/secure-updates.md) are expanded. Before transferring anything, the command prints a recap — backend, destination, the version that becomes current, file count — and asks for confirmation. The version is read from the signed tree (`metadata/targets.json`), not from the config.
 
 This is the less reversible of the two publications: TUF metadata versions are monotonic and installed clients update on their own. A published tree cannot be rolled back, only superseded by a higher version. After `ezcompiler tuf remove-latest`, the recap explains that the config version was withdrawn and that clients already running it stay on it until a higher version; the command can then publish a tree emptied of versions.
 
@@ -295,7 +295,7 @@ The command fails before the recap, with or without `--yes`, in two cases:
 Publish the installer `setup.exe` (when `installer.enabled`) and the ZIP. The path depends on `release_destination`:
 
 - **`github`** — creates a GitHub Release through the [`gh` CLI](https://cli.github.com/), with the artifacts attached; the ZIP is attached under its versioned name, `<Project>-<version>.zip`. `release_endpoint` is the `owner/repo`; when empty, `gh` infers the repository from the current git remote, and the recap says so. `--destination` is rejected on this path. When `installer.enabled` is true, a missing `setup.exe` stops the command instead of publishing an incomplete release. Requires `gh` on the `PATH` and an authenticated session (`gh auth login`, or `GH_TOKEN` in the environment). No credential goes through the configuration or the command line. Every check (`gh` installed and authenticated, existing tag, artifacts, notes file) runs before the recap; the release is never overwritten — an existing tag stops the command.
-- **`disk`, `server`, `r2`** — copies the release directory to `<release_endpoint>/release/`, as `ezcompiler upload` did; for `disk`, an empty `release_endpoint` means `release/` in the working directory, and files already in the folder are kept unless `disk_upload_mode` is `replace` (the ZIP keeps its unversioned name, and whatever artifacts exist are copied), without a recap or confirmation prompt. `--tag`, `--title`, `--notes`, `--notes-file`, `--draft` and `--prerelease` do not apply there; the command warns when they are given. It fails when no artifact was built.
+- **`disk`, `server`, `r2`** — copies the release directory to `<release_endpoint>/release/`, as `ezcompiler upload` did; for `disk`, environment variables in the path are expanded, an empty `release_endpoint` means `release/` in the working directory, and files already in the folder are kept unless `disk_upload_mode` is `replace` (the ZIP keeps its unversioned name, and whatever artifacts exist are copied), without a recap or confirmation prompt. `--tag`, `--title`, `--notes`, `--notes-file`, `--draft` and `--prerelease` do not apply there; the command warns when they are given. It fails when no artifact was built.
 
 `gitlab` is not supported yet: selecting it fails with an explicit error.
 

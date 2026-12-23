@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from ..adapters import UploaderFactory
 from ..shared._constants import RELEASE_SUBDIR, TUF_PUBLIC_DIRS, UPDATE_SUBDIR
 from ..shared.exceptions import UploadError
+from ..utils import expand_env_vars
 from ..utils.validators import validate_upload_structure
 from .tuf_service import WITHDRAWN_FILE, TufService
 
@@ -88,7 +89,8 @@ class UploaderService:
         Args:
             source_path: Path to the source file or directory
             upload_type: Type of upload ("disk" or "server")
-            destination: Destination path or URL
+            destination: Destination path or URL. Environment variables are
+                expanded in a disk path.
             upload_config: Additional uploader configuration options
 
         Raises:
@@ -111,6 +113,7 @@ class UploaderService:
             # an in-place mutation would contaminate the next backend.
             config = dict(upload_config or {})
             if upload_type == "disk":
+                destination = expand_env_vars(destination)
                 config["destination_path"] = destination
             elif upload_type == "server":
                 config["server_url"] = destination
@@ -145,6 +148,8 @@ class UploaderService:
             UploadError: If the download fails or the type is invalid.
         """
         try:
+            if upload_type == "disk":
+                remote_source = expand_env_vars(remote_source)
             uploader: UploaderPort = UploaderFactory.create_uploader(
                 upload_type, upload_config or {}
             )

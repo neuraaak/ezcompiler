@@ -476,6 +476,28 @@ def test_clearing_should_keep_the_tuf_tree_and_inputs(stale_bundle: Path) -> Non
 
 
 @pytest.mark.usefixtures("fake_compiler")
+def test_clearing_should_keep_a_publication_folder_set_by_a_variable(
+    stale_bundle: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EZ_ROOT", str(stale_bundle))
+    monkeypatch.delenv("EZ_UNSET", raising=False)
+    published = stale_bundle / "published" / "MyApp.zip"
+    published.parent.mkdir()
+    published.write_bytes(b"keep")
+    config = _config(
+        upload={
+            "repo_endpoint": "%EZ_UNSET%/app",
+            "release_endpoint": "%EZ_ROOT%/published",
+        },
+    )
+
+    CompilerService(config).compile(compiler="PyInstaller")
+
+    assert published.read_bytes() == b"keep"
+    assert not (stale_bundle / "old_data.json").exists()
+
+
+@pytest.mark.usefixtures("fake_compiler")
 @pytest.mark.parametrize("output_folder", [".", "app"])
 def test_should_not_clear_a_folder_holding_the_project(
     project: Path, output_folder: str, caplog: pytest.LogCaptureFixture

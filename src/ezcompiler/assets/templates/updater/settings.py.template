@@ -12,7 +12,7 @@ from pathlib import Path
 
 APP_NAME = "#APP_NAME#"
 VERSION = "#VERSION#"
-UPDATE_URL = "#UPDATE_URL#"
+#UPDATE_URL_CODE#
 
 # Install updates through eztuf's native GUI installer
 # on Windows x86_64 instead of the console batch script. Set by

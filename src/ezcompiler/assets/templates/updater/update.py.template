@@ -42,7 +42,7 @@ _CHUNK_SIZE = 64 * 1024
 
 
 class UpdateCheckError(RuntimeError):
-    """The update repository could not be reached: no check took place.
+    """The update repository is unknown or unreachable: no check took place.
 
     Distinct from "up to date": show it to the user as a failed check, so a
     dead update channel does not go unnoticed.
@@ -67,7 +67,10 @@ class _FileFetcher(FetcherInterface):
     """
 
     def _fetch(self, url: str) -> Iterator[bytes]:
-        path = Path(url2pathname(urlparse(url).path))
+        parts = urlparse(url)
+        # The host of a network share: file://server/share/...
+        host = f"//{parts.netloc}" if parts.netloc else ""
+        path = Path(url2pathname(host + parts.path))
         if not path.is_file():
             raise DownloadHTTPError(f"File not found: {path}", 404)
         with path.open("rb") as handle:
@@ -118,7 +121,13 @@ def _bootstrap_trust_root() -> None:
 
 
 def _make_client() -> Client:
-    """Build an eztuf Client anchored on the bundled trusted root."""
+    """Build an eztuf Client anchored on the bundled trusted root.
+
+    Raises:
+        UpdateCheckError: If this machine has no update location.
+    """
+    if not UPDATE_URL:
+        raise UpdateCheckError("no update location is set on this machine")
     _bootstrap_trust_root()
     TARGET_DIR.mkdir(parents=True, exist_ok=True)
 

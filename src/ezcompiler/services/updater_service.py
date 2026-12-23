@@ -19,6 +19,7 @@ from pathlib import Path
 from ..shared import CompilerConfig
 from ..shared._constants import UPDATE_SUBDIR
 from ..shared.exceptions import UpdaterConfigError, UpdaterGenerationError
+from ..utils import expand_env_vars, references_env_vars
 
 _TEMPLATES_DIR = Path(__file__).parent.parent / "assets" / "templates" / "updater"
 _ROOT_JSON = "root.json"
@@ -40,11 +41,13 @@ class UpdaterService:
 
         Raises:
             UpdaterConfigError: If config is invalid (tuf_enabled=False,
-                root.json absent, repo_public_url missing for non-disk).
+                root.json absent, repo_public_url missing for non-disk,
+                environment variable in repo_endpoint without
+                tuf_update_url_env).
             UpdaterGenerationError: If writing files fails.
         """
         UpdaterService._validate(config)
-        update_url = UpdaterService._resolve_update_url(config)
+        update_url = UpdaterService._update_url_code(config)
 
         try:
             output_dir.mkdir(parents=True, exist_ok=True)
@@ -81,13 +84,46 @@ class UpdaterService:
             )
 
     @staticmethod
+    def _update_url_code(config: CompilerConfig) -> str:
+        """Python code of settings.py that assigns ``UPDATE_URL``.
+
+        Raises:
+            UpdaterConfigError: If the URL depends on the build machine.
+        """
+        env = config.tuf_update_url_env
+        if not env:
+            return f'UPDATE_URL = "{UpdaterService._resolve_update_url(config)}"'
+        parts = config.tuf_update_url_path.replace("\\", "/").split("/")
+        args = ", ".join(repr(p) for p in (*filter(None, parts), UPDATE_SUBDIR))
+        return (
+            f"# Folder of the update repository, from {env} on each machine. The\n"
+            "# URL is empty, and no update check runs, when it is not set.\n"
+            f'_UPDATE_ROOT = Path(os.environ.get("{env}", ""))\n'
+            "UPDATE_URL = (\n"
+            f"    _UPDATE_ROOT.joinpath({args}).as_uri()\n"
+            "    if _UPDATE_ROOT.is_absolute()\n"
+            '    else ""\n'
+            ")"
+        )
+
+    @staticmethod
     def _resolve_update_url(config: CompilerConfig) -> str:
         # The client URL must mirror where UploaderService writes the TUF
         # tree: disk/server place it under the UPDATE_SUBDIR subdir, while r2
         # uploads straight to the bucket prefix. Sharing the constant keeps
         # both sides in sync.
         if config.repo_destination == "disk":
-            endpoint = config.repo_endpoint.rstrip("/").replace("\\", "/")
+            if references_env_vars(config.repo_endpoint):
+                raise UpdaterConfigError(
+                    f"repo_endpoint '{config.repo_endpoint}' uses an environment "
+                    "variable, whose value differs on the client machines. Set "
+                    "release.tuf_update_url_env (and tuf_update_url_path) so "
+                    "that the client resolves its update folder at runtime."
+                )
+            # No variable left: only "$$" and "%%" are replaced here.
+            endpoint = (
+                expand_env_vars(config.repo_endpoint).rstrip("/").replace("\\", "/")
+            )
             if not endpoint.startswith("/"):
                 endpoint = f"/{endpoint}"
             return f"file://{endpoint}/{UPDATE_SUBDIR}"
@@ -113,7 +149,7 @@ class UpdaterService:
 
         content = content.replace("#APP_NAME#", config.project_name)
         content = content.replace("#VERSION#", config.version)
-        content = content.replace("#UPDATE_URL#", update_url)
+        content = content.replace("#UPDATE_URL_CODE#", update_url)
         content = content.replace("#UPDATER_GUI#", str(config.tuf_updater_gui))
         content = content.replace("#GUI_THEME#", config.tuf_updater_gui_theme)
         content = content.replace("#GUI_ACCENT#", config.tuf_updater_gui_accent)
