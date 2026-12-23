@@ -220,6 +220,18 @@ def test_per_user_switches_directory_and_privileges() -> None:
     assert "PrivilegesRequired=lowest" in rendered
 
 
+@pytest.mark.parametrize("architecture", ["x64compatible", "x64os", "x64"])
+def test_architecture_should_feed_both_directives(architecture: str) -> None:
+    rendered = _render(
+        InstallerConfig(
+            enabled=True,
+            architecture=architecture,  # pyright: ignore[reportArgumentType]
+        )
+    )
+    assert f"ArchitecturesAllowed={architecture}\n" in rendered
+    assert f"ArchitecturesInstallIn64BitMode={architecture}\n" in rendered
+
+
 def test_add_to_path_emits_a_registry_section() -> None:
     rendered = _render(InstallerConfig(enabled=True, add_to_path=True))
     assert "[Registry]" in rendered

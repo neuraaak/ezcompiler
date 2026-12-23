@@ -54,6 +54,21 @@ def test_should_build_setup_when_real_iscc_compiles_a_generated_script(
     assert setup_exe.is_file()
 
 
+def test_should_build_setup_when_architecture_is_x64os(tmp_path: Path) -> None:
+    """The default x64compatible is covered by every other build here."""
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / "MyApp.exe").write_bytes(b"MZ" + b"\x00" * 128)
+    installer = InstallerFactory.create_installer(
+        "innosetup",
+        InstallerConfig(enabled=True, per_user=True, architecture="x64os"),
+    )
+
+    setup_exe = installer.build(bundle, "MyApp", "1.2.3", tmp_path / "out")
+
+    assert setup_exe.is_file()
+
+
 def test_should_build_setup_when_app_name_contains_accents_and_braces(
     tmp_path: Path,
 ) -> None:

@@ -111,7 +111,9 @@ _GUID_RE = re.compile(
 )
 
 _LEGACY_PREFIX = "installer_"
-_ARCHITECTURES = ("x64", "x86", "arm64", "auto")
+# "x64" is the name "x64os" had before Inno Setup 6.3: ISCC still accepts it, with
+# a deprecation warning.
+_ARCHITECTURES = ("x64compatible", "x64os", "x64", "x86", "arm64", "auto")
 _WIZARD_STYLES = ("modern", "classic")
 
 # ///////////////////////////////////////////////////////////////
@@ -172,7 +174,9 @@ class InstallerConfig:
     publisher_url: str = ""
     support_url: str = ""
     updates_url: str = ""
-    architecture: Literal["x64", "x86", "arm64", "auto"] = "x64"
+    architecture: Literal["x64compatible", "x64os", "x64", "x86", "arm64", "auto"] = (
+        "x64compatible"
+    )
 
     # ////////////////////////////////////////////////
     # LOCATION AND PRIVILEGES
