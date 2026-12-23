@@ -325,7 +325,7 @@ ezcompiler publish release --yes --notes-file CHANGELOG.md
 ### `upload`
 
 !!! warning "Deprecated"
-    `ezcompiler upload` is deprecated and will be removed in v5. Use `ezcompiler publish update` then `ezcompiler publish release`, which ask for confirmation before any irreversible publication (the TUF tree, and GitHub releases). `EzCompiler.upload()` is deprecated likewise.
+    `ezcompiler upload` is deprecated and will be removed in a future major version. Use `ezcompiler publish update` then `ezcompiler publish release`, which ask for confirmation before any irreversible publication (the TUF tree, and GitHub releases). `EzCompiler.upload()` is deprecated likewise.
 
 A non-interactive shortcut: it runs `publish update --yes` when `tuf_enabled` is true, then `publish release --yes`, passing its options through. If the TUF tree fails to publish, the release is not attempted. It refuses a platform release destination (`github`, `gitlab`) and points to `publish release`, so a GitHub release is never created without a confirmation prompt.
 
@@ -352,7 +352,7 @@ ezcompiler upload --config ezcompiler.yaml
 
 Initialize TUF signing keys and the repository skeleton. Run once per project, before the first `ezcompiler compile` with `tuf_enabled = true`. Safe to re-run: skips silently when keys already exist.
 
-Formerly `ezcompiler release init`, which still works as a hidden, deprecated alias until v5.
+Formerly `ezcompiler release init`, which still works as a hidden, deprecated alias.
 
 ```bash
 ezcompiler tuf init
@@ -367,7 +367,7 @@ ezcompiler tuf init
 
 ### `tuf refresh`
 
-Re-sign the short-lived TUF roles to extend their expiration without publishing a new version. Formerly `ezcompiler release refresh` (deprecated alias until v5).
+Re-sign the short-lived TUF roles to extend their expiration without publishing a new version. Formerly `ezcompiler release refresh` (hidden, deprecated alias).
 
 ```bash
 ezcompiler tuf refresh --role timestamp --days 60

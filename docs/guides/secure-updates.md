@@ -184,7 +184,7 @@ see the [CLI reference](../cli/index.md#publish-release).
 !!! warning "Deprecated"
     `compiler.upload()`, `ezcompiler upload` and
     `compiler.release(bundle_dir, publish=True)` are deprecated and will be removed
-    in v5: use the `ezcompiler publish` commands. The calls still work but warn.
+    in a future major version: use the `ezcompiler publish` commands. The calls still work but warn.
 
 ---
 
@@ -296,7 +296,8 @@ files are swapped, matching the existing macOS behavior.
 !!! tip "Disk-served repositories work client-side"
     When `repo_destination="disk"`, the client reads updates over a `file://` URL
     via a built-in file fetcher — useful for offline, LAN, or test installs, with
-    no HTTP server required. HTTP(S) via `repo_public_url` remains the norm for
+    no HTTP server required. For a synchronised folder, see
+    [Shared folder with a different path on each machine](#shared-folder-with-a-different-path-on-each-machine). HTTP(S) via `repo_public_url` remains the norm for
     production.
 
 !!! warning "Rebuild after changing the destination"

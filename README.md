@@ -64,10 +64,10 @@ compiler.init_project(
 compiler.run_pipeline(console=True)
 ```
 
-Publication is a separate, deliberate CLI step:
+Publication is a separate, deliberate step:
 
 ```bash
-# Publication is a separate CLI step: it reads your ezcompiler.yaml / pyproject.toml
+# Reads your ezcompiler.yaml / pyproject.toml
 ezcompiler publish release --release-destination disk --destination ./releases
 ```
 
@@ -77,7 +77,9 @@ ezcompiler publish release --release-destination disk --destination ./releases
 - **✅ Automatic File Generation**: Version files, `build.py` scripts, and configuration from templates
 - **✅ Template System**: Flexible file generation based on customizable templates
 - **✅ Packaging**: Automatic ZIP archive creation for distribution
-- **✅ Publication**: `ezcompiler publish` to local disk, HTTP/HTTPS servers, R2 or GitHub Releases, with a recap and confirmation before irreversible steps
+- **✅ Windows Installer**: `setup.exe` built with Inno Setup, with localised PATH and user data prompts
+- **✅ Signed Updates**: TUF update repository and generated client, through eztuf
+- **✅ Publication**: `ezcompiler publish` to local disk or a synchronised shared folder, HTTP/HTTPS servers, R2 or GitHub Releases, with a recap and confirmation before irreversible steps
 - **✅ Configuration Management**: Centralized configuration with automatic validation
 - **✅ Structured Logging**: Integration with Ezpl for professional logging
 - **✅ Full Type Hints**: Complete typing support for IDEs and linters
@@ -94,7 +96,7 @@ Complete documentation is available at **[neuraaak.github.io/ezcompiler](https:/
 
 ## 🧪 Testing
 
-Comprehensive test suite with 999 test cases covering unit, integration, and robustness scenarios (82.85% branch coverage, CI gate at 70%).
+Test suite covering unit, integration, and robustness scenarios (CI coverage gate at 70%).
 
 ```bash
 # Install dev dependencies
@@ -154,16 +156,19 @@ PYTHONPATH=src lint-imports
 
 ## 📦 Dependencies
 
-| Package         | Version | Description                   |
-| --------------- | ------- | ----------------------------- |
-| **cx_Freeze**   | 7.0-9.0 | Python to executable compiler |
-| **PyInstaller** | 5.0+    | Python to executable compiler |
-| **Nuitka**      | 2.4+    | Python to executable compiler |
-| **Rich**        | 14.0+   | Interactive compiler selection |
-| **requests**    | 2.32.3+ | HTTP library for uploads      |
-| **PyYAML**      | 6.0+    | YAML file processing          |
-| **typer**       | 0.29.3+ | CLI framework                 |
-| **ezplog**      | 2.4.0+  | Structured logging framework  |
+| Package       | Version     | Description                                      |
+| ------------- | ----------- | ------------------------------------------------ |
+| **Rich**      | 14.0+       | Interactive compiler selection                   |
+| **requests**  | 2.32.4+     | HTTP library for uploads                         |
+| **PyYAML**    | 6.0.2+      | YAML file processing                             |
+| **typer**     | 0.29.3+     | CLI framework                                    |
+| **ezplog**    | 2.5.0+      | Structured logging framework                     |
+| **Jinja2**    | 3.1.6+      | Installer script templates                       |
+| **tomli-w**   | 1.2+        | `pyproject.toml` generation                      |
+| **packaging** | 25+         | Version parsing                                  |
+
+Optional extras: `cx-freeze` (8.x), `pyinstaller` (6.x), `nuitka` (4.x),
+`all-compilers`, `eztuf` (signed updates) and `r2` (Cloudflare R2 uploads).
 
 ## 🔧 Quick API Reference
 
@@ -191,9 +196,10 @@ compiler.run_pipeline(console=True)
 # compiler.zip_compiled_project()
 ```
 
-The Python API never publishes. Use the CLI afterwards:
+`run_pipeline()` never publishes. Publish afterwards with
 `ezcompiler publish update` (TUF update tree) and `ezcompiler publish release`
-(installer + ZIP). `EzCompiler.upload()` is deprecated and will be removed in v5.
+(installer + ZIP), or with `publish_update()` and `publish_release()` in Python.
+`EzCompiler.upload()` is deprecated and will be removed in a future major version.
 
 ## 🛡️ Robustness
 
@@ -258,10 +264,15 @@ excludes:
   - "test"
 
 compilation:
-  compiler: "auto" # "auto", "Cx_Freeze", "PyInstaller", or "Nuitka"
+  compiler: "PyInstaller" # "Cx_Freeze", "PyInstaller" or "Nuitka"
   console: true
-  zip_needed: true
-  repo_needed: false
+
+installer:
+  enabled: true # setup.exe, needs Inno Setup 6.3 or later
+
+upload:
+  release_destination: "disk"
+  release_endpoint: "releases"
 ```
 
 See **[Configuration Guide](docs/guides/configuration.md)** for detailed configuration options.
@@ -271,24 +282,10 @@ See **[Configuration Guide](docs/guides/configuration.md)** for detailed configu
 ```txt
 ezcompiler/
 ├── interfaces/          # CLI and Python API (entry points)
-├── services/            # Business logic orchestration
-│   ├── compiler_service.py
-│   ├── config_service.py
-│   ├── pipeline_service.py
-│   ├── template_service.py
-│   └── uploader_service.py
-├── adapters/            # Concrete compiler and uploader implementations
-│   ├── cx_freeze_compiler.py
-│   ├── pyinstaller_compiler.py
-│   ├── nuitka_compiler.py
-│   ├── compiler_factory.py
-│   ├── disk_file_writer.py
-│   ├── disk_uploader.py
-│   └── server_uploader.py
+├── services/            # Business logic orchestration (compile, installer, release, publish...)
+├── adapters/            # Compilers, uploaders, publishers, installer, releaser and their factories
 ├── shared/              # Configuration, result types and exceptions
-│   ├── compiler_config.py
-│   └── compilation_result.py
-├── utils/               # Utility functions
+├── utils/               # Utility functions and validators
 └── assets/templates/    # Template files (build, config, installer, updater, version)
 ```
 

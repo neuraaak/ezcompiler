@@ -55,7 +55,7 @@
     "tuf_keys_dir": "tuf/keystore"
   },
   "installer": {
-    "installer_enabled": true,
-    "installer_output_dir": "dist/installer"
+    "enabled": true,
+    "output_dir": "dist/installer"
   }
 }
