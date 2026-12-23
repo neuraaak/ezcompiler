@@ -135,7 +135,7 @@ suffix is never sent to the numeric-only `VersionInfoVersion` directive.
 
 ## ⚙️ Installer options
 
-This is the complete reference for the 24 `InstallerConfig` fields. TOML keys
+This is the complete reference for the 25 `InstallerConfig` fields. TOML keys
 live under `[tool.ezcompiler.installer]`; Python defaults use `None` for unset
 paths or optional values. In TOML, omit those keys instead of writing `null`.
 Effects describe generated scripts; file mode follows the rule above.
@@ -156,6 +156,7 @@ Effects describe generated scripts; file mode follows the rule above.
 | `start_menu_group`       | `None`        | Set `DefaultGroupName`; default to the project name. A Start Menu shortcut is always emitted.                                                                                                                                                                                                                                                                                 |
 | `launch_after_install`   | `True`        | Emit the `[Run]` launch entry with `postinstall` and `skipifsilent`; disabling it omits that entry.                                                                                                                                                                                                                                                                           |
 | `add_to_path`            | `False`       | Append `{app}` to the user's `HKCU\Environment\Path` through `[Registry]`; uses `preservestringtype`. A generated `[Code]` block guards against duplicate entries on reinstall and removes the entry again at uninstall (never `uninsdeletevalue`, which would wipe the whole `Path`). Its routines are prefixed with `Ez`, so `extra_sections.Code` can define its own `CurUninstallStepChanged`. |
+| `path_task_description`  | `None`        | Label of the unchecked PATH task offered when a target is a console application. By default, a built-in label follows each entry of `languages` (English for Armenian and Corsican); a value replaces it in every language.                                                                                                                                                                        |
 | `close_running_app`      | `True`        | Emit `CloseApplications=force` and `RestartApplications=yes` (an unattended upgrade closes the running app instead of prompting); `False` omits both directives rather than explicitly setting them to `no`.                                                                                                                                                                  |
 | `uninstall_delete`       | `[]`          | Emit each value verbatim as a `[UninstallDelete]` `Name` with `Type: filesandordirs`; use application-relative entries such as `{app}\cache`. Absolute paths and `..` segments are rejected.                                                                                                                                                                                  |
 | `license_file`           | `None`        | Emit `LicenseFile`; the supplied file must exist when enabled. A relative path is resolved against the working directory for an ephemeral build and kept verbatim in a generated script, which warns — ISCC itself resolves it against the `.iss` directory.                                                                                                                  |
@@ -201,6 +202,14 @@ Do not override directives owned by the typed configuration, such as `AppId`,
 Collisions with these managed names raise `ConfigurationError` even if that
 section would be omitted for the current options. Adopt a generated file when
 you need to edit those directives or sections.
+
+To reword the PATH task in one language only, redefine its `EzAddToPath` message
+and leave `path_task_description` unset. The last definition wins in Inno Setup:
+
+```toml
+[tool.ezcompiler.installer.extra_sections]
+CustomMessages = ["french.EzAddToPath=Rendre my-app disponible dans le terminal"]
+```
 
 ### Reserved names in `[Code]`
 

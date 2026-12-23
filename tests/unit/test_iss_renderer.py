@@ -19,6 +19,7 @@ from ezcompiler.adapters._iss_renderer import (
     sanitize_version_info,
 )
 from ezcompiler.shared import InstallerConfig
+from ezcompiler.shared._installer_config import INNO_LANGUAGES
 from ezcompiler.shared.exceptions import InstallerRenderError
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "iss"
@@ -293,6 +294,54 @@ def test_add_to_path_should_not_define_names_user_code_may_use() -> None:
 def test_add_to_path_omits_the_registry_section_when_off() -> None:
     rendered = _render(InstallerConfig(enabled=True, add_to_path=False))
     assert "[Registry]" not in rendered
+
+
+def _render_path_task(config: InstallerConfig) -> str:
+    return render_iss(
+        config,
+        project_name="MyApp",
+        company_name="ACME Corp",
+        icon="",
+        standalone=False,
+        path_task=True,
+    )
+
+
+def test_path_task_label_should_follow_the_configured_languages() -> None:
+    rendered = _render_path_task(
+        InstallerConfig(enabled=True, languages=["french", "english"])
+    )
+    assert 'Name: "addtopath"; Description: "{cm:EzAddToPath}"' in rendered
+    assert (
+        "[CustomMessages]\n"
+        "french.EzAddToPath=Ajouter les outils en ligne de commande au PATH\n"
+        "english.EzAddToPath=Add the command-line tools to PATH\n" in rendered
+    )
+
+
+def test_path_task_label_should_exist_for_every_inno_language() -> None:
+    """ISCC refuses a {cm:...} message missing from one of the languages."""
+    rendered = _render_path_task(
+        InstallerConfig(enabled=True, languages=sorted(INNO_LANGUAGES))
+    )
+    labelled = re.findall(r"^(\w+)\.EzAddToPath=\S", rendered, re.MULTILINE)
+    assert labelled == sorted(INNO_LANGUAGES)
+    assert "armenian.EzAddToPath=Add the command-line tools to PATH" in rendered
+
+
+def test_path_task_description_should_replace_the_built_in_label() -> None:
+    rendered = _render_path_task(
+        InstallerConfig(enabled=True, path_task_description="Use {x} in a terminal")
+    )
+    assert 'Name: "addtopath"; Description: "Use {{x} in a terminal"' in rendered
+    assert "EzAddToPath" not in rendered
+
+
+def test_path_task_description_should_be_named_when_it_cannot_be_escaped() -> None:
+    with pytest.raises(InstallerRenderError, match="path_task_description"):
+        _render_path_task(
+            InstallerConfig(enabled=True, path_task_description='bad"label')
+        )
 
 
 def test_languages_are_emitted_in_order() -> None:

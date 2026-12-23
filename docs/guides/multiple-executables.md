@@ -132,7 +132,8 @@ reusing it. A folder that also holds the project (the working directory or a
   target gets its own Start menu entry.
 - When a target is a console application, the installer offers an unchecked
   "Add the command-line tools to PATH" task (unless `installer.add_to_path` already
-  adds it unconditionally).
+  adds it unconditionally). The label follows `installer.languages`;
+  `installer.path_task_description` replaces it.
 - eztuf sees one application: one `app_name`, one archive holding every
   executable, so they are always updated together. The generated update module can
   be called from any executable (GUI, CLI or both): where to wire it is up to you.

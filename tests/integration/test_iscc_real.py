@@ -101,6 +101,33 @@ def test_should_build_setup_when_add_to_path_emits_its_code_helper(
     assert setup_exe.is_file()
 
 
+@pytest.mark.parametrize("path_task_description", [None, "Use {MyApp} in a terminal"])
+def test_should_build_setup_when_the_path_task_is_localised(
+    tmp_path: Path, path_task_description: str | None
+) -> None:
+    """ISCC checks that {cm:EzAddToPath} exists in every language, and accepts
+    a project redefining the message for one of them."""
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / "MyApp.exe").write_bytes(b"MZ" + b"\x00" * 128)
+    installer = InstallerFactory.create_installer(
+        "innosetup",
+        InstallerConfig(
+            enabled=True,
+            per_user=True,
+            languages=["english", "french", "japanese"],
+            path_task_description=path_task_description,
+            extra_sections={"CustomMessages": ["french.EzAddToPath=Terminal"]},
+        ),
+    )
+
+    setup_exe = installer.build(
+        bundle, "MyApp", "1.2.3", tmp_path / "out", path_task=True
+    )
+
+    assert setup_exe.is_file()
+
+
 def test_should_compile_the_standalone_script_as_generated(tmp_path: Path) -> None:
     """Success criterion 6: `generate iss` output compiles as-is. It differs
     from the ephemeral script by the #ifndef block and the verbatim icon."""

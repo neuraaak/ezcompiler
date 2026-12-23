@@ -79,13 +79,20 @@ Name: "<< lang >>"; MessagesFile: "compiler:Default.isl"
 Name: "<< lang >>"; MessagesFile: "compiler:Languages\<< lang | capitalize >>.isl"
 <% endif %>
 <% endfor %>
+<% if path_task and not config.path_task_description %>
+
+[CustomMessages]
+<% for lang in config.languages %>
+<< lang >>.EzAddToPath=<< path_task_messages.get(lang, path_task_messages["english"]) >>
+<% endfor %>
+<% endif %>
 
 [Tasks]
 <% if config.desktop_icon %>
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 <% endif %>
 <% if path_task %>
-Name: "addtopath"; Description: "Add the command-line tools to PATH"; Flags: unchecked
+Name: "addtopath"; Description: "<% if config.path_task_description %><< config.path_task_description | iss >><% else %>{cm:EzAddToPath}<% endif %>"; Flags: unchecked
 <% endif %>
 
 [Files]

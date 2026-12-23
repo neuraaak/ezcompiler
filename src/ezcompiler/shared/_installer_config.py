@@ -188,6 +188,8 @@ class InstallerConfig:
     start_menu_group: str | None = None
     launch_after_install: bool = True
     add_to_path: bool = False
+    # None -> built-in label, translated for each configured language.
+    path_task_description: str | None = None
 
     # ////////////////////////////////////////////////
     # UPGRADE AND UNINSTALL
@@ -421,6 +423,7 @@ class InstallerConfig:
             "start_menu_group": self.start_menu_group,
             "launch_after_install": self.launch_after_install,
             "add_to_path": self.add_to_path,
+            "path_task_description": self.path_task_description,
             "close_running_app": self.close_running_app,
             "uninstall_delete": self.uninstall_delete,
             "license_file": (

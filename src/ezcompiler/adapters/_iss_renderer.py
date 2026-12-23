@@ -41,6 +41,35 @@ _TEMPLATE_NAME = "setup.iss.jinja"
 # Fixed namespace so a project's AppId is stable across builds and machines.
 _APP_ID_NAMESPACE = uuid.UUID("6f1d5a4e-8c2b-4f7a-9e3d-1b5c7a9e0f42")
 
+# Label of the "addtopath" task per Inno language. A language missing here falls
+# back to English.
+_PATH_TASK_MESSAGES = {
+    "brazilianportuguese": "Adicionar as ferramentas de linha de comando ao PATH",
+    "bulgarian": "Добавяне на инструментите за командния ред към PATH",
+    "catalan": "Afegeix les eines de línia d'ordres al PATH",
+    "czech": "Přidat nástroje příkazového řádku do proměnné PATH",
+    "danish": "Føj kommandolinjeværktøjerne til PATH",
+    "dutch": "Opdrachtregelprogramma's toevoegen aan PATH",
+    "english": "Add the command-line tools to PATH",
+    "finnish": "Lisää komentorivityökalut PATH-muuttujaan",
+    "french": "Ajouter les outils en ligne de commande au PATH",
+    "german": "Befehlszeilentools zum PATH hinzufügen",
+    "hebrew": "הוסף את כלי שורת הפקודה ל-PATH",
+    "hungarian": "Parancssori eszközök hozzáadása a PATH változóhoz",
+    "icelandic": "Bæta skipanalínutólunum við PATH",
+    "italian": "Aggiungi gli strumenti da riga di comando al PATH",
+    "japanese": "コマンドライン ツールを PATH に追加する",
+    "norwegian": "Legg til kommandolinjeverktøyene i PATH",
+    "polish": "Dodaj narzędzia wiersza polecenia do zmiennej PATH",
+    "portuguese": "Adicionar as ferramentas de linha de comandos ao PATH",
+    "russian": "Добавить инструменты командной строки в PATH",
+    "slovak": "Pridať nástroje príkazového riadka do premennej PATH",
+    "slovenian": "Dodaj orodja ukazne vrstice v PATH",
+    "spanish": "Agregar las herramientas de línea de comandos al PATH",
+    "turkish": "Komut satırı araçlarını PATH'e ekle",
+    "ukrainian": "Додати інструменти командного рядка до PATH",
+}
+
 _FORBIDDEN_IN_ISS = ('"', "\n", "\r", "\t")
 _VERSION_QUAD_RE = re.compile(r"\d+(?:\.\d+)*")
 
@@ -162,6 +191,7 @@ def render_iss(
             main_exe=main_exe,
             shortcuts=list(shortcuts),
             path_task=path_task and not config.add_to_path,
+            path_task_messages=_PATH_TASK_MESSAGES,
         )
     except jinja2.TemplateError as exc:
         raise InstallerRenderError(f"failed to render .iss template: {exc}") from exc
@@ -195,6 +225,8 @@ def _validate_escaped_fields(
         fields["license_file"] = str(config.license_file)
     if icon:
         fields["icon"] = icon
+    if config.path_task_description:
+        fields["path_task_description"] = config.path_task_description
     if config.sign_tool_name:
         fields["sign_tool_name"] = config.sign_tool_name
 
