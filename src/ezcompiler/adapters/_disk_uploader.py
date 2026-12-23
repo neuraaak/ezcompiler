@@ -22,6 +22,7 @@ from __future__ import annotations
 # Standard library imports
 import contextlib
 import shutil
+import stat
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +30,24 @@ from typing import Any
 from ..shared.exceptions import UploadError
 from ..utils import FileUtils, UploaderUtils
 from .base_uploader import BaseUploader
+
+# ///////////////////////////////////////////////////////////////
+# FUNCTIONS
+# ///////////////////////////////////////////////////////////////
+
+
+def _merge_order(relative: Path) -> tuple[bool, bool, Path]:
+    """Sort key copying TUF metadata last, and ``timestamp.json`` at the end.
+
+    A client may read the folder during the copy: metadata must not announce
+    an archive that is not there yet.
+    """
+    return (
+        relative.parts[0] == "metadata",
+        relative.name == "timestamp.json",
+        relative,
+    )
+
 
 # ///////////////////////////////////////////////////////////////
 # CLASSES
@@ -46,6 +65,9 @@ class DiskUploader(BaseUploader):
         preserve_permissions (bool): Preserve file permissions (default: True)
         overwrite (bool): Allow overwriting existing files (default: True)
         create_backup (bool): Create backup before overwrite (default: False)
+        mode (str): How a directory reaches an existing destination.
+            "replace" deletes the destination first (default); "merge" copies
+            file by file and deletes nothing.
 
     Example:
         >>> config = {"preserve_permissions": True, "overwrite": True}
@@ -66,6 +88,7 @@ class DiskUploader(BaseUploader):
                 - preserve_permissions (bool): Preserve file permissions
                 - overwrite (bool): Allow overwriting existing files
                 - create_backup (bool): Create backup before overwrite
+                - mode (str): "replace" or "merge"
         """
         default_config = UploaderUtils.get_default_disk_config()
         UploaderUtils.reject_unknown_config_keys(
@@ -204,6 +227,7 @@ class DiskUploader(BaseUploader):
         Note:
             Uses copy2 to preserve metadata, then optionally preserves permissions.
         """
+        self._make_writable(dest_path)
         shutil.copy2(source_path, dest_path)
 
         # Preserve permissions if configured
@@ -220,8 +244,13 @@ class DiskUploader(BaseUploader):
             dest_path: Destination directory path
 
         Note:
-            Removes destination if it exists and overwrite is enabled.
+            In "replace" mode, removes the destination if it exists and
+            overwrite is enabled.
         """
+        if self._config["mode"] == "merge":
+            self._merge_directory(source_path, dest_path)
+            return
+
         if dest_path.exists() and self._config["overwrite"]:
             shutil.rmtree(dest_path)
 
@@ -233,6 +262,33 @@ class DiskUploader(BaseUploader):
                 shutil.copy2 if self._config["preserve_permissions"] else shutil.copy
             ),
         )
+
+    def _merge_directory(self, source_path: Path, dest_path: Path) -> None:
+        """
+        Copy a directory file by file into the destination.
+
+        Files the source does not hold are left alone, so a synchronised
+        folder never goes through an empty state.
+        """
+        copy = shutil.copy2 if self._config["preserve_permissions"] else shutil.copy
+        entries = [
+            path.relative_to(source_path)
+            for path in source_path.rglob("*", recurse_symlinks=True)
+        ]
+        for relative in sorted(entries, key=_merge_order):
+            source, target = source_path / relative, dest_path / relative
+            if source.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            self._make_writable(target)
+            copy(source, target)
+
+    @staticmethod
+    def _make_writable(path: Path) -> None:
+        """Clear the read-only attribute that sync clients set on some files."""
+        if path.is_file() and not path.stat().st_mode & stat.S_IWRITE:
+            path.chmod(path.stat().st_mode | stat.S_IWRITE)
 
     def _create_backup(self, file_path: Path) -> None:
         """
@@ -269,3 +325,9 @@ class DiskUploader(BaseUploader):
 
             if not isinstance(self._config[key], bool):
                 raise UploadError(f"Configuration key '{key}' must be a boolean")
+
+        if self._config.get("mode") not in ("merge", "replace"):
+            raise UploadError(
+                "Configuration key 'mode' must be 'merge' or 'replace' "
+                f"(got {self._config.get('mode')!r})"
+            )

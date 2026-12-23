@@ -444,6 +444,7 @@ class TestUploaderUtilsDefaults:
             "preserve_permissions": True,
             "overwrite": True,
             "create_backup": False,
+            "mode": "replace",
         }
 
     def test_should_return_default_server_config(self) -> None:

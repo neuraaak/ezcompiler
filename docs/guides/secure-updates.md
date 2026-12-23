@@ -131,6 +131,18 @@ The two commands perform **two independent transfers**, mirrored by the client's
 the default keystore `<tuf_repo_dir>/keystore/` when `tuf_keys_dir` is unset —
 never leaves the machine.
 
+For `disk`, files are copied one by one over the existing folder: nothing is
+deleted, read-only files are overwritten, and `metadata/` is copied after the
+archives it announces. This suits a folder synchronised by OneDrive or
+SharePoint. Installers of earlier versions therefore stay in `release/`, as they
+do on `server` and `r2`. To delete each destination folder before the copy, as
+ezcompiler 5.3 and older did:
+
+```toml
+[tool.ezcompiler.upload]
+disk_upload_mode = "replace"   # default: "merge"
+```
+
 For `r2`, each tree is uploaded straight to its bucket prefix (no `/update/`
 or `/release/` subdir). The `/update/` suffix is what the
 generated client polls — keep `repo_public_url` pointing at the same root

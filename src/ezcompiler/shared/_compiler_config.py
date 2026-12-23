@@ -23,7 +23,7 @@ import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 # Local imports
 from ._constants import TUF_PUBLIC_DIRS
@@ -65,6 +65,7 @@ SECTION_SCHEMA: dict[str, frozenset[str]] = {
             "repo_endpoint",
             "release_endpoint",
             "repo_public_url",
+            "disk_upload_mode",
         }
     ),
     "advanced": frozenset({"debug"}),
@@ -170,6 +171,9 @@ class CompilerConfig:
             github, or gitlab
         repo_endpoint: Endpoint for TUF repo upload (path, URL, or "bucket/prefix")
         release_endpoint: Release endpoint (path, URL, bucket/prefix, or owner/repo)
+        disk_upload_mode: How publishing to a folder treats what is already
+            there - "merge" copies file by file and deletes nothing,
+            "replace" deletes the folder first (default: "merge")
         optimize: Optimize code (default: True)
         strip: Strip debug info (default: False)
         debug: Enable debug mode (default: False)
@@ -239,6 +243,7 @@ class CompilerConfig:
     repo_endpoint: str = ""
     release_endpoint: str = ""
     repo_public_url: str = ""
+    disk_upload_mode: Literal["merge", "replace"] = "merge"
 
     # ////////////////////////////////////////////////
     # ADVANCED OPTIONS
@@ -607,6 +612,12 @@ class CompilerConfig:
                 f"Must be one of {valid_release}"
             )
 
+        if self.disk_upload_mode not in ("merge", "replace"):
+            raise ConfigurationError(
+                f"Invalid disk_upload_mode: {self.disk_upload_mode}. "
+                "Must be one of ['merge', 'replace']"
+            )
+
         if self.repo_destination != "disk" and not self.repo_endpoint:
             raise ConfigurationError(
                 f"repo_endpoint is required when repo_destination='{self.repo_destination}'. "
@@ -852,6 +863,7 @@ class CompilerConfig:
                 "repo_endpoint": self.repo_endpoint,
                 "release_endpoint": self.release_endpoint,
                 "repo_public_url": self.repo_public_url,
+                "disk_upload_mode": self.disk_upload_mode,
             },
             "advanced": {
                 "debug": self.debug,

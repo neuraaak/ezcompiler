@@ -689,6 +689,11 @@ class EzCompiler:
             publish=publish,
             upload_type=self._config.repo_destination if publish else None,
             destination=self._config.repo_endpoint if publish else None,
+            upload_config=(
+                {"mode": self._config.disk_upload_mode}
+                if publish and self._config.repo_destination == "disk"
+                else None
+            ),
             releaser_config={
                 "keys_dir": keys_dir,
                 "expiration_days": self._config.tuf_expiration_days,
