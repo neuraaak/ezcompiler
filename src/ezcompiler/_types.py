@@ -232,6 +232,14 @@ class ReleaserPort(Protocol):
         """
         ...
 
+    def migrate_config(self, keys_dir: Path) -> Path | None:
+        """Convert the repository config written by an older backend, once.
+
+        Returns the backup of the original file, None if nothing to convert.
+        Raises ReleaseError on failure.
+        """
+        ...
+
     def get_releaser_name(self) -> str:
         """Human-readable releaser name."""
         ...

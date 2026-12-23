@@ -38,6 +38,9 @@ class _Conforming:
     def migrate_keys(self, source_dir: Path, target_dir: Path) -> list[Path]:
         return []
 
+    def migrate_config(self, keys_dir: Path) -> Path | None:
+        return None
+
     def get_releaser_name(self) -> str:
         return "fake"
 

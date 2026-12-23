@@ -175,6 +175,110 @@ def test_should_convert_tufup_keys_to_the_eztuf_format(tmp_path: Path) -> None:
     assert "keyid" in json.loads((target / "root.pub").read_text(encoding="utf-8"))
 
 
+# ///////////////////////////////////////////////////////////////
+# REPOSITORY CONFIG MIGRATION
+# ///////////////////////////////////////////////////////////////
+
+
+@pytest.fixture
+def tufup_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A .tufup-repo-config as tufup 0.10 wrote it, in the current directory."""
+    pytest.importorskip("eztuf")
+    monkeypatch.chdir(tmp_path)
+    roles = ("root", "targets", "snapshot", "timestamp")
+    config = {
+        "app_name": "App",
+        "app_version_attr": None,
+        "binary_diff": None,
+        "encrypted_keys": [],
+        "expiration_days": dict.fromkeys(roles, 365),
+        "key_map": {role: [role] for role in roles},
+        "keys_dir": ".tufup/keystore",
+        "repo_dir": "repo",
+        "thresholds": dict.fromkeys(roles, 1),
+    }
+    path = tmp_path / ".tufup-repo-config"
+    path.write_text(json.dumps(config, sort_keys=True, indent=4), encoding="utf-8")
+    return path
+
+
+def test_migrate_config_should_convert_the_tufup_settings(tufup_config: Path) -> None:
+    from eztuf.repo import Repository  # noqa: PLC0415
+
+    original = tufup_config.read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="binary_diff"):
+        Repository.load_config()
+
+    backup = EztufReleaser().migrate_config(Path(".tufup/keystore-v5"))
+
+    expected = json.loads(original)
+    del expected["binary_diff"]
+    expected["keys_dir"] = ".tufup/keystore-v5"
+    assert Repository.load_config() == expected
+    assert backup is not None
+    assert backup.name == ".tufup-repo-config.bak"
+    assert backup.read_text(encoding="utf-8") == original
+
+
+def test_migrate_config_should_let_the_first_release_succeed(
+    tufup_config: Path, make_tuf_tree, tmp_path: Path
+) -> None:
+    """Without the conversion, eztuf fails after it signed the new metadata."""
+    legacy = tufup_config.read_text(encoding="utf-8")
+    repo_dir, keys_dir = make_tuf_tree(["1.0.0"])
+    tufup_config.write_text(legacy, encoding="utf-8")
+    bundle = tmp_path / "next-bundle"
+    bundle.mkdir()
+    (bundle / "app.exe").write_bytes(b"2" * 1000)
+
+    EztufReleaser().migrate_config(keys_dir)
+    EztufReleaser({"keys_dir": keys_dir}).release(bundle, "App", "2.0.0", repo_dir)
+
+    assert "App-2.0.0.tar.gz" in _signed_targets(repo_dir)["targets"]
+
+
+def test_migrate_config_should_run_once(tufup_config: Path) -> None:
+    keys_dir = Path(".tufup/keystore-v5")
+    EztufReleaser().migrate_config(keys_dir)
+    converted = tufup_config.read_text(encoding="utf-8")
+
+    assert EztufReleaser().migrate_config(keys_dir) is None
+    assert tufup_config.read_text(encoding="utf-8") == converted
+
+
+def test_migrate_config_should_skip_a_missing_file(tmp_path: Path, monkeypatch) -> None:
+    pytest.importorskip("eztuf")
+    monkeypatch.chdir(tmp_path)
+
+    assert EztufReleaser().migrate_config(tmp_path / "keys") is None
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("content", ["{not json", "[]", '{"app_name": ""}'])
+def test_migrate_config_should_leave_an_invalid_file_untouched(
+    tufup_config: Path, content: str
+) -> None:
+    tufup_config.write_text(content, encoding="utf-8")
+
+    with pytest.raises(ReleaseError, match="Cannot convert"):
+        EztufReleaser().migrate_config(Path("keys"))
+
+    assert tufup_config.read_text(encoding="utf-8") == content
+    assert not tufup_config.with_name(".tufup-repo-config.bak").exists()
+
+
+def test_migrate_config_should_never_overwrite_a_backup(tufup_config: Path) -> None:
+    backup = tufup_config.with_name(".tufup-repo-config.bak")
+    backup.write_text("first", encoding="utf-8")
+    original = tufup_config.read_text(encoding="utf-8")
+
+    with pytest.raises(ReleaseError, match="backup already exists"):
+        EztufReleaser().migrate_config(Path("keys"))
+
+    assert backup.read_text(encoding="utf-8") == "first"
+    assert tufup_config.read_text(encoding="utf-8") == original
+
+
 def test_sign_with_encrypted_targets_key(tmp_path: Path, monkeypatch) -> None:
     repo = pytest.importorskip("eztuf.repo")
     monkeypatch.chdir(tmp_path)

@@ -1836,6 +1836,9 @@ def tuf_migrate_keys(
     tuf_keys_dir at TARGET_DIR afterwards. Encrypted keys ask for their
     password.
 
+    The .tufup-repo-config file of the current directory is converted too,
+    as `ezcompiler tuf migrate-config` does.
+
     Examples:
 
         ezcompiler tuf migrate-keys .tuf_keys .tuf_keys_v5
@@ -1854,6 +1857,55 @@ def tuf_migrate_keys(
     printer.success(f"{len(converted)} key file(s) converted into {target_dir}")
     printer.tip(f"Set tuf_keys_dir to {target_dir} in your configuration.")
     logger.info("TUF keys migrated: %s -> %s", source_dir, target_dir)
+    try:
+        _migrate_repo_config(target_dir)
+    except ReleaseError as e:
+        printer.error(str(e))
+        printer.tip(
+            "The keys are converted. Fix the config file, then run "
+            f"`ezcompiler tuf migrate-config {target_dir}`."
+        )
+        logger.exception("%s", e)
+        sys.exit(1)
+
+
+def _migrate_repo_config(keys_dir: Path) -> None:
+    """Convert .tufup-repo-config for ``keys_dir`` and report what was done."""
+    printer = _get_printer()
+    backup = ReleaseService.migrate_config(keys_dir)
+    if backup is None:
+        printer.info("No .tufup-repo-config to convert in the current directory.")
+        return
+    printer.success(f".tufup-repo-config converted (original kept as {backup.name})")
+    _get_logger().info("TUF repository config migrated, backup: %s", backup)
+
+
+@tuf.command("migrate-config")
+def tuf_migrate_config(
+    keys_dir: Annotated[
+        Path,
+        typer.Argument(
+            exists=True, file_okay=False, help="Keystore converted by migrate-keys"
+        ),
+    ],
+) -> None:
+    """Convert .tufup-repo-config (ezcompiler 4.x) to the eztuf format.
+
+    `migrate-keys` already does it. Run this command from the project
+    directory when the keys were converted by ezcompiler 5.3 or older, which
+    left the file unchanged. The settings eztuf refuses are removed, keys_dir
+    points at KEYS_DIR and the original is kept as .tufup-repo-config.bak.
+
+    Examples:
+
+        ezcompiler tuf migrate-config .tuf_keys_v5
+    """
+    try:
+        _migrate_repo_config(keys_dir)
+    except ReleaseError as e:
+        _get_printer().error(str(e))
+        _get_logger().exception("%s", e)
+        sys.exit(1)
 
 
 @tuf.command("refresh")

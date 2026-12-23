@@ -419,6 +419,92 @@ def test_should_build_each_target_and_merge_the_bundle(project: Path) -> None:
     assert not (project / "dist" / ".ezcompiler-staging").exists()
 
 
+@pytest.fixture
+def stale_bundle(project: Path) -> Path:
+    """The output folder, with files an older build left there."""
+    bundle = project / "dist" / "MyApp"
+    (bundle / "_internal" / "dropped").mkdir(parents=True)
+    (bundle / "_internal" / "dropped" / "old.pyd").write_bytes(b"old")
+    (bundle / "old_data.json").write_text("{}", encoding="utf-8")
+    return bundle
+
+
+@pytest.mark.usefixtures("fake_compiler")
+def test_should_drop_files_of_a_previous_build(stale_bundle: Path) -> None:
+    CompilerService(_config()).compile(compiler="PyInstaller")
+
+    assert sorted(p.name for p in stale_bundle.rglob("*")) == [
+        "MyApp-cli.exe",
+        "MyApp.exe",
+        "_internal",
+        "python.dll",
+    ]
+
+
+@pytest.mark.usefixtures("fake_compiler")
+def test_should_keep_the_output_folder_when_reusing_a_build(
+    stale_bundle: Path,
+) -> None:
+    CompilerService(_config()).use_existing_build(compiler="PyInstaller")
+
+    assert (stale_bundle / "old_data.json").is_file()
+
+
+@pytest.mark.usefixtures("fake_compiler")
+def test_clearing_should_keep_the_tuf_tree_and_inputs(stale_bundle: Path) -> None:
+    """The TUF tree and its private keys default to <output_folder>/repo."""
+    kept = [
+        stale_bundle / "repo" / "keystore" / "root",
+        stale_bundle / "repo" / "metadata" / "root.json",
+        stale_bundle / "published" / "MyApp-1.1.0.zip",
+        stale_bundle / "assets" / "logo.png",
+    ]
+    for path in kept:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"keep")
+    (stale_bundle / "assets" / "old.png").write_bytes(b"old")
+    config = _config(
+        include_files={"files": ["dist/MyApp/assets/logo.png"], "folders": []},
+        upload={"release_endpoint": "dist/MyApp/published"},
+    )
+
+    CompilerService(config).compile(compiler="PyInstaller")
+
+    assert all(path.read_bytes() == b"keep" for path in kept)
+    assert not (stale_bundle / "assets" / "old.png").exists()
+    assert not (stale_bundle / "old_data.json").exists()
+
+
+@pytest.mark.usefixtures("fake_compiler")
+@pytest.mark.parametrize("output_folder", [".", "app"])
+def test_should_not_clear_a_folder_holding_the_project(
+    project: Path, output_folder: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    CompilerService(_config(output_folder=output_folder)).compile(
+        compiler="PyInstaller"
+    )
+
+    assert (project / "app" / "gui.py").is_file()
+    assert (project / "app" / "cli.py").is_file()
+    assert "it is not cleared" in caplog.text
+
+
+@pytest.mark.usefixtures("fake_compiler")
+def test_clearing_should_not_follow_links(stale_bundle: Path, project: Path) -> None:
+    outside = project / "shared"
+    outside.mkdir()
+    (outside / "data.txt").write_text("x", encoding="utf-8")
+    try:
+        (stale_bundle / "link").symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks are not available")
+
+    CompilerService(_config()).compile(compiler="PyInstaller")
+
+    assert not (stale_bundle / "link").exists()
+    assert (outside / "data.txt").is_file()
+
+
 def test_should_build_only_the_selected_targets(
     fake_compiler: type[_FakeCompiler],
 ) -> None:
@@ -532,6 +618,13 @@ def test_cx_freeze_should_build_every_target_in_one_run(
     assert captured_setup[0]["build_exe_options"]["build_exe"] == str(
         Path("dist/MyApp")
     )
+
+
+@pytest.mark.usefixtures("captured_setup")
+def test_cx_freeze_should_drop_files_of_a_previous_build(stale_bundle: Path) -> None:
+    CompilerService(_config()).compile(compiler="Cx_Freeze")
+
+    assert not (stale_bundle / "old_data.json").exists()
 
 
 def test_cx_freeze_should_merge_differing_module_lists(
@@ -710,7 +803,7 @@ def test_render_iss_should_add_shortcuts_and_the_path_task() -> None:
     assert 'Name: "{group}\\MyTray"; Filename: "{app}\\MyTray.exe"' in script
     assert 'Name: "addtopath"' in script
     assert "Tasks: addtopath" in script
-    assert "function NeedsAddPath" in script
+    assert "function EzNeedsAddPath" in script
 
 
 def test_render_iss_add_to_path_should_win_over_the_task() -> None:

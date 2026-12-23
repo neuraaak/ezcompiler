@@ -73,7 +73,7 @@ def test_should_build_setup_when_app_name_contains_accents_and_braces(
 def test_should_build_setup_when_add_to_path_emits_its_code_helper(
     tmp_path: Path,
 ) -> None:
-    """The NeedsAddPath guard is Pascal Script: only real ISCC compiles it."""
+    """The EzNeedsAddPath guard is Pascal Script: only real ISCC compiles it."""
     bundle = tmp_path / "bundle"
     bundle.mkdir()
     (bundle / "MyApp.exe").write_bytes(b"MZ" + b"\x00" * 128)
@@ -83,7 +83,16 @@ def test_should_build_setup_when_add_to_path_emits_its_code_helper(
             enabled=True,
             per_user=True,
             add_to_path=True,
-            extra_sections={"Code": ["procedure Unused; begin end;"]},
+            # A project handler for the event the PATH cleanup also uses.
+            extra_sections={
+                "Code": [
+                    "procedure RemoveFromPath(Param: string); begin end;",
+                    "procedure CurUninstallStepChanged("
+                    "CurUninstallStep: TUninstallStep);",
+                    "begin",
+                    "end;",
+                ]
+            },
         ),
     )
 

@@ -290,7 +290,7 @@ The command fails before the recap when no signed tree exists in the TUF reposit
 Publish the installer `setup.exe` (when `installer.enabled`) and the ZIP. The path depends on `release_destination`:
 
 - **`github`** — creates a GitHub Release through the [`gh` CLI](https://cli.github.com/), with the artifacts attached; the ZIP is attached under its versioned name, `<Project>-<version>.zip`. `release_endpoint` is the `owner/repo`; when empty, `gh` infers the repository from the current git remote, and the recap says so. `--destination` is rejected on this path. When `installer.enabled` is true, a missing `setup.exe` stops the command instead of publishing an incomplete release. Requires `gh` on the `PATH` and an authenticated session (`gh auth login`, or `GH_TOKEN` in the environment). No credential goes through the configuration or the command line. Every check (`gh` installed and authenticated, existing tag, artifacts, notes file) runs before the recap; the release is never overwritten — an existing tag stops the command.
-- **`disk`, `server`, `r2`** — copies the release directory to `<release_endpoint>/release/`, as `ezcompiler upload` did (the ZIP keeps its unversioned name, and whatever artifacts exist are copied), without a recap or confirmation prompt. `--tag`, `--title`, `--notes`, `--notes-file`, `--draft` and `--prerelease` do not apply there; the command warns when they are given. It fails when no artifact was built.
+- **`disk`, `server`, `r2`** — copies the release directory to `<release_endpoint>/release/`, as `ezcompiler upload` did; for `disk`, an empty `release_endpoint` means `release/` in the working directory (the ZIP keeps its unversioned name, and whatever artifacts exist are copied), without a recap or confirmation prompt. `--tag`, `--title`, `--notes`, `--notes-file`, `--draft` and `--prerelease` do not apply there; the command warns when they are given. It fails when no artifact was built.
 
 `gitlab` is not supported yet: selecting it fails with an explicit error.
 
@@ -425,6 +425,22 @@ ezcompiler tuf migrate-keys .tuf_keys .tuf_keys_v5
 | :----------- | :------- | :------------------------------------------ |
 | `SOURCE_DIR` | Yes      | Keystore written by ezcompiler 4.x (tufup)  |
 | `TARGET_DIR` | Yes      | New keystore, outside `SOURCE_DIR`          |
+
+Run it from the project directory: the `.tufup-repo-config` file found there is converted too, as `tuf migrate-config` does.
+
+---
+
+### `tuf migrate-config`
+
+Convert the `.tufup-repo-config` file of the current directory to the eztuf format: the settings only tufup knew (`binary_diff`) are removed and `keys_dir` points at the converted keystore. The result is validated before it is written, and the original is kept as `.tufup-repo-config.bak`. `tuf migrate-keys` already does this; use this command when the keys were converted by ezcompiler 5.3 or older.
+
+```bash
+ezcompiler tuf migrate-config .tuf_keys_v5
+```
+
+| Argument   | Required | Description                          |
+| :--------- | :------- | :----------------------------------- |
+| `KEYS_DIR` | Yes      | Keystore converted by `migrate-keys` |
 
 ---
 

@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path, PureWindowsPath
 
 import pytest
@@ -231,8 +232,8 @@ def test_add_to_path_guards_against_duplicate_entries() -> None:
     registry = next(
         line for line in rendered.splitlines() if line.startswith("Root: HKCU")
     )
-    assert "Check: NeedsAddPath(" in registry
-    assert "function NeedsAddPath(" in rendered
+    assert "Check: EzNeedsAddPath(" in registry
+    assert "function EzNeedsAddPath(" in rendered
 
 
 def test_add_to_path_removes_its_entry_on_uninstall() -> None:
@@ -243,7 +244,10 @@ def test_add_to_path_removes_its_entry_on_uninstall() -> None:
         line for line in rendered.splitlines() if line.startswith("Root: HKCU")
     )
     assert "uninsdeletevalue" not in registry
-    assert "procedure CurUninstallStepChanged(" in rendered
+    assert (
+        "<event('CurUninstallStepChanged')>\n"
+        "procedure EzRemoveFromPathOnUninstall(" in rendered
+    )
     assert "RegWriteExpandStringValue(" in rendered
 
 
@@ -258,8 +262,32 @@ def test_add_to_path_merges_its_code_helper_with_user_code() -> None:
         )
     )
     assert rendered.count("[Code]") == 1
-    assert "function NeedsAddPath(" in rendered
+    assert "function EzNeedsAddPath(" in rendered
     assert "procedure Foo; begin end;" in rendered
+
+
+def test_add_to_path_should_not_define_names_user_code_may_use() -> None:
+    """ISCC rejects a duplicate identifier: generated routines are prefixed and
+    hooked by an event attribute, so CurUninstallStepChanged stays free."""
+    user_code = [
+        "procedure RemoveFromPath(Param: string); begin end;",
+        "procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);",
+        "begin",
+        "end;",
+    ]
+    rendered = _render(
+        InstallerConfig(
+            enabled=True, add_to_path=True, extra_sections={"Code": user_code}
+        )
+    )
+    declared = re.findall(r"^(?:function|procedure) (\w+)", rendered, re.MULTILINE)
+    assert sorted(declared) == [
+        "CurUninstallStepChanged",
+        "EzNeedsAddPath",
+        "EzRemoveFromPath",
+        "EzRemoveFromPathOnUninstall",
+        "RemoveFromPath",
+    ]
 
 
 def test_add_to_path_omits_the_registry_section_when_off() -> None:

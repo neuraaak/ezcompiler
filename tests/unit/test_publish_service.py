@@ -139,6 +139,26 @@ def test_should_preserve_the_release_subdir_on_the_file_path(tmp_path) -> None:
     assert upload.call_args.args[2] == "disk"
 
 
+def test_should_publish_to_the_working_directory_without_an_endpoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With output_folder="dist", the assembled release/ folder already is the
+    default destination: publishing must not delete it."""
+    monkeypatch.chdir(tmp_path)
+    cfg = _make_config(tmp_path)
+    release_dir = _built_release_dir(tmp_path)
+    expected = sorted(p.name for p in release_dir.iterdir())
+
+    with patch(
+        "ezcompiler.services.publish_service.PipelineService.assemble_release_dir",
+        return_value=release_dir,
+    ):
+        PublishService.publish_release(cfg, [], tag="v1.0.0", title="T")
+
+    assert expected
+    assert sorted(p.name for p in release_dir.iterdir()) == expected
+
+
 def test_should_forward_every_publication_flag(tmp_path) -> None:
     cfg = _make_config(tmp_path, release_destination="github")
     asset = tmp_path / "a.zip"

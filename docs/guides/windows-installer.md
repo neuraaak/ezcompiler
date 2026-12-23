@@ -155,7 +155,7 @@ Effects describe generated scripts; file mode follows the rule above.
 | `desktop_icon`           | `True`        | Emit an optional, initially unchecked `desktopicon` task and its `[Icons]` entry; disabling it omits both.                                                                                                                                                                                                                                                                    |
 | `start_menu_group`       | `None`        | Set `DefaultGroupName`; default to the project name. A Start Menu shortcut is always emitted.                                                                                                                                                                                                                                                                                 |
 | `launch_after_install`   | `True`        | Emit the `[Run]` launch entry with `postinstall` and `skipifsilent`; disabling it omits that entry.                                                                                                                                                                                                                                                                           |
-| `add_to_path`            | `False`       | Append `{app}` to the user's `HKCU\Environment\Path` through `[Registry]`; uses `preservestringtype`. A generated `[Code]` block guards against duplicate entries on reinstall and removes the entry again at uninstall (never `uninsdeletevalue`, which would wipe the whole `Path`). Defining your own `CurUninstallStepChanged` in `extra_sections.Code` collides with it. |
+| `add_to_path`            | `False`       | Append `{app}` to the user's `HKCU\Environment\Path` through `[Registry]`; uses `preservestringtype`. A generated `[Code]` block guards against duplicate entries on reinstall and removes the entry again at uninstall (never `uninsdeletevalue`, which would wipe the whole `Path`). Its routines are prefixed with `Ez`, so `extra_sections.Code` can define its own `CurUninstallStepChanged`. |
 | `close_running_app`      | `True`        | Emit `CloseApplications=force` and `RestartApplications=yes` (an unattended upgrade closes the running app instead of prompting); `False` omits both directives rather than explicitly setting them to `no`.                                                                                                                                                                  |
 | `uninstall_delete`       | `[]`          | Emit each value verbatim as a `[UninstallDelete]` `Name` with `Type: filesandordirs`; use application-relative entries such as `{app}\cache`. Absolute paths and `..` segments are rejected.                                                                                                                                                                                  |
 | `license_file`           | `None`        | Emit `LicenseFile`; the supplied file must exist when enabled. A relative path is resolved against the working directory for an ephemeral build and kept verbatim in a generated script, which warns — ISCC itself resolves it against the `.iss` directory.                                                                                                                  |
@@ -201,6 +201,28 @@ Do not override directives owned by the typed configuration, such as `AppId`,
 Collisions with these managed names raise `ConfigurationError` even if that
 section would be omitted for the current options. Adopt a generated file when
 you need to edit those directives or sections.
+
+### Reserved names in `[Code]`
+
+When `add_to_path` is set or a target is a console application, the generated
+`[Code]` section defines `EzNeedsAddPath`, `EzRemoveFromPath` and
+`EzRemoveFromPathOnUninstall`. Do not reuse these names: ISCC refuses a
+duplicate identifier. Event functions stay free: the PATH cleanup is attached
+with an event attribute, and you can add more handlers the same way. The
+attribute goes on the line **before** the declaration; after it, ISCC reports
+`'BEGIN' expected`:
+
+```toml
+[tool.ezcompiler.installer.extra_sections]
+Code = [
+  "<event('CurUninstallStepChanged')>",
+  "procedure RemoveMyCache(CurUninstallStep: TUninstallStep);",
+  "begin",
+  "  if CurUninstallStep = usPostUninstall then",
+  "    DelTree(ExpandConstant('{localappdata}\\my-app\\cache'), True, True, True);",
+  "end;",
+]
+```
 
 ## Migration 4.0.0
 

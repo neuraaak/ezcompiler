@@ -45,7 +45,7 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MainExe}"; Tasks: desktop
 Filename: "{app}\{#MainExe}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
 [Registry]
-Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Flags: preservestringtype; Check: NeedsAddPath(ExpandConstant('{app}'))
+Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Flags: preservestringtype; Check: EzNeedsAddPath(ExpandConstant('{app}'))
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\cache"
@@ -53,7 +53,7 @@ Type: filesandordirs; Name: "{app}\cache"
 [Code]
 // Anti-duplicate guard for the [Registry] Path entry: without it every
 // reinstall re-appends the app directory and Environment\Path truncates.
-function NeedsAddPath(Param: string): Boolean;
+function EzNeedsAddPath(Param: string): Boolean;
 var
   OrigPath: string;
 begin
@@ -68,7 +68,7 @@ end;
 // Surgical removal of our own entry at uninstall. Never done with
 // uninsdeletevalue on the [Registry] entry: that flag deletes the whole
 // Path value, taking every other program's entry with it.
-procedure RemoveFromPath(Param: string);
+procedure EzRemoveFromPath(Param: string);
 var
   OrigPath: string;
   Position: Integer;
@@ -85,8 +85,11 @@ begin
   RegWriteExpandStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', OrigPath);
 end;
 
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+// Event attribute (Inno Setup 6): the project's own code can still
+// define its own CurUninstallStepChanged. It must precede the declaration.
+<event('CurUninstallStepChanged')>
+procedure EzRemoveFromPathOnUninstall(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
-    RemoveFromPath(ExpandConstant('{app}'));
+    EzRemoveFromPath(ExpandConstant('{app}'));
 end;

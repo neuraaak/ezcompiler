@@ -117,6 +117,15 @@ names the file and both targets. Zip archives rebuilt with the same members (suc
 as PyInstaller's `base_library.zip`) count as identical. After a failure, the
 staging folders are kept for inspection; after a success, they are removed.
 
+The build step empties `output_folder` before compiling, so a file left by a
+previous build cannot reach the zip, the installer or the release. Use a folder
+dedicated to the bundle: only the TUF repository and its keys, the disk
+publication folders, the installer output and the build's own input files are
+kept there. `--skip-build` leaves the
+folder untouched, and `--target` empties it too, so run a full build before
+reusing it. A folder that also holds the project (the working directory or a
+`main_file`) is never emptied; a warning is logged instead.
+
 ## 🔄 Installer and updates
 
 - The installer's main executable is the primary target. Each other windowed
