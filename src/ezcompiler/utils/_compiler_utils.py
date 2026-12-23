@@ -22,7 +22,7 @@ from __future__ import annotations
 import hashlib
 import shutil
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -314,6 +314,31 @@ class CompilerUtils:
     # ////////////////////////////////////////////////
     # MULTI-TARGET MERGE
     # ////////////////////////////////////////////////
+
+    @staticmethod
+    def clear_folder(folder: Path, keep: Collection[Path] = ()) -> None:
+        """
+        Delete the content of a folder, except the paths to keep.
+
+        Links are removed without following them.
+
+        Args:
+            folder: Folder to empty (nothing happens when it is missing)
+            keep: Resolved paths left in place, with everything below them
+        """
+        if not folder.is_dir():
+            return
+        for entry in folder.resolve().iterdir():
+            if entry in keep:
+                continue
+            if entry.is_junction():
+                entry.rmdir()
+            elif entry.is_symlink() or not entry.is_dir():
+                entry.unlink()
+            elif any(entry in kept.parents for kept in keep):
+                CompilerUtils.clear_folder(entry, keep)
+            else:
+                shutil.rmtree(entry)
 
     @staticmethod
     def merge_target_outputs(sources: Mapping[str, Path], destination: Path) -> int:

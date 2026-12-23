@@ -238,6 +238,9 @@ class CompilerService:
         a file two targets produce differently stops the merge. Staging folders are removed after a successful merge and kept
         after a failure, for inspection.
 
+        ``output_folder`` is emptied first, so that a file left by an older
+        build cannot reach the bundle.
+
         Args:
             compiler_choice: Resolved compiler name
             targets: Targets to build (None: all)
@@ -257,6 +260,7 @@ class CompilerService:
         if compiler_choice == "Cx_Freeze":
             return self._compile_cx_freeze_together(target_configs)
 
+        self._clear_output_folder()
         staging: dict[str, Path] = {}
         compiler_instance: CompilerPort | None = None
         for name, target_config in zip(names, target_configs, strict=True):
@@ -285,6 +289,48 @@ class CompilerService:
             compiler_name=compiler_choice,
             compiler_instance=compiler_instance,
         )
+
+    def _clear_output_folder(self) -> None:
+        """
+        Empty ``output_folder`` before a multi-target build.
+
+        The TUF tree and its signing keys (``<output_folder>/repo`` by
+        default), the disk publication folders, the installer output and the
+        build's own input files are kept when they lie inside. A folder that holds the project itself
+        is left alone, with a warning.
+        """
+        config = self._config
+        folder = Path(config.output_folder).resolve()
+        repo_dir = config.tuf_repo_dir or folder / "repo"
+        entry_points = [Path(t.main_file).resolve() for t in config.targets.values()]
+        inputs = [
+            *config.include_files.get("files", []),
+            *config.include_files.get("folders", []),
+            config.icon,
+            *(t.icon for t in config.targets.values()),
+            *(config.target_version_filename(name) for name in config.targets),
+            repo_dir,
+            config.tuf_keys_dir,
+            config.repo_endpoint if config.repo_destination == "disk" else None,
+            config.release_endpoint if config.release_destination == "disk" else None,
+            config.installer.output_dir,
+            config.installer.iss_path,
+            config.installer.license_file,
+        ]
+        keep = {Path(path).expanduser().resolve() for path in inputs if path}
+        holds_project = any(
+            path == folder or folder in path.parents
+            for path in (Path.cwd().resolve(), *entry_points)
+        )
+        if holds_project or folder in keep:
+            _logger.warning(
+                "%s also holds project files: it is not cleared, so files of a "
+                "previous build may stay in the bundle. Use a dedicated "
+                "output_folder.",
+                folder,
+            )
+            return
+        CompilerUtils.clear_folder(folder, keep)
 
     def _compile_cx_freeze_together(
         self, target_configs: list[CompilerConfig]
@@ -340,6 +386,7 @@ class CompilerService:
         compiler_instance = self._create_compiler("Cx_Freeze", bundle_config)
         if not isinstance(compiler_instance, CxFreezeCompiler):
             raise CompilationError("Cx_Freeze factory returned an unexpected compiler")
+        self._clear_output_folder()
         compiler_instance.compile_executables(target_configs)
         self._compiler_instance = compiler_instance
         return CompilationResult(
