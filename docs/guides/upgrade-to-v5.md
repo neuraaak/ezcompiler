@@ -41,6 +41,16 @@ still verifies, and installed clients keep trusting the repository. The
 original files are left untouched. Encrypted keys ask for their password and
 stay encrypted with it.
 
+Run the command from the project directory: it also converts the
+`.tufup-repo-config` file found there, which holds a setting eztuf refuses
+(`binary_diff`) and the path of the old keystore. The original is kept as
+`.tufup-repo-config.bak`.
+
+!!! note "Keys already converted with ezcompiler 5.3 or older"
+    These versions left `.tufup-repo-config` unchanged, and the next release
+    fails with `Unknown repository settings: ['binary_diff']`. Convert the file
+    alone with `ezcompiler tuf migrate-config .tuf_keys_v5`.
+
 Then point the configuration at the new directory:
 
 ```toml

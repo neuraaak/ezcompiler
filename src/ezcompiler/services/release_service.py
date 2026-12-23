@@ -165,6 +165,15 @@ class ReleaseService:
         return releaser.migrate_keys(source_dir=source_dir, target_dir=target_dir)
 
     @staticmethod
+    def migrate_config(keys_dir: Path, *, release_type: str = "eztuf") -> Path | None:
+        """Convert the repository config from the tufup format, once.
+
+        Returns the backup of the original, None when nothing had to change.
+        """
+        releaser: ReleaserPort = ReleaserFactory.create_releaser(release_type)
+        return releaser.migrate_config(keys_dir=keys_dir)
+
+    @staticmethod
     def refresh_expiration(
         app_name: str,
         repo_dir: Path,

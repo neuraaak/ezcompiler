@@ -65,7 +65,7 @@ Five structural contracts that decouple services from concrete adapters:
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CompilerPort`  | `compile()`, `get_compiler_name()`, `zip_needed`, `config`                                                                                                     |
 | `UploaderPort`  | `upload(source_path, destination)`, `get_uploader_name()`                                                                                                      |
-| `ReleaserPort`  | `release(bundle_dir, app_name, version, repo_dir, *, patch, required)`, `init_keys(...)`, `remove_latest(app_name, repo_dir, keys_dir)`, `migrate_keys(source_dir, target_dir)`, `get_releaser_name()` |
+| `ReleaserPort`  | `release(bundle_dir, app_name, version, repo_dir, *, patch, required)`, `init_keys(...)`, `remove_latest(app_name, repo_dir, keys_dir)`, `migrate_keys(source_dir, target_dir)`, `migrate_config(keys_dir)`, `get_releaser_name()` |
 | `InstallerPort` | `build(bundle_dir, app_name, version, output_dir, *, company_name, icon, main_file)`, `get_installer_name()`                                                   |
 | `PublisherPort` | `exists(tag)`, `publish(assets, *, tag, title, notes, prerelease, draft)`, `get_publisher_name()`                                                              |
 
@@ -77,7 +77,7 @@ helpers `read_tree_version` / `same_version`. `ReleaseService` calls
 `TufService.ensure_releasable()` before any release: a version not strictly
 above every withdrawn version raises `ReleaseError`, from the CLI and the Python
 API alike. The `ezcompiler tuf` group (`init`, `refresh`, `status`, `migrate-keys`,
-`remove-latest`) only prints and confirms; `release init` / `release refresh`
+`migrate-config`, `remove-latest`) only prints and confirms; `release init` / `release refresh`
 remain as hidden deprecated aliases.
 
 Concrete implementations live in `adapters/` with a `_` prefix (`_cx_freeze_compiler.py`, `_disk_uploader.py`, `_eztuf_releaser.py`, `_innosetup_installer.py`). Always go through the factories — never instantiate adapters directly.

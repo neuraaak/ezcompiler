@@ -101,6 +101,14 @@ class BaseReleaser(ABC):
         """
         return []
 
+    def migrate_config(self, keys_dir: Path) -> Path | None:  # noqa: ARG002
+        """Convert the repository config from an older format, once.
+
+        A backend without a legacy config has nothing to convert: it returns
+        None. Raises ReleaseError on failure.
+        """
+        return None
+
     # ////////////////////////////////////////////////
     # VALIDATION METHODS
     # ////////////////////////////////////////////////

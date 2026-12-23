@@ -426,6 +426,22 @@ ezcompiler tuf migrate-keys .tuf_keys .tuf_keys_v5
 | `SOURCE_DIR` | Yes      | Keystore written by ezcompiler 4.x (tufup)  |
 | `TARGET_DIR` | Yes      | New keystore, outside `SOURCE_DIR`          |
 
+Run it from the project directory: the `.tufup-repo-config` file found there is converted too, as `tuf migrate-config` does.
+
+---
+
+### `tuf migrate-config`
+
+Convert the `.tufup-repo-config` file of the current directory to the eztuf format: the settings only tufup knew (`binary_diff`) are removed and `keys_dir` points at the converted keystore. The result is validated before it is written, and the original is kept as `.tufup-repo-config.bak`. `tuf migrate-keys` already does this; use this command when the keys were converted by ezcompiler 5.3 or older.
+
+```bash
+ezcompiler tuf migrate-config .tuf_keys_v5
+```
+
+| Argument   | Required | Description                          |
+| :--------- | :------- | :----------------------------------- |
+| `KEYS_DIR` | Yes      | Keystore converted by `migrate-keys` |
+
 ---
 
 ### `updater generate`

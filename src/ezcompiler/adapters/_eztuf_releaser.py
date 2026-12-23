@@ -14,7 +14,8 @@ uploaders by ``ReleaseService``.
 
 Targets eztuf 1.x (the tufup fork ported to python-tuf 7). eztuf keeps
 tufup's on-disk layout, so repositories built by ezcompiler 4.x stay valid;
-only their key files need a one-time ``ezcompiler tuf migrate-keys``.
+only their key files and ``.tufup-repo-config`` need a one-time
+``ezcompiler tuf migrate-keys``.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from __future__ import annotations
 import getpass
 import importlib
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +40,9 @@ from .base_releaser import BaseReleaser
 # Root metadata, relative to the repository directory: its presence marks a
 # fully initialized TUF tree.
 _ROOT_METADATA = Path("metadata") / "root.json"
+
+# Settings tufup wrote in the repository config and eztuf refuses.
+_TUFUP_ONLY_SETTINGS = ("binary_diff",)
 
 _EZTUF_MISSING = "eztuf is not installed; install ezcompiler[eztuf]"
 _TUF_INIT_HINT = "Run `ezcompiler tuf init` first."
@@ -364,6 +369,61 @@ class EztufReleaser(BaseReleaser):
             )
         except (OSError, ValueError) as exc:
             raise SigningKeyError(f"Key migration failed: {exc}") from exc
+
+    def migrate_config(self, keys_dir: Path) -> Path | None:
+        """Convert tufup's ``.tufup-repo-config`` to eztuf settings, once.
+
+        eztuf reads that file from the current directory and refuses the
+        settings only tufup knew. They are dropped and ``keys_dir`` points at
+        the converted keystore. The result is validated before anything is
+        written, and the original is kept as ``.tufup-repo-config.bak``.
+
+        Args:
+            keys_dir: Directory holding the converted key files.
+
+        Returns:
+            Path | None: The backup, or None when there is no config file or
+                it already fits.
+
+        Raises:
+            ReleaseError: If the file cannot be read, converted or written, or
+                a backup already exists.
+        """
+        eztuf_repo = _import_eztuf_repo()
+        path = Path(eztuf_repo.Repository.get_config_file_path())
+        if not path.is_file():
+            return None
+
+        # Same spelling as eztuf's save_config(): POSIX, relative to the
+        # current directory when possible.
+        keys_path = keys_dir.resolve()
+        cwd = Path.cwd().resolve()
+        if keys_path.is_relative_to(cwd):
+            keys_path = keys_path.relative_to(cwd)
+
+        backup = path.with_name(f"{path.name}.bak")
+        try:
+            original = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(original, dict):
+                raise ValueError("expected a JSON object")
+            converted = {
+                key: value
+                for key, value in original.items()
+                if key not in _TUFUP_ONLY_SETTINGS
+            }
+            converted["keys_dir"] = keys_path.as_posix()
+            if converted == original:
+                return None
+            _import_eztuf_module("eztuf.repo._config").validate_config(converted)
+            if backup.exists():
+                raise FileExistsError(f"backup already exists: {backup}")
+            shutil.copy2(path, backup)
+            path.write_text(
+                json.dumps(converted, sort_keys=True, indent=4), encoding="utf-8"
+            )
+        except (OSError, ValueError) as exc:
+            raise ReleaseError(f"Cannot convert {path}: {exc}") from exc
+        return backup
 
     # ////////////////////////////////////////////////
     # PRIVATE HELPERS

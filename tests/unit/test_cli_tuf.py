@@ -310,16 +310,60 @@ def test_migrate_keys_should_report_the_converted_files(tmp_path: Path) -> None:
     source = tmp_path / "old"
     source.mkdir()
     target = tmp_path / "new"
-    with patch(
-        f"{_CLI}.ReleaseService.migrate_keys",
-        return_value=[target / "root", target / "root.pub"],
-    ) as migrate:
+    with (
+        patch(
+            f"{_CLI}.ReleaseService.migrate_keys",
+            return_value=[target / "root", target / "root.pub"],
+        ) as migrate,
+        patch(
+            f"{_CLI}.ReleaseService.migrate_config",
+            return_value=tmp_path / ".tufup-repo-config.bak",
+        ) as migrate_config,
+    ):
         result = CliRunner().invoke(
             main, ["tuf", "migrate-keys", str(source), str(target)]
         )
     assert result.exit_code == 0, result.output
     migrate.assert_called_once_with(source, target)
+    migrate_config.assert_called_once_with(target)
     assert "2 key file(s) converted" in result.output
+    assert ".tufup-repo-config converted" in result.output
+
+
+def test_migrate_keys_should_name_the_retry_when_the_config_fails(
+    tmp_path: Path,
+) -> None:
+    """The keys are already written: running migrate-keys again is refused."""
+    with (
+        patch(f"{_CLI}.ReleaseService.migrate_keys", return_value=[tmp_path / "root"]),
+        patch(
+            f"{_CLI}.ReleaseService.migrate_config",
+            side_effect=ReleaseError("backup already exists"),
+        ),
+    ):
+        result = CliRunner().invoke(
+            main, ["tuf", "migrate-keys", str(tmp_path), str(tmp_path / "new")]
+        )
+    assert result.exit_code == 1
+    assert "migrate-config" in result.output
+
+
+def test_migrate_config_should_report_when_nothing_needs_converting(
+    tmp_path: Path,
+) -> None:
+    with patch(f"{_CLI}.ReleaseService.migrate_config", return_value=None) as migrate:
+        result = CliRunner().invoke(main, ["tuf", "migrate-config", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    migrate.assert_called_once_with(tmp_path)
+    assert "No .tufup-repo-config to convert" in result.output
+
+
+def test_migrate_config_should_exit_1_on_failure(tmp_path: Path) -> None:
+    with patch(
+        f"{_CLI}.ReleaseService.migrate_config", side_effect=ReleaseError("broken")
+    ):
+        result = CliRunner().invoke(main, ["tuf", "migrate-config", str(tmp_path)])
+    assert result.exit_code == 1
 
 
 def test_migrate_keys_should_warn_when_nothing_was_converted(tmp_path: Path) -> None:
