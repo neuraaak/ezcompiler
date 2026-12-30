@@ -94,7 +94,7 @@ jobs:
       - run: uv run --frozen --no-build poe security
 
   test:
-    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    name: Tests (Python ${{ matrix.python }}, ${{ matrix.os }})
     needs: [quality, type-check]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -108,7 +108,7 @@ jobs:
         # reference matrix for coverage and checks that the portable layers
         # (config, ZIP, uploads, TUF) do not depend on Windows by accident.
         # It is not a supported platform: the classifiers stay Windows-only.
-        os: [ubuntu-24.04, windows-latest]
+        os: [ubuntu-24.04, windows-2025]
         python: ["3.13", "3.14", "3.15"]
     env:
       # Without the extras, the TUF/R2 tests would be skipped silently:
@@ -135,3 +135,30 @@ jobs:
             coverage.xml
             htmlcov/
           retention-days: 7
+
+  # Single required check for the branch rules: it gathers every blocking job,
+  # so the matrix can change without touching the GitHub settings. Security and
+  # macOS (06) stay out of it. `always()` is needed: a skipped required check
+  # would count as passed.
+  result:
+    name: CI result
+    if: always()
+    needs: [quality, type-check, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require all blocking checks to succeed
+        env:
+          CHECK_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+
+          results = json.loads(os.environ["CHECK_RESULTS"])
+          failed = [name for name, check in results.items() if check["result"] != "success"]
+          if failed:
+              raise SystemExit("Blocking checks did not succeed: " + ", ".join(failed))
+          print("All blocking checks passed")
+          PY

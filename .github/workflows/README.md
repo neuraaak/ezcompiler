@@ -9,7 +9,12 @@ workflow, not a reusable workflow: it is the only OIDC upload implementation.
 02-tag-sync      <- CI -> tag decision -> dispatch 03 (separate run)
 03-publish       <- validate/build -> optional upload -> call 04
 04-docs          <- versioned / unreleased / preview docs
+06-macos         <- macOS tests on PRs, informative, outside the release chain
 ```
+
+**CI result** (in `01`) is the only status check to require in the branch
+rules. It fails if a blocking job fails, is cancelled or is skipped. `Security
+scan` and the macOS tests are deliberately left out of it.
 
 ## Modes
 
