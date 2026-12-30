@@ -1000,6 +1000,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#from-an-earlier-5x-to-54" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        🔄 From an earlier 5.x to 5.4
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#result" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1613,6 +1624,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#from-an-earlier-5x-to-54" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        🔄 From an earlier 5.x to 5.4
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#result" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1720,6 +1742,7 @@ instead of tufup. eztuf is the tufup fork ported to python-tuf 7: it keeps
 tufup's on-disk layout, so your TUF repository and the applications already
 installed keep working. Two things change on your side: the extra to install
 and the format of the signing keys.</p>
+<p>Already on 5.x? Go to <a data-preview="" href="#from-an-earlier-5x-to-54">From an earlier 5.x to 5.4</a>.</p>
 <hr />
 <h2 id="prerequisites">🔧 Prerequisites<a class="headerlink" href="#prerequisites" title="Anchor link to this section">&para;</a></h2>
 <ul>
@@ -1799,6 +1822,57 @@ receiving updates signed by ezcompiler 5.</p>
 <p>The 4.x spellings still work in 5.x and emit a <code>DeprecationWarning</code> where a
 warning is possible; they are removed in 6.0.</p>
 <hr />
+<h2 id="from-an-earlier-5x-to-54">🔄 From an earlier 5.x to 5.4<a class="headerlink" href="#from-an-earlier-5x-to-54" title="Anchor link to this section">&para;</a></h2>
+<p>5.4 needs no migration, but four defaults change:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">What</th>
+<th style="text-align: left;">Before 5.4</th>
+<th style="text-align: left;">From 5.4</th>
+<th style="text-align: left;">To keep the old behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Publishing to a folder</td>
+<td style="text-align: left;">The destination folder is deleted first</td>
+<td style="text-align: left;">Files are merged into it; older installers stay</td>
+<td style="text-align: left;"><code>disk_upload_mode = "replace"</code> in <code>upload</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">TUF metadata lifetime</td>
+<td style="text-align: left;">1 day (<code>timestamp</code>) to 7 days, 1 year for <code>root</code></td>
+<td style="text-align: left;">365 days for every role</td>
+<td style="text-align: left;">Set <code>tuf_expiration_days</code> in <code>release</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>publish update</code></td>
+<td style="text-align: left;">Warns when the config version is not in the tree</td>
+<td style="text-align: left;">Stops, even with <code>--yes</code></td>
+<td style="text-align: left;"><code>--allow-stale</code>, or <code>allow_stale=True</code> in Python</td>
+</tr>
+<tr>
+<td style="text-align: left;">Installer architecture</td>
+<td style="text-align: left;"><code>x64</code></td>
+<td style="text-align: left;"><code>x64compatible</code>: also installs on Windows 11 on Arm, and needs Inno Setup 6.3 or later</td>
+<td style="text-align: left;"><code>architecture = "x64"</code> in <code>installer</code></td>
+</tr>
+</tbody>
+</table>
+<p>Also check these points:</p>
+<ul>
+<li><code>%VAR%</code>, <code>$VAR</code> and <code>${VAR}</code> in a disk destination are now replaced by the
+  environment variable. If a folder name really contains such a text, write
+  <code>%%</code> or <code>$$</code>.</li>
+<li>The new metadata lifetime applies at the next release. To apply it now, run
+  <code>ezcompiler tuf refresh</code>, then <code>ezcompiler publish update</code>.</li>
+<li>An installer script adopted through <code>iss_path</code> is not modified. Regenerate it
+  with <code>ezcompiler generate iss</code>, then carry over your own changes, to get the
+  new architecture, the translated PATH task and the uninstall icon.</li>
+<li>To use <code>tuf_update_url_env</code>, regenerate the updater and rebuild the app.
+  Applications already installed keep their update URL.</li>
+</ul>
 <h2 id="result">✅ Result<a class="headerlink" href="#result" title="Anchor link to this section">&para;</a></h2>
 <p>The next <code>ezcompiler compile</code> signs the release with eztuf, in the same tree
 as before. Optionally, enable the native GUI installer with

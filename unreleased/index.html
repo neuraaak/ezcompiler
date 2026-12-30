@@ -1805,15 +1805,17 @@
 <ol>
 <li>Supported backends: <code>"PyInstaller"</code>, <code>"Cx_Freeze"</code>, <code>"Nuitka"</code>.</li>
 </ol>
-<p>Publication is a separate CLI step, never done by the Python API:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># Publication is a separate CLI step: it reads your ezcompiler.yaml / pyproject.toml</span>
+<p>Publication is a separate, deliberate step:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># Reads your ezcompiler.yaml / pyproject.toml</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>release<span class="w"> </span>--release-destination<span class="w"> </span>disk<span class="w"> </span>--destination<span class="w"> </span>./releases
 </span></code></pre></div>
 <h2 id="key-features">✨ Key features<a class="headerlink" href="#key-features" title="Anchor link to this section">&para;</a></h2>
 <ul>
 <li>Multi-backend compilation: Cx_Freeze, PyInstaller, and Nuitka.</li>
 <li>ZIP packaging with configurable compression.</li>
-<li>Publication to disk, HTTP servers, R2 or GitHub Releases with <code>ezcompiler publish</code>.</li>
+<li>Windows installer built with Inno Setup.</li>
+<li>Signed automatic updates (TUF) with a generated client.</li>
+<li>Publication to disk or a shared folder, HTTP servers, R2 or GitHub Releases with <code>ezcompiler publish</code>.</li>
 <li>Template-based generation for config, build, and version files.</li>
 <li>Complete Python 3.13+ type hints throughout the public API.</li>
 </ul>

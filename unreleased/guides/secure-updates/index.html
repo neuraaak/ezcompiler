@@ -2085,7 +2085,7 @@ see the <a data-preview="" href="../../cli/#publish-release">CLI reference</a>.<
 <p class="admonition-title">Deprecated</p>
 <p><code>compiler.upload()</code>, <code>ezcompiler upload</code> and
 <code>compiler.release(bundle_dir, publish=True)</code> are deprecated and will be removed
-in v5: use the <code>ezcompiler publish</code> commands. The calls still work but warn.</p>
+in a future major version: use the <code>ezcompiler publish</code> commands. The calls still work but warn.</p>
 </div>
 <hr />
 <h2 id="step-5-generate-client-updater-files">📝 Step 5 — Generate client updater files<a class="headerlink" href="#step-5-generate-client-updater-files" title="Anchor link to this section">&para;</a></h2>
@@ -2192,7 +2192,8 @@ the whole process to exit via <code>os._exit(0)</code>.</p>
 <p class="admonition-title">Disk-served repositories work client-side</p>
 <p>When <code>repo_destination="disk"</code>, the client reads updates over a <code>file://</code> URL
 via a built-in file fetcher — useful for offline, LAN, or test installs, with
-no HTTP server required. HTTP(S) via <code>repo_public_url</code> remains the norm for
+no HTTP server required. For a synchronised folder, see
+<a data-preview="" href="#shared-folder-with-a-different-path-on-each-machine">Shared folder with a different path on each machine</a>. HTTP(S) via <code>repo_public_url</code> remains the norm for
 production.</p>
 </div>
 <div class="admonition warning">

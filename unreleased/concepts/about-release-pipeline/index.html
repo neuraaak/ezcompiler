@@ -754,6 +754,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Publication layout">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#publishing-to-a-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Publishing to a folder
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1566,6 +1583,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Publication layout">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#publishing-to-a-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Publishing to a folder
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1698,7 +1732,8 @@
 </tr>
 </tbody>
 </table>
-<p>The confirmation lives in the CLI only. A Python method must never read stdin, so the Python publication paths (<code>EzCompiler.upload()</code>, <code>release(publish=True)</code>) cannot offer that guard: they are deprecated and will be removed in v5.</p>
+<p>The confirmation lives in the CLI only: a Python method must never read stdin. From Python, <code>publish_update()</code>, <code>preflight_release()</code> and <code>publish_release()</code> run the same checks without a prompt; calling them is the deliberate step. The older <code>EzCompiler.upload()</code> and <code>release(publish=True)</code> are deprecated and will be removed in a future major version.</p>
+<p>From the CLI or from Python, publishing an update tree that does not hold the version of the config is refused, because installed clients would see no update. <code>--allow-stale</code> (<code>allow_stale=True</code> in Python) publishes it anyway.</p>
 <hr />
 <h2 id="publication-layout">Publication layout<a class="headerlink" href="#publication-layout" title="Anchor link to this section">&para;</a></h2>
 <p>When <code>tuf_enabled=True</code>, the two publications target independent destinations:</p>
@@ -1707,6 +1742,9 @@
 </span></code></pre></div>
 <p>The ZIP archive is named <code>&lt;Project&gt;.zip</code>, without a version. When the pipeline builds it, it records the project, version and SHA-256 of the archive in <code>&lt;Project&gt;.zip.build.json</code>. <code>publish release</code> refuses a ZIP whose record is missing or names another version, or whose content changed since: an archive left over by an earlier build is never published under the current version. Rebuild, or delete the stale archive when the current build produces no ZIP (single-file compilation).</p>
 <p>The TUF tree (<code>repo_destination</code>/<code>repo_endpoint</code>) and the release directory (<code>release_destination</code>/<code>release_endpoint</code>) are decoupled so each can target a different backend (<code>disk</code>, <code>server</code>, or <code>r2</code> for the TUF tree). The release can also go to a <strong>GitHub Release</strong> (<code>release_destination = "github"</code>, <code>release_endpoint = "owner/repo"</code>), created through the <code>gh</code> CLI; the TUF tree never can, because it must be served over HTTP on stable paths. For <code>r2</code>, each tree is written straight to its bucket prefix, with no <code>update/</code> or <code>release/</code> sub-folder.</p>
+<hr />
+<h3 id="publishing-to-a-folder">Publishing to a folder<a class="headerlink" href="#publishing-to-a-folder" title="Anchor link to this section">&para;</a></h3>
+<p>A folder destination is often shared: other files live in it, and a client such as OneDrive may lock or synchronise it during the copy. Publishing therefore merges by default. Files are copied one by one, nothing is deleted, and <code>timestamp.json</code> is written last, so that a client never reads metadata that announces an archive not copied yet. The cost is that older installers accumulate; <code>release_keep</code> removes them. <code>disk_upload_mode = "replace"</code> restores the deletion of the folder before the copy.</p>
 <hr />
 <h2 id="client-side">Client side<a class="headerlink" href="#client-side" title="Anchor link to this section">&para;</a></h2>
 <p>The eztuf <em>client</em> — checking for updates, downloading, and applying them inside the end-user application — <strong>is</strong> covered by ezcompiler: use <code>generate_updater()</code> to scaffold the bootstrap files, then call <code>update.main()</code> at startup. See the <a data-preview="" href="../../guides/secure-updates/">Secure Updates with eztuf</a> guide. For advanced client behavior, refer to the <a href="https://neuraaak.github.io/eztuf/">eztuf documentation</a>.</p>

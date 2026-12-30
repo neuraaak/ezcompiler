@@ -2639,7 +2639,7 @@ required.</p>
 <h3 id="upload"><code>upload</code><a class="headerlink" href="#upload" title="Anchor link to this section">&para;</a></h3>
 <div class="admonition warning">
 <p class="admonition-title">Deprecated</p>
-<p><code>ezcompiler upload</code> is deprecated and will be removed in v5. Use <code>ezcompiler publish update</code> then <code>ezcompiler publish release</code>, which ask for confirmation before any irreversible publication (the TUF tree, and GitHub releases). <code>EzCompiler.upload()</code> is deprecated likewise.</p>
+<p><code>ezcompiler upload</code> is deprecated and will be removed in a future major version. Use <code>ezcompiler publish update</code> then <code>ezcompiler publish release</code>, which ask for confirmation before any irreversible publication (the TUF tree, and GitHub releases). <code>EzCompiler.upload()</code> is deprecated likewise.</p>
 </div>
 <p>A non-interactive shortcut: it runs <code>publish update --yes</code> when <code>tuf_enabled</code> is true, then <code>publish release --yes</code>, passing its options through. If the TUF tree fails to publish, the release is not attempted. It refuses a platform release destination (<code>github</code>, <code>gitlab</code>) and points to <code>publish release</code>, so a GitHub release is never created without a confirmation prompt.</p>
 <p>Two behaviours changed from the old implementation:</p>
@@ -2694,7 +2694,7 @@ required.</p>
 <hr />
 <h3 id="tuf-init"><code>tuf init</code><a class="headerlink" href="#tuf-init" title="Anchor link to this section">&para;</a></h3>
 <p>Initialize TUF signing keys and the repository skeleton. Run once per project, before the first <code>ezcompiler compile</code> with <code>tuf_enabled = true</code>. Safe to re-run: skips silently when keys already exist.</p>
-<p>Formerly <code>ezcompiler release init</code>, which still works as a hidden, deprecated alias until v5.</p>
+<p>Formerly <code>ezcompiler release init</code>, which still works as a hidden, deprecated alias.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>init
 </span></code></pre></div>
 <table>
@@ -2723,7 +2723,7 @@ required.</p>
 </table>
 <hr />
 <h3 id="tuf-refresh"><code>tuf refresh</code><a class="headerlink" href="#tuf-refresh" title="Anchor link to this section">&para;</a></h3>
-<p>Re-sign the short-lived TUF roles to extend their expiration without publishing a new version. Formerly <code>ezcompiler release refresh</code> (deprecated alias until v5).</p>
+<p>Re-sign the short-lived TUF roles to extend their expiration without publishing a new version. Formerly <code>ezcompiler release refresh</code> (hidden, deprecated alias).</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>ezcompiler<span class="w"> </span>tuf<span class="w"> </span>refresh<span class="w"> </span>--role<span class="w"> </span>timestamp<span class="w"> </span>--days<span class="w"> </span><span class="m">60</span>
 </span></code></pre></div>
 <table>

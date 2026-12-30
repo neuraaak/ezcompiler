@@ -870,6 +870,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#publication-and-update-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        📋 Publication and update options
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#result" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1569,6 +1580,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#publication-and-update-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        📋 Publication and update options
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#result" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1835,12 +1857,128 @@ replacement.</p>
 </span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>    <span class="n">installer</span><span class="o">=</span><span class="n">InstallerConfig</span><span class="p">(</span><span class="n">enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">per_user</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
 </span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="p">)</span>
 </span></code></pre></div>
-<p>Twenty more options cover shortcuts, languages, signing, <code>PATH</code> and extra
-script sections; see <a data-preview="" href="../windows-installer/">Windows installer</a> for the full
+<p>More options cover shortcuts, languages, signing, <code>PATH</code>, user data and
+extra script sections; see <a data-preview="" href="../windows-installer/">Windows installer</a> for the full
 table and the 4.0.0 migration.</p>
 </div>
 </div>
 </div>
+<h2 id="publication-and-update-options">📋 Publication and update options<a class="headerlink" href="#publication-and-update-options" title="Anchor link to this section">&para;</a></h2>
+<p><code>upload</code> section:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Key</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>repo_destination</code></td>
+<td style="text-align: left;"><code>"disk"</code></td>
+<td style="text-align: left;">Where the update tree is published: <code>disk</code>, <code>server</code> or <code>r2</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>repo_endpoint</code></td>
+<td style="text-align: left;"><code>""</code></td>
+<td style="text-align: left;">Path, URL or <code>bucket/prefix</code> for the update tree. Environment variables in a disk path are expanded when publishing</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>repo_public_url</code></td>
+<td style="text-align: left;"><code>""</code></td>
+<td style="text-align: left;">URL the app reads updates from. Required with <code>tuf_enabled</code> unless <code>repo_destination</code> is <code>disk</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>release_destination</code></td>
+<td style="text-align: left;"><code>"disk"</code></td>
+<td style="text-align: left;">Where the installer and the ZIP are published: <code>disk</code>, <code>server</code>, <code>r2</code> or <code>github</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>release_endpoint</code></td>
+<td style="text-align: left;"><code>""</code></td>
+<td style="text-align: left;">Path, URL, <code>bucket/prefix</code> or <code>owner/repo</code>. Same expansion as <code>repo_endpoint</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>disk_upload_mode</code></td>
+<td style="text-align: left;"><code>"merge"</code></td>
+<td style="text-align: left;"><code>merge</code> keeps what is already in a disk folder; <code>replace</code> deletes the folder first</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>release_latest_alias</code></td>
+<td style="text-align: left;"><code>false</code></td>
+<td style="text-align: left;">Also publish <code>&lt;project&gt;-latest-setup.exe</code> and <code>&lt;project&gt;-latest.zip</code>. Not for <code>github</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>release_keep</code></td>
+<td style="text-align: left;"><code>0</code></td>
+<td style="text-align: left;">Versions kept in a disk release folder; <code>0</code> keeps them all</td>
+</tr>
+</tbody>
+</table>
+<p><code>release</code> section:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Key</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>tuf_enabled</code></td>
+<td style="text-align: left;"><code>false</code></td>
+<td style="text-align: left;">Build a signed update tree</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_repo_dir</code></td>
+<td style="text-align: left;"><code>&lt;output_folder&gt;/repo</code></td>
+<td style="text-align: left;">Local update tree. Must be set to generate the updater</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_keys_dir</code></td>
+<td style="text-align: left;"><code>&lt;tuf_repo_dir&gt;/keystore</code></td>
+<td style="text-align: left;">Signing keys. Never commit or publish them</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_expiration_days</code></td>
+<td style="text-align: left;">365 for every role</td>
+<td style="text-align: left;">Lifetime in days of the metadata, by role</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_expiration_warn_days</code></td>
+<td style="text-align: left;"><code>30</code></td>
+<td style="text-align: left;">Warn when a role has fewer days left; <code>0</code> only reports expired roles</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_update_url_env</code></td>
+<td style="text-align: left;"><code>""</code></td>
+<td style="text-align: left;">Environment variable that holds the root of a shared update folder on each machine</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_update_url_path</code></td>
+<td style="text-align: left;"><code>""</code></td>
+<td style="text-align: left;">Path from that root to the update folder, without the final <code>update</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui</code></td>
+<td style="text-align: left;"><code>false</code></td>
+<td style="text-align: left;">Install updates through the graphical installer</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui_theme</code></td>
+<td style="text-align: left;"><code>"system"</code></td>
+<td style="text-align: left;"><code>light</code>, <code>dark</code> or <code>system</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui_accent</code></td>
+<td style="text-align: left;"><code>"#6C63FF"</code></td>
+<td style="text-align: left;">Accent colour, as <code>#RRGGBB</code></td>
+</tr>
+</tbody>
+</table>
+<p><a data-preview="" href="../secure-updates/">Secure updates</a> explains when to use them.</p>
 <h2 id="result">✅ Result<a class="headerlink" href="#result" title="Anchor link to this section">&para;</a></h2>
 <p>Your project compiles to the <code>output_folder</code> using the configured backend.
 Explicit <code>packages</code>, <code>excludes</code>, and <code>compiler_options</code> give you full control

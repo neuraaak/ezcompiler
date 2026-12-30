@@ -1939,8 +1939,8 @@ configuration, <code>compile</code> builds the executable and its ZIP archive.</
 After <code>zip_compiled_project()</code> a <code>.zip</code> archive appears alongside it.</p>
 </details>
 <h3 id="5-publish">5. Publish<a class="headerlink" href="#5-publish" title="Anchor link to this section">&para;</a></h3>
-<p>Publication is a deliberate step of the CLI, never of the Python API:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># Publication is a separate CLI step: it reads your ezcompiler.yaml / pyproject.toml</span>
+<p>Publication is a separate, deliberate step:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># Reads your ezcompiler.yaml / pyproject.toml</span>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>ezcompiler<span class="w"> </span>publish<span class="w"> </span>release<span class="w"> </span>--release-destination<span class="w"> </span>disk<span class="w"> </span>--destination<span class="w"> </span>./releases
 </span></code></pre></div>
 <p>The command copies the archive to <code>./releases/release/</code>. To publish a GitHub
