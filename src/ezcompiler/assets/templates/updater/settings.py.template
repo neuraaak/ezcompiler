@@ -24,6 +24,15 @@ UPDATER_GUI = #UPDATER_GUI#
 # progress bar and other highlighted elements).
 GUI_THEME = "#GUI_THEME#"
 GUI_ACCENT = "#GUI_ACCENT#"
+# From the other `release.tuf_updater_gui_*` options: language of the texts,
+# shape of the window and of the buttons, decoration behind the texts.
+GUI_LANGUAGE = "#GUI_LANGUAGE#"
+GUI_LAYOUT = "#GUI_LAYOUT#"
+GUI_BUTTONS = "#GUI_BUTTONS#"
+GUI_BACKGROUND = "#GUI_BACKGROUND#"
+# Icon embedded by the compilers, relative to the folder that holds the eztuf
+# package. Empty: the window shows the initial of the application.
+GUI_ICON = #GUI_ICON#
 
 # Directory the app is actually installed in — wherever the user put it.
 # For a frozen bundle (PyInstaller, cx_Freeze, Nuitka), sys.executable is

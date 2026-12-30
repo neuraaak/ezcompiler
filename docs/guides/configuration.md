@@ -214,6 +214,11 @@ Choose the backend that matches your distribution requirements.
 | `tuf_updater_gui`          | `false`                    | Install updates through the graphical installer                                     |
 | `tuf_updater_gui_theme`    | `"system"`                 | `light`, `dark` or `system`                                                         |
 | `tuf_updater_gui_accent`   | `"#6C63FF"`                | Accent colour, as `#RRGGBB`                                                         |
+| `tuf_updater_gui_language` | `"system"`                 | `en`, `fr` or `system`                                                              |
+| `tuf_updater_gui_layout`   | `"classic"`                | `classic`, `centered`, `split` or `compact`                                         |
+| `tuf_updater_gui_buttons`  | `"rounded"`                | `rounded`, `pill` or `square`                                                       |
+| `tuf_updater_gui_background` | `"plain"`                | `plain`, `cubes`, `data`, `matrix`, `ripple`, `contours`, `circuit` or `orbits`     |
+| `tuf_updater_gui_icon`     | `""`                       | PNG or ICO file shown instead of the application's initial                          |
 
 [Secure updates](secure-updates.md) explains when to use them.
 

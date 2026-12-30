@@ -181,9 +181,10 @@ class PyInstallerCompiler(BaseCompiler):
             f"--add-data={folder};{folder}"
             for folder in config.include_files.get("folders", [])
         )
-        gui_binary = CompilerUtils.updater_gui_binary(config)
-        if gui_binary is not None:
-            cmd.append(f"--add-data={gui_binary};{UPDATER_GUI_BUNDLE_DIR}")
+        cmd.extend(
+            f"--add-data={file};{UPDATER_GUI_BUNDLE_DIR}"
+            for file in CompilerUtils.updater_gui_files(config)
+        )
         cmd.extend(
             f"--hidden-import={pkg}" for pkg in config.packages + config.includes
         )

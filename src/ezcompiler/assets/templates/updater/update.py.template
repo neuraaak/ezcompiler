@@ -18,6 +18,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
+import eztuf
 from eztuf.client import Client
 from eztuf.exceptions import RepositoryError
 
@@ -31,6 +32,11 @@ from settings import (
     APP_NAME,
     CACHE_DIR,
     GUI_ACCENT,
+    GUI_BACKGROUND,
+    GUI_BUTTONS,
+    GUI_ICON,
+    GUI_LANGUAGE,
+    GUI_LAYOUT,
     GUI_THEME,
     INSTALL_DIR,
     UPDATE_URL,
@@ -234,6 +240,12 @@ def check_and_apply(
             gui=True,
             gui_theme=GUI_THEME,
             gui_accent=GUI_ACCENT,
+            gui_language=GUI_LANGUAGE,
+            gui_layout=GUI_LAYOUT,
+            gui_buttons=GUI_BUTTONS,
+            gui_background=GUI_BACKGROUND,
+            # Absent when running from source: eztuf then shows the initial.
+            gui_icon=Path(eztuf.__file__).parents[1] / GUI_ICON if GUI_ICON else None,
             restart_command=None if getattr(sys, "frozen", False) else [],
         )
     install_kwargs = {}

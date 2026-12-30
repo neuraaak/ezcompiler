@@ -409,13 +409,36 @@ tuf_enabled = true
 tuf_updater_gui = true
 tuf_updater_gui_theme = "dark"      # "light", "dark" or "system" (default)
 tuf_updater_gui_accent = "#1E90FF"  # #RRGGBB, default "#6C63FF"
+tuf_updater_gui_layout = "centered"
+tuf_updater_gui_buttons = "pill"
+tuf_updater_gui_background = "contours"
+tuf_updater_gui_icon = "assets/icon.png"
 ```
 
-The theme follows the OS setting with `system`. The accent colour is used for
-the progress bar and the other highlighted elements of the window. Both are
-checked when the configuration loads, against the values eztuf accepts, and
-written to the generated `settings.py` (`UPDATER_GUI`, `GUI_THEME`,
-`GUI_ACCENT`). The compilers embed `eztuf-updater-gui.exe` where eztuf looks for it inside the
+Every option after `tuf_updater_gui` is optional and only changes the look of
+the window:
+
+| Option                       | Values                                      | Effect                                                              |
+| :--------------------------- | :------------------------------------------ | :------------------------------------------------------------------ |
+| `tuf_updater_gui_theme`      | `system` (default), `light`, `dark`         | Colour theme. `system` follows the OS setting                       |
+| `tuf_updater_gui_accent`     | `#RRGGBB`                                   | Colour of the progress, the main button and the background pattern  |
+| `tuf_updater_gui_language`   | `system` (default), `en`, `fr`              | Language of the texts. `system` falls back to English               |
+| `tuf_updater_gui_layout`     | `classic` (default)                         | Header, status, then one bar for the three steps                    |
+|                              | `centered`                                  | Tall window, with the icon inside a progress ring                   |
+|                              | `split`                                     | Icon and versions on a side panel, steps as a list                  |
+|                              | `compact`                                   | Notification in the top right corner of the screen                  |
+| `tuf_updater_gui_buttons`    | `rounded` (default), `pill`, `square`       | Shape of the buttons                                                |
+| `tuf_updater_gui_background` | `plain` (default), `cubes`, `data`, `matrix`, `ripple`, `contours`, `circuit`, `orbits` | Pattern behind the texts |
+| `tuf_updater_gui_icon`       | Path to a `.png` or `.ico` file             | Replaces the initial of the application, and the window icon        |
+
+The patterns move while the update is running, and the window cannot read the
+reduced motion setting of the system: keep `plain` if your users rely on it.
+The [eztuf reference](https://neuraaak.github.io/eztuf/) describes each value.
+
+The options are checked when the configuration loads, against the values eztuf
+accepts, and written to the generated `settings.py` (`UPDATER_GUI`, `GUI_THEME`,
+`GUI_ACCENT`, `GUI_LAYOUT`…). Regenerate the updater after changing them. The
+compilers embed the icon and `eztuf-updater-gui.exe` where eztuf looks for it inside the
 bundle; the build fails if the installed eztuf holds no such binary. Call
 `update.main()` or `check_and_apply()` from the main thread: the GUI cannot
 start from a worker thread, so `apply_and_quit()` keeps using the console
@@ -423,7 +446,7 @@ installer.
 
 The automatic restart relaunches the compiled executable. When `update.py`
 runs from a plain Python interpreter (not frozen), no restart command is
-passed and the window ends with **Fermer** instead. If the copy fails and
+passed and the window ends with **Close** instead. If the copy fails and
 every original file is restored, the window offers to reopen the previous
 version.
 

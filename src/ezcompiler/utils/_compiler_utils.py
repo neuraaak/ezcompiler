@@ -208,6 +208,28 @@ class CompilerUtils:
                 f"eztuf GUI installer unavailable for tuf_updater_gui: {exc}"
             ) from exc
 
+    @staticmethod
+    def updater_gui_files(config: CompilerConfig) -> list[Path]:
+        """Return the files to embed under ``UPDATER_GUI_BUNDLE_DIR``.
+
+        Args:
+            config: CompilerConfig; only the ``tuf_updater_gui`` options are
+                read.
+
+        Returns:
+            list[Path]: The GUI installer and its icon, if one is set. Empty
+                when the GUI installer is not requested.
+
+        Raises:
+            CompilerNotAvailableError: See ``updater_gui_binary``.
+        """
+        binary = CompilerUtils.updater_gui_binary(config)
+        if binary is None:
+            return []
+        if not config.tuf_updater_gui_icon:
+            return [binary]
+        return [binary, Path(config.tuf_updater_gui_icon)]
+
     # ////////////////////////////////////////////////
     # COMPILER-SPECIFIC HELPERS
     # ////////////////////////////////////////////////

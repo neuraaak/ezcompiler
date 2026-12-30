@@ -10,10 +10,12 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
+import inspect
 import sys
 import types
 from pathlib import Path
 from typing import Any
+from unittest.mock import create_autospec
 
 import pytest
 
@@ -22,6 +24,7 @@ from ezcompiler.adapters._nuitka_compiler import NuitkaCompiler
 from ezcompiler.adapters._pyinstaller_compiler import PyInstallerCompiler
 from ezcompiler.services.updater_service import UpdaterService
 from ezcompiler.shared import CompilerConfig
+from ezcompiler.shared._compiler_config import UPDATER_GUI_CHOICES
 from ezcompiler.shared.exceptions import ConfigurationError
 from ezcompiler.shared.exceptions.utils import CompilerNotAvailableError
 from ezcompiler.utils import BoundedRunResult, ProcessUtils
@@ -47,6 +50,12 @@ def _config(tmp_path: Path, **kwargs: Any) -> CompilerConfig:
         output_folder=tmp_path / "dist",
         **kwargs,
     )
+
+
+def _icon(tmp_path: Path) -> Path:
+    icon = tmp_path / "logo.png"
+    icon.write_bytes(b"png")
+    return icon
 
 
 @pytest.fixture
@@ -161,6 +170,38 @@ def test_cx_freeze_should_add_the_binary_under_lib_eztuf(
     )
 
 
+@pytest.mark.parametrize(
+    "compiler", [PyInstallerCompiler, NuitkaCompiler, CxFreezeCompiler]
+)
+def test_compilers_should_embed_the_icon_beside_the_binary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gui_binary: Path, compiler: Any
+) -> None:
+    icon = _icon(tmp_path)
+    captured = _capture(monkeypatch)
+    seen: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        CxFreezeCompiler, "_run_setup_subprocess", lambda _self, cfg: seen.append(cfg)
+    )
+
+    compiler(
+        _config(tmp_path, tuf_updater_gui=True, tuf_updater_gui_icon=str(icon))
+    ).compile()
+
+    files = seen[0]["build_exe_options"]["include_files"] if seen else captured[0]
+    embedded = {
+        PyInstallerCompiler: f"--add-data={icon};{UPDATER_GUI_BUNDLE_DIR}",
+        NuitkaCompiler: f"--include-data-file={icon}={UPDATER_GUI_BUNDLE_DIR}/logo.png",
+        CxFreezeCompiler: (str(icon), f"lib/{UPDATER_GUI_BUNDLE_DIR}/logo.png"),
+    }
+    assert embedded[compiler] in files
+    assert any(str(gui_binary) in str(file) for file in files)
+
+
+def test_should_not_embed_the_icon_without_the_gui(tmp_path: Path) -> None:
+    cfg = _config(tmp_path, tuf_updater_gui_icon=str(_icon(tmp_path)))
+    assert CompilerUtils.updater_gui_files(cfg) == []
+
+
 # ///////////////////////////////////////////////////////////////
 # TESTS - GENERATED CLIENT
 # ///////////////////////////////////////////////////////////////
@@ -191,19 +232,42 @@ def test_should_accept_tuf_updater_gui_in_the_release_section(tmp_path: Path) ->
         tuf_updater_gui=True,
         tuf_updater_gui_theme="dark",
         tuf_updater_gui_accent="#FF8800",
+        tuf_updater_gui_language="fr",
+        tuf_updater_gui_layout="split",
+        tuf_updater_gui_buttons="pill",
+        tuf_updater_gui_background="orbits",
+        tuf_updater_gui_icon=str(_icon(tmp_path)),
     )
     restored = CompilerConfig.from_dict(cfg.to_dict())
     assert restored.tuf_updater_gui is True
     assert restored.tuf_updater_gui_theme == "dark"
     assert restored.tuf_updater_gui_accent == "#FF8800"
+    assert restored.to_dict()["release"] == cfg.to_dict()["release"]
+    assert restored.tuf_updater_gui_layout == "split"
 
 
 def test_should_default_to_the_eztuf_appearance(tmp_path: Path) -> None:
+    client = pytest.importorskip("eztuf.client").Client
+    parameters = inspect.signature(client.download_and_apply_update).parameters
     cfg = _config(tmp_path)
-    assert (cfg.tuf_updater_gui_theme, cfg.tuf_updater_gui_accent) == (
-        "system",
-        "#6C63FF",
-    )
+    for option in (*UPDATER_GUI_CHOICES, "tuf_updater_gui_accent"):
+        eztuf_name = option.removeprefix("tuf_updater_")
+        assert getattr(cfg, option) == parameters[eztuf_name].default
+    assert cfg.tuf_updater_gui_icon == ""
+
+
+def test_should_accept_exactly_the_values_of_eztuf() -> None:
+    types_ = pytest.importorskip("eztuf.types")
+    names = {
+        "tuf_updater_gui_theme": types_.Theme,
+        "tuf_updater_gui_language": types_.GuiLanguage,
+        "tuf_updater_gui_layout": types_.GuiLayout,
+        "tuf_updater_gui_buttons": types_.GuiButtons,
+        "tuf_updater_gui_background": types_.GuiBackground,
+    }
+    assert {name: set(values) for name, values in UPDATER_GUI_CHOICES.items()} == {
+        name: set(alias.__value__.__args__) for name, alias in names.items()
+    }
 
 
 @pytest.mark.parametrize(
@@ -212,6 +276,11 @@ def test_should_default_to_the_eztuf_appearance(tmp_path: Path) -> None:
         ("tuf_updater_gui_theme", "blue", "tuf_updater_gui_theme"),
         ("tuf_updater_gui_accent", "#FFF", "tuf_updater_gui_accent"),
         ("tuf_updater_gui_accent", "orange", "tuf_updater_gui_accent"),
+        ("tuf_updater_gui_language", "de", "tuf_updater_gui_language"),
+        ("tuf_updater_gui_layout", "wide", "tuf_updater_gui_layout"),
+        ("tuf_updater_gui_buttons", "round", "tuf_updater_gui_buttons"),
+        ("tuf_updater_gui_background", "stars", "tuf_updater_gui_background"),
+        ("tuf_updater_gui_icon", "logo.svg", "tuf_updater_gui_icon"),
     ],
 )
 def test_should_reject_an_appearance_eztuf_would_refuse(
@@ -219,6 +288,13 @@ def test_should_reject_an_appearance_eztuf_would_refuse(
 ) -> None:
     with pytest.raises(ConfigurationError, match=message):
         _config(tmp_path, **{field: value})
+
+
+def test_should_require_the_icon_only_for_the_gui(tmp_path: Path) -> None:
+    missing = str(tmp_path / "missing.ico")
+    _config(tmp_path, tuf_updater_gui_icon=missing)
+    with pytest.raises(ConfigurationError, match="not found"):
+        _config(tmp_path, tuf_updater_gui=True, tuf_updater_gui_icon=missing)
 
 
 def test_settings_should_carry_the_configured_appearance(tmp_path: Path) -> None:
@@ -242,7 +318,9 @@ def test_settings_should_carry_the_configured_appearance(tmp_path: Path) -> None
     assert 'GUI_ACCENT = "1E90FF"' in text
 
 
-def _load_generated_update(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+def _load_generated_update(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **options: Any
+):
     """Generate a GUI-enabled client and import its update.py."""
     import importlib.util
 
@@ -260,6 +338,7 @@ def _load_generated_update(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         repo_destination="disk",
         repo_endpoint=str(tmp_path / "served"),
         tuf_updater_gui=True,
+        **options,
     )
     out = tmp_path / "updater"
     UpdaterService.generate(cfg, out)
@@ -297,6 +376,37 @@ def test_gui_install_should_disable_restart_only_in_source_mode(
     assert calls[0]["gui"] is True
     expected = None if frozen else []
     assert calls[0]["restart_command"] == expected
+
+
+@pytest.mark.parametrize("with_icon", [False, True])
+def test_gui_install_should_pass_the_appearance_to_eztuf(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, with_icon: bool
+) -> None:
+    eztuf = pytest.importorskip("eztuf")
+    icon = {"tuf_updater_gui_icon": str(_icon(tmp_path))} if with_icon else {}
+    update = _load_generated_update(
+        tmp_path,
+        monkeypatch,
+        tuf_updater_gui_language="fr",
+        tuf_updater_gui_layout="compact",
+        tuf_updater_gui_buttons="square",
+        tuf_updater_gui_background="ripple",
+        **icon,
+    )
+    client = create_autospec(eztuf.client.Client, instance=True)
+    monkeypatch.setattr(update, "_make_client", lambda: client)
+
+    update.check_and_apply(skip_confirmation=True)
+
+    options = client.download_and_apply_update.call_args.kwargs
+    assert options["gui_language"] == "fr"
+    assert options["gui_layout"] == "compact"
+    assert options["gui_buttons"] == "square"
+    assert options["gui_background"] == "ripple"
+    # The compilers embed the icon beside the binary eztuf looks for.
+    package = Path(eztuf.__file__).parent
+    expected = package / "bin" / "x86_64-pc-windows-msvc" / "logo.png"
+    assert options["gui_icon"] == (expected if with_icon else None)
 
 
 @pytest.mark.parametrize("gui", [False, True])
