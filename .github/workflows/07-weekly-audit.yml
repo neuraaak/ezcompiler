@@ -1,0 +1,44 @@
+name: 07 · Weekly audit
+
+# The security scan of 01 only runs when the code changes. This run reports a
+# new CVE on a quiet repository too. Keep its steps in line with `security` in 01.
+
+on:
+  schedule:
+    - cron: "27 5 * * 1" # Monday morning, UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-audit
+  cancel-in-progress: false
+
+# Supply-chain hardening: every uv command runs with --no-build, so no
+# third-party build script executes during install. Nuitka (sdist only)
+# has no wheel and is the only package allowed to build from source.
+env:
+  UV_NO_BINARY_PACKAGE: nuitka
+
+jobs:
+  security:
+    name: Security scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --frozen --no-build --all-extras --group dev
+      # `poe security` chains the two gates documented in AGENTS.md:
+      #
+      #   1. bandit — SAST of the package's own code.
+      #   2. pip-audit — CVEs in the locked dependencies: this package signs
+      #      TUF releases, so a CVE in eztuf/tuf/cryptography/boto3 hits the
+      #      chain itself.
+      - run: uv run --frozen --no-build poe security
