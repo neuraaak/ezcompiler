@@ -170,11 +170,12 @@ def test_cx_freeze_should_add_the_binary_under_lib_eztuf(
     )
 
 
+@pytest.mark.usefixtures("gui_binary")
 @pytest.mark.parametrize(
     "compiler", [PyInstallerCompiler, NuitkaCompiler, CxFreezeCompiler]
 )
 def test_compilers_should_embed_the_icon_beside_the_binary(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gui_binary: Path, compiler: Any
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, compiler: Any
 ) -> None:
     icon = _icon(tmp_path)
     captured = _capture(monkeypatch)
@@ -194,7 +195,6 @@ def test_compilers_should_embed_the_icon_beside_the_binary(
         CxFreezeCompiler: (str(icon), f"lib/{UPDATER_GUI_BUNDLE_DIR}/logo.png"),
     }
     assert embedded[compiler] in files
-    assert any(str(gui_binary) in str(file) for file in files)
 
 
 def test_should_not_embed_the_icon_without_the_gui(tmp_path: Path) -> None:
