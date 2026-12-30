@@ -225,11 +225,12 @@ task runner has to be reachable from there.
   valid and only the product extras (`cx-freeze`, `pyinstaller`, `nuitka`,
   `all-compilers`, `eztuf`, `r2`, and `tufup` as a deprecated alias of
   `eztuf` until 6.0) are published. Use `--group dev|test|docs`.
-- **CI** runs the test matrix on `ubuntu-24.04` **and** `windows-latest` with
+- **CI** runs the test matrix on `ubuntu-24.04` **and** `windows-2025` with
   `--all-extras`, and sets `EZCOMPILER_REQUIRE_EXTRAS=1` so a missing optional
   extra fails the collection instead of skipping the TUF/R2 tests silently.
-  Ubuntu is there for coverage and portability of the non-Windows layers, not
-  as a supported platform: keep the `Operating System :: Microsoft :: Windows`
+  `06-macos.yml` runs the same tests on macOS for pull requests, without
+  blocking anything. Ubuntu and macOS are there for coverage and portability of
+  the non-Windows layers, not as supported platforms: keep the `Operating System :: Microsoft :: Windows`
   classifier as the only OS one.
   `bandit` and `pip-audit` run in a dedicated `security` job, and `bandit` is
   also a pre-commit hook. `pip-audit` runs without any ignore since the move to
