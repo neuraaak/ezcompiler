@@ -11,6 +11,7 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 import inspect
+import os
 import sys
 import types
 from pathlib import Path
@@ -448,3 +449,31 @@ def test_cancelled_install_should_keep_running(
     )
     monkeypatch.setattr(update, "_make_client", lambda: client)
     assert update.check_and_apply() is False
+
+
+@pytest.mark.parametrize("pyinstaller", [False, True])
+def test_restart_should_not_reuse_the_folder_of_a_pyinstaller_app(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pyinstaller: bool
+) -> None:
+    variable = "PYINSTALLER_RESET_ENVIRONMENT"
+    monkeypatch.delenv(variable, raising=False)
+    update = _load_generated_update(tmp_path, monkeypatch)
+    if pyinstaller:
+        monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
+    seen: list[str | None] = []
+    client = types.SimpleNamespace(
+        download_and_apply_update=lambda **_kwargs: seen.append(
+            os.environ.get(variable)
+        )
+    )
+    monkeypatch.setattr(update, "_make_client", lambda: client)
+    monkeypatch.setattr(
+        update,
+        "_refresh_and_check",
+        lambda _client, _pre: types.SimpleNamespace(version="2.0.0"),
+    )
+
+    update.check_and_apply(skip_confirmation=True)
+
+    assert seen == ["1" if pyinstaller else None]
+    assert variable not in os.environ

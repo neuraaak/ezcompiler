@@ -14,6 +14,7 @@ import os
 import shutil
 import sys
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import url2pathname
@@ -174,6 +175,25 @@ def _confirm(prompt: str) -> bool:
         return False
 
 
+@contextmanager
+def _independent_restart() -> Iterator[None]:
+    """Let a PyInstaller app restart once this process has exited.
+
+    A single-file app hands its temporary folder down to the processes it
+    starts. The restarted app would use that folder, deleted by then, and fail
+    to start: this variable makes it unpack its own. It is removed again when
+    no update is installed, as this process then keeps running.
+    """
+    if not hasattr(sys, "_MEIPASS"):
+        yield
+        return
+    os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    try:
+        yield
+    finally:
+        os.environ.pop("PYINSTALLER_RESET_ENVIRONMENT", None)
+
+
 def get_latest_version(*, pre: str | None = None) -> str | None:
     """Return the highest available version newer than the current one.
 
@@ -231,35 +251,36 @@ def check_and_apply(
         print(f"[update] up to date (current version: {VERSION})")
         return False
     print(f"[update] new version available: {new_target.version} (current: {VERSION})")
-    if UPDATER_GUI:
-        # The GUI confirms (unless skipped), waits for this process to exit,
-        # copies the files with rollback on error, then restarts the compiled app
-        # automatically after a 3 s countdown (closing the window skips it).
+    with _independent_restart():
+        if UPDATER_GUI:
+            # The GUI confirms (unless skipped), waits for this process to exit,
+            # copies the files with rollback on error, then restarts the compiled app
+            # automatically after a 3 s countdown (closing the window skips it).
+            return client.download_and_apply_update(
+                confirm=_confirm,
+                skip_confirmation=skip_confirmation,
+                gui=True,
+                gui_theme=GUI_THEME,
+                gui_accent=GUI_ACCENT,
+                gui_language=GUI_LANGUAGE,
+                gui_layout=GUI_LAYOUT,
+                gui_buttons=GUI_BUTTONS,
+                gui_background=GUI_BACKGROUND,
+                # Absent when running from source: eztuf then shows the initial.
+                gui_icon=Path(eztuf.__file__).parents[1] / GUI_ICON if GUI_ICON else None,
+                # Same arguments as this launch. No restart from source.
+                restart_command=[str(EXECUTABLE), *sys.argv[1:]] if EXECUTABLE else [],
+            )
+        install_kwargs = {}
+        if ON_WINDOWS:
+            exe_name = EXECUTABLE.name if EXECUTABLE else f"{APP_NAME}.exe"
+            install_kwargs = {
+                "batch_template": _WIN_RESTART_BATCH_TEMPLATE,
+                "batch_template_extra_kwargs": {"exe_name": exe_name},
+            }
         return client.download_and_apply_update(
-            confirm=_confirm,
-            skip_confirmation=skip_confirmation,
-            gui=True,
-            gui_theme=GUI_THEME,
-            gui_accent=GUI_ACCENT,
-            gui_language=GUI_LANGUAGE,
-            gui_layout=GUI_LAYOUT,
-            gui_buttons=GUI_BUTTONS,
-            gui_background=GUI_BACKGROUND,
-            # Absent when running from source: eztuf then shows the initial.
-            gui_icon=Path(eztuf.__file__).parents[1] / GUI_ICON if GUI_ICON else None,
-            # Same arguments as this launch. No restart from source.
-            restart_command=[str(EXECUTABLE), *sys.argv[1:]] if EXECUTABLE else [],
+            confirm=_confirm, skip_confirmation=skip_confirmation, **install_kwargs
         )
-    install_kwargs = {}
-    if ON_WINDOWS:
-        exe_name = EXECUTABLE.name if EXECUTABLE else f"{APP_NAME}.exe"
-        install_kwargs = {
-            "batch_template": _WIN_RESTART_BATCH_TEMPLATE,
-            "batch_template_extra_kwargs": {"exe_name": exe_name},
-        }
-    return client.download_and_apply_update(
-        confirm=_confirm, skip_confirmation=skip_confirmation, **install_kwargs
-    )
 
 
 def apply_and_quit(*, pre: str | None = None, skip_confirmation: bool = True) -> bool:
