@@ -113,6 +113,10 @@ Choose the backend that matches your distribution requirements.
     )
     ```
 
+    `packages` includes each package with its submodules, `includes` a single
+    module. PyInstaller imports the packages during the build to list their
+    submodules.
+
 === "Cx_Freeze — directory build"
 
     ```python
@@ -124,9 +128,13 @@ Choose the backend that matches your distribution requirements.
             "zip_exclude_packages": ["test"],
             "include_msvcr": True,
             "optimize": 2,
+            "uac_admin": True,  # ask for administrator rights at startup
         },
     )
     ```
+
+    `uac_admin`, `uac_uiaccess`, `manifest`, `copyright` and `trademarks` apply
+    to the executable, the other options to the cx_Freeze `build_exe` command.
 
 === "Nuitka — native compilation"
 
@@ -134,9 +142,23 @@ Choose the backend that matches your distribution requirements.
     config = CompilerConfig(
         ...,
         compiler="Nuitka",
-        compiler_options={"onefile": True, "show-progress": True},
+        compiler_options={
+            "onefile": True,
+            "enable-plugin": ["tk-inter"],  # a list repeats the option
+            "windows-console-mode": "attach",
+        },
     )
     ```
+
+    Any [Nuitka option](https://nuitka.net/user-documentation/user-manual.html)
+    can be given without its leading dashes. On Windows, ezcompiler asks for the
+    latest Visual Studio compiler. Set `"zig": True` to compile without Visual
+    Studio, or `"msvc"` to choose a version.
+
+    `packages` includes each package with its submodules, `includes` a single
+    module. `optimize` and `strip` have no effect with Nuitka. The Windows
+    properties of the executable only hold numbers: version `1.2.0-rc.1` is
+    shown as `1.2.0`.
 
 === "Compiler timeout"
 
@@ -214,6 +236,11 @@ Choose the backend that matches your distribution requirements.
 | `tuf_updater_gui`          | `false`                    | Install updates through the graphical installer                                     |
 | `tuf_updater_gui_theme`    | `"system"`                 | `light`, `dark` or `system`                                                         |
 | `tuf_updater_gui_accent`   | `"#6C63FF"`                | Accent colour, as `#RRGGBB`                                                         |
+| `tuf_updater_gui_language` | `"system"`                 | `en`, `fr` or `system`                                                              |
+| `tuf_updater_gui_layout`   | `"classic"`                | `classic`, `centered`, `split` or `compact`                                         |
+| `tuf_updater_gui_buttons`  | `"rounded"`                | `rounded`, `pill` or `square`                                                       |
+| `tuf_updater_gui_background` | `"plain"`                | `plain`, `cubes`, `data`, `matrix`, `ripple`, `contours`, `circuit` or `orbits`     |
+| `tuf_updater_gui_icon`     | `""`                       | PNG or ICO file shown instead of the application's initial                          |
 
 [Secure updates](secure-updates.md) explains when to use them.
 

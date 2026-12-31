@@ -25,6 +25,7 @@ import json
 import sys
 import tempfile
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +33,15 @@ from typing import Any
 from ..shared import CompilerConfig
 from ..shared.exceptions import CompilationError
 from .base_compiler import BaseCompiler
+
+# ///////////////////////////////////////////////////////////////
+# CONSTANTS
+# ///////////////////////////////////////////////////////////////
+
+# Options of cx_Freeze's Executable; every other option goes to build_exe.
+_EXECUTABLE_OPTIONS = frozenset(
+    {"copyright", "manifest", "trademarks", "uac_admin", "uac_uiaccess"}
+)
 
 # ///////////////////////////////////////////////////////////////
 # CLASSES
@@ -177,14 +187,10 @@ class CxFreezeCompiler(BaseCompiler):
             from ..utils._compiler_utils import UPDATER_GUI_BUNDLE_DIR, CompilerUtils
 
             # cx_Freeze lays packages out under lib/ (not zipped by default).
-            gui_binary = CompilerUtils.updater_gui_binary(self._config)
-            if gui_binary is not None:
-                data.append(
-                    (
-                        str(gui_binary),
-                        f"lib/{UPDATER_GUI_BUNDLE_DIR}/{gui_binary.name}",
-                    )
-                )
+            data.extend(
+                (str(file), f"lib/{UPDATER_GUI_BUNDLE_DIR}/{file.name}")
+                for file in CompilerUtils.updater_gui_files(self._config)
+            )
 
             # Normalize version to PEP 440 format to avoid setuptools warning
             from packaging.version import Version
@@ -203,8 +209,16 @@ class CxFreezeCompiler(BaseCompiler):
             }
 
             # Merge with compiler-specific options (overrides defaults)
-            if self._config.compiler_options:
-                build_exe_options.update(self._config.compiler_options)
+            executable_options: dict[str, Any] = {}
+            if self._config.company_name:
+                executable_options["copyright"] = (
+                    f"Copyright (c) {datetime.now().year} {self._config.company_name}"
+                )
+            for key, value in self._config.compiler_options.items():
+                if key in _EXECUTABLE_OPTIONS:
+                    executable_options[key] = value
+                else:
+                    build_exe_options[key] = value
 
             entries = [
                 {
@@ -212,6 +226,7 @@ class CxFreezeCompiler(BaseCompiler):
                     "base": CompilerUtils.get_windows_base_for_console(console),
                     "target_name": f"{config.executable_name}.exe",
                     "icon": config.icon if config.icon else None,
+                    "options": executable_options,
                 }
                 for config, console in executables
             ]
@@ -267,6 +282,7 @@ executables = [
         target_name=entry["target_name"],
         icon=entry["icon"],
         init_script=entry.get("init_script"),
+        **entry.get("options", {}),
     )
     for entry in entries
 ]

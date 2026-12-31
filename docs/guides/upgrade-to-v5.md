@@ -6,7 +6,8 @@ tufup's on-disk layout, so your TUF repository and the applications already
 installed keep working. Two things change on your side: the extra to install
 and the format of the signing keys.
 
-Already on 5.x? Go to [From an earlier 5.x to 5.4](#from-an-earlier-5x-to-54).
+Already on 5.x? Go to [From an earlier 5.x to 5.4](#from-an-earlier-5x-to-54),
+then to [From 5.4 to 5.5](#from-54-to-55).
 
 ---
 
@@ -118,6 +119,41 @@ Also check these points:
   new architecture, the translated PATH task and the uninstall icon.
 - To use `tuf_update_url_env`, regenerate the updater and rebuild the app.
   Applications already installed keep their update URL.
+
+## 🔄 From 5.4 to 5.5
+
+5.5 needs eztuf 1.2, which `pip install --upgrade "ezcompiler[eztuf]"` installs.
+Regenerate the updater, then rebuild the app.
+
+If you use `tuf_updater_gui`, the update window now follows the language of the
+system, in English or French. It was always in French before: set
+`tuf_updater_gui_language = "fr"` in `release` to keep it. The layout, the
+buttons, the background and the icon can now be chosen too, see
+[Secure updates](secure-updates.md#install-through-the-gui-installer). Their
+defaults keep the current layout.
+
+If you compile with Nuitka:
+
+- Nuitka 4.4.4 or later is required, the first series with official support for
+  Python 3.15.
+- `packages` now includes the submodules of each package, as with cx_Freeze.
+  Builds can be longer and larger. List a module in `includes` to add it alone,
+  or leave submodules out with `excludes`.
+- The application now restarts after an update installed by the graphical
+  installer. Regenerate the updater to get this fix.
+
+If you compile with PyInstaller:
+
+- PyInstaller 6.22.3 or later is required. It supports Python 3.15 and fixes a
+  security issue of single-file applications.
+- `packages` now includes the submodules of each package, as with cx_Freeze.
+- A single-file application now restarts after an update. Regenerate the
+  updater to get this fix.
+- A pre-release version such as `1.2.0-rc.1` no longer produces an invalid
+  Windows version file.
+
+If you compile with cx_Freeze, version 8.7 or later is required, the first with
+support for Python 3.15.
 
 ## ✅ Result
 

@@ -23,6 +23,9 @@ import json
 from pathlib import Path
 from typing import Any, NamedTuple
 
+# Third-party imports
+from packaging.version import Version
+
 # Local imports
 from ..shared import COMPILER_SECTION_KEYS
 from ..shared.exceptions.utils import (
@@ -176,15 +179,14 @@ class TemplateProcessor:
             TemplateSubstitutionError: If version substitution fails
 
         Note:
-            Converts version string to tuple format (e.g., "1.0.0" -> "(1, 0, 0, 0)")
+            Converts version string to tuple format (e.g., "1.0.0" -> "(1, 0, 0, 0)"),
+            without its pre-release suffix ("1.2.0-rc.1" -> "(1, 2, 0, 0)"),
             and automatically includes current year for copyright.
         """
         try:
-            # Convert version string to tuple format
-            version_parts = version.split(".")
-            while len(version_parts) < 4:
-                version_parts.append("0")
-            fixed_version = f"({', '.join(version_parts[:4])})"
+            # Windows stores four numbers: a pre-release suffix is left out
+            numbers = (*Version(version).release, 0, 0, 0)[:4]
+            fixed_version = f"({', '.join(str(number) for number in numbers)})"
 
             # Get current year
             from datetime import datetime

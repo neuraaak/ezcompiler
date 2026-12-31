@@ -27,7 +27,7 @@ import os
 import subprocess  # nosec B404 - argument vectors built internally, never shell=True
 import sys
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -89,6 +89,7 @@ class ProcessUtils:
         *,
         timeout: float | None,
         cwd: str | Path | None = None,
+        env: Mapping[str, str] | None = None,
         log_prefix: str = "ezcompiler-",
         tail_lines: int = DEFAULT_TAIL_LINES,
     ) -> BoundedRunResult:
@@ -103,6 +104,7 @@ class ProcessUtils:
             cmd: Argument vector (never run through a shell)
             timeout: Deadline in seconds; ``None`` or ``0`` waits forever
             cwd: Working directory of the process
+            env: Environment of the process; ``None`` inherits the current one
             log_prefix: Prefix of the log file name, in the temp directory
             tail_lines: Number of trailing lines returned in ``tail``
 
@@ -126,6 +128,7 @@ class ProcessUtils:
                 stdout=log_file,
                 stderr=subprocess.STDOUT,
                 cwd=str(cwd) if cwd is not None else None,
+                env=env,
                 start_new_session=sys.platform != "win32",
             )
             try:

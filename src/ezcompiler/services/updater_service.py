@@ -20,6 +20,7 @@ from ..shared import CompilerConfig
 from ..shared._constants import UPDATE_SUBDIR
 from ..shared.exceptions import UpdaterConfigError, UpdaterGenerationError
 from ..utils import expand_env_vars, references_env_vars
+from ..utils._compiler_utils import UPDATER_GUI_BUNDLE_DIR
 
 _TEMPLATES_DIR = Path(__file__).parent.parent / "assets" / "templates" / "updater"
 _ROOT_JSON = "root.json"
@@ -153,6 +154,14 @@ class UpdaterService:
         content = content.replace("#UPDATER_GUI#", str(config.tuf_updater_gui))
         content = content.replace("#GUI_THEME#", config.tuf_updater_gui_theme)
         content = content.replace("#GUI_ACCENT#", config.tuf_updater_gui_accent)
+        content = content.replace("#GUI_LANGUAGE#", config.tuf_updater_gui_language)
+        content = content.replace("#GUI_LAYOUT#", config.tuf_updater_gui_layout)
+        content = content.replace("#GUI_BUTTONS#", config.tuf_updater_gui_buttons)
+        content = content.replace("#GUI_BACKGROUND#", config.tuf_updater_gui_background)
+        icon = Path(config.tuf_updater_gui_icon).name
+        content = content.replace(
+            "#GUI_ICON#", repr(f"{UPDATER_GUI_BUNDLE_DIR}/{icon}" if icon else "")
+        )
 
         dest = output_dir / f"{name}.py"
         try:

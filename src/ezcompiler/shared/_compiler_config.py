@@ -40,8 +40,24 @@ if TYPE_CHECKING:
 
 # Appearance accepted by eztuf's GUI installer (eztuf.updater checks the
 # same values at runtime, after the build).
-UPDATER_GUI_THEMES = frozenset({"light", "dark", "system"})
+UPDATER_GUI_CHOICES: dict[str, tuple[str, ...]] = {
+    "tuf_updater_gui_theme": ("system", "light", "dark"),
+    "tuf_updater_gui_language": ("system", "en", "fr"),
+    "tuf_updater_gui_layout": ("classic", "centered", "split", "compact"),
+    "tuf_updater_gui_buttons": ("rounded", "pill", "square"),
+    "tuf_updater_gui_background": (
+        "plain",
+        "cubes",
+        "data",
+        "matrix",
+        "ripple",
+        "contours",
+        "circuit",
+        "orbits",
+    ),
+}
 _UPDATER_GUI_ACCENT = re.compile(r"#?[0-9a-fA-F]{6}")
+_UPDATER_GUI_ICON_SUFFIXES = (".png", ".ico")
 
 # Mapping compiler name -> per-compiler config section key.
 # Only the section matching config.compiler is applied; the others may
@@ -81,6 +97,11 @@ SECTION_SCHEMA: dict[str, frozenset[str]] = {
             "tuf_updater_gui",
             "tuf_updater_gui_theme",
             "tuf_updater_gui_accent",
+            "tuf_updater_gui_language",
+            "tuf_updater_gui_layout",
+            "tuf_updater_gui_buttons",
+            "tuf_updater_gui_background",
+            "tuf_updater_gui_icon",
             "tuf_update_url_env",
             "tuf_update_url_path",
         }
@@ -295,6 +316,14 @@ class CompilerConfig:
     # (#RRGGBB) of the progress bar and other highlighted elements.
     tuf_updater_gui_theme: str = "system"
     tuf_updater_gui_accent: str = "#6C63FF"
+    # Accepted values: UPDATER_GUI_CHOICES.
+    tuf_updater_gui_language: str = "system"
+    tuf_updater_gui_layout: str = "classic"
+    tuf_updater_gui_buttons: str = "rounded"
+    tuf_updater_gui_background: str = "plain"
+    # PNG or ICO file shown instead of the application's initial. The
+    # compilers embed it next to the GUI binary.
+    tuf_updater_gui_icon: str = ""
     # Update folder resolved on the client machine: the variable that holds
     # its root, then the path from there to the folder of repo_endpoint.
     tuf_update_url_env: str = ""
@@ -447,19 +476,31 @@ class CompilerConfig:
         cannot reveal a typo only on the end user's machine.
 
         Raises:
-            ConfigurationError: If the theme or the accent colour is invalid
+            ConfigurationError: If an option has a value eztuf refuses, or if
+                the icon is not a PNG or ICO file, or is missing while the
+                GUI installer is enabled
         """
-        if self.tuf_updater_gui_theme not in UPDATER_GUI_THEMES:
-            raise ConfigurationError(
-                "tuf_updater_gui_theme must be one of: "
-                f"{', '.join(sorted(UPDATER_GUI_THEMES))} "
-                f"(got {self.tuf_updater_gui_theme!r})"
-            )
+        for name, choices in UPDATER_GUI_CHOICES.items():
+            value = getattr(self, name)
+            if value not in choices:
+                raise ConfigurationError(
+                    f"{name} must be one of: {', '.join(choices)} (got {value!r})"
+                )
         accent = self.tuf_updater_gui_accent
         if not isinstance(accent, str) or not _UPDATER_GUI_ACCENT.fullmatch(accent):
             raise ConfigurationError(
                 f"tuf_updater_gui_accent must be a #RRGGBB colour (got {accent!r})"
             )
+        icon = self.tuf_updater_gui_icon
+        if not icon:
+            return
+        if Path(icon).suffix.lower() not in _UPDATER_GUI_ICON_SUFFIXES:
+            raise ConfigurationError(
+                f"tuf_updater_gui_icon must be a .png or .ico file: {icon}"
+            )
+        # eztuf ignores a missing icon at runtime: only the build can tell.
+        if self.tuf_updater_gui and not Path(icon).is_file():
+            raise ConfigurationError(f"tuf_updater_gui_icon not found: {icon}")
 
     def _validate_update_url_env(self) -> None:
         """
@@ -968,6 +1009,11 @@ class CompilerConfig:
                 "tuf_updater_gui": self.tuf_updater_gui,
                 "tuf_updater_gui_theme": self.tuf_updater_gui_theme,
                 "tuf_updater_gui_accent": self.tuf_updater_gui_accent,
+                "tuf_updater_gui_language": self.tuf_updater_gui_language,
+                "tuf_updater_gui_layout": self.tuf_updater_gui_layout,
+                "tuf_updater_gui_buttons": self.tuf_updater_gui_buttons,
+                "tuf_updater_gui_background": self.tuf_updater_gui_background,
+                "tuf_updater_gui_icon": self.tuf_updater_gui_icon,
                 "tuf_update_url_env": self.tuf_update_url_env,
                 "tuf_update_url_path": self.tuf_update_url_path,
             },

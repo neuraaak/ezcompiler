@@ -24,16 +24,31 @@ UPDATER_GUI = #UPDATER_GUI#
 # progress bar and other highlighted elements).
 GUI_THEME = "#GUI_THEME#"
 GUI_ACCENT = "#GUI_ACCENT#"
+# From the other `release.tuf_updater_gui_*` options: language of the texts,
+# shape of the window and of the buttons, decoration behind the texts.
+GUI_LANGUAGE = "#GUI_LANGUAGE#"
+GUI_LAYOUT = "#GUI_LAYOUT#"
+GUI_BUTTONS = "#GUI_BUTTONS#"
+GUI_BACKGROUND = "#GUI_BACKGROUND#"
+# Icon embedded by the compilers, relative to the folder that holds the eztuf
+# package. Empty: the window shows the initial of the application.
+GUI_ICON = #GUI_ICON#
 
-# Directory the app is actually installed in — wherever the user put it.
-# For a frozen bundle (PyInstaller, cx_Freeze, Nuitka), sys.executable is
-# the real .exe path, so its parent is the install folder. This is what
-# eztuf replaces on update, so it must track the executable, not a fixed
-# %LOCALAPPDATA% location. In dev (not frozen), fall back to this file's dir.
-if getattr(sys, "frozen", False):
-    INSTALL_DIR = Path(sys.executable).parent
+# Executable of the compiled app, or None when running from source.
+# PyInstaller and cx_Freeze set sys.frozen, and sys.executable is the real .exe
+# path. Nuitka defines __compiled__ instead: its sys.executable can name a file
+# that does not exist, but sys.argv[0] is the full path of the .exe.
+if "__compiled__" in globals():
+    EXECUTABLE = Path(sys.argv[0])
+elif getattr(sys, "frozen", False):
+    EXECUTABLE = Path(sys.executable)
 else:
-    INSTALL_DIR = Path(__file__).parent
+    EXECUTABLE = None
+
+# Directory the app is actually installed in — wherever the user put it. This
+# is what eztuf replaces on update, so it must track the executable, not a fixed
+# %LOCALAPPDATA% location. In dev (not compiled), fall back to this file's dir.
+INSTALL_DIR = (EXECUTABLE or Path(__file__)).parent
 
 # TUF metadata/target cache — deliberately separate from INSTALL_DIR. When
 # the app is installed in a location requiring elevation (e.g. Program
