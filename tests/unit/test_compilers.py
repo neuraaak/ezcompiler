@@ -14,6 +14,7 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
+import os
 import sys
 from pathlib import Path
 
@@ -318,6 +319,90 @@ class TestPyInstallerCompilerOptions:
 
         cmd = captured[0]
         assert "--log-level=WARN" in cmd
+
+    def test_should_collect_the_submodules_of_packages_only(self, temp_dir) -> None:
+        compiler = self._make_compiler(temp_dir, {})
+        compiler._config.packages = ["pkg"]
+        compiler._config.includes = ["mod"]
+
+        cmd = compiler._build_command(console=True, onefile=False)
+
+        assert "--hidden-import=pkg" in cmd
+        assert "--hidden-import=mod" in cmd
+        assert [a for a in cmd if a.startswith("--collect")] == [
+            "--collect-submodules=pkg"
+        ]
+
+    @pytest.mark.parametrize("inherited", [None, "elsewhere"])
+    def test_should_let_pyinstaller_find_packages_beside_the_entry_point(
+        self, temp_dir, monkeypatch, inherited
+    ) -> None:
+        if inherited is None:
+            monkeypatch.delenv("PYTHONPATH", raising=False)
+        else:
+            monkeypatch.setenv("PYTHONPATH", inherited)
+        seen: dict = {}
+
+        def fake_run_bounded(_cmd, **kwargs) -> BoundedRunResult:
+            seen.update(kwargs)
+            return BoundedRunResult(0, False, "", Path("never-created.log"))
+
+        monkeypatch.setattr(ProcessUtils, "run_bounded", staticmethod(fake_run_bounded))
+        self._make_compiler(temp_dir, {}).compile()
+
+        expected = [str(temp_dir.resolve())] + ([inherited] if inherited else [])
+        assert seen["env"]["PYTHONPATH"].split(os.pathsep) == expected
+
+
+class TestCxFreezeOptions:
+    """Options split between the executable and the build_exe command."""
+
+    @staticmethod
+    def _setup_config(temp_dir, monkeypatch, **fields) -> dict:
+        main_file = temp_dir / "main.py"
+        main_file.write_text("# test")
+        captured: list[dict] = []
+        monkeypatch.setattr(
+            CxFreezeCompiler,
+            "_run_setup_subprocess",
+            lambda _self, setup_config: captured.append(setup_config),
+        )
+        values = {
+            "version": "1.0.0",
+            "project_name": "TestProject",
+            "main_file": str(main_file),
+            "include_files": {"files": [], "folders": []},
+            "output_folder": temp_dir / "dist",
+        }
+        CxFreezeCompiler(CompilerConfig(**(values | fields))).compile()
+        return captured[0]
+
+    def test_should_give_executable_options_to_the_executable(
+        self, temp_dir, monkeypatch
+    ) -> None:
+        setup = self._setup_config(
+            temp_dir,
+            monkeypatch,
+            compiler_options={"uac_admin": True, "include_msvcr": True},
+        )
+
+        assert setup["executables"][0]["options"]["uac_admin"] is True
+        assert "uac_admin" not in setup["build_exe_options"]
+        assert setup["build_exe_options"]["include_msvcr"] is True
+
+    def test_should_fill_in_the_copyright_unless_it_is_set(
+        self, temp_dir, monkeypatch
+    ) -> None:
+        default = self._setup_config(temp_dir, monkeypatch, company_name="Acme")
+        custom = self._setup_config(
+            temp_dir,
+            monkeypatch,
+            company_name="Acme",
+            compiler_options={"copyright": "Mine"},
+        )
+
+        assert default["executables"][0]["options"]["copyright"].endswith(" Acme")
+        assert custom["executables"][0]["options"]["copyright"] == "Mine"
 
 
 # ///////////////////////////////////////////////////////////////

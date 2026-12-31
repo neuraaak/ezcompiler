@@ -142,6 +142,19 @@ If you compile with Nuitka:
 - The application now restarts after an update installed by the graphical
   installer. Regenerate the updater to get this fix.
 
+If you compile with PyInstaller:
+
+- PyInstaller 6.22.3 or later is required. It supports Python 3.15 and fixes a
+  security issue of single-file applications.
+- `packages` now includes the submodules of each package, as with cx_Freeze.
+- A single-file application now restarts after an update. Regenerate the
+  updater to get this fix.
+- A pre-release version such as `1.2.0-rc.1` no longer produces an invalid
+  Windows version file.
+
+If you compile with cx_Freeze, version 8.7 or later is required, the first with
+support for Python 3.15.
+
 ## ✅ Result
 
 The next `ezcompiler compile` signs the release with eztuf, in the same tree

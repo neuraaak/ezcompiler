@@ -727,6 +727,17 @@ class TestTemplateProcessor:
         )
         assert "(1, 0, 0, 0)" in result
 
+    @pytest.mark.parametrize("version", ["1.2.0-rc.1", "1.2.0rc1", "1.2.0+build.5"])
+    def test_should_keep_only_numbers_when_version_has_a_suffix(self, version) -> None:
+        result = TemplateProcessor.process_version_template(
+            template="#FIXED_VERSION# #STRING_VERSION#",
+            version=version,
+            company_name="C",
+            project_description="D",
+            project_name="P",
+        )
+        assert result == f"(1, 2, 0, 0) {version}"
+
     def test_should_include_current_year_when_year_placeholder_present(self) -> None:
         from datetime import datetime
 

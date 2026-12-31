@@ -113,6 +113,10 @@ Choose the backend that matches your distribution requirements.
     )
     ```
 
+    `packages` includes each package with its submodules, `includes` a single
+    module. PyInstaller imports the packages during the build to list their
+    submodules.
+
 === "Cx_Freeze — directory build"
 
     ```python
@@ -124,9 +128,13 @@ Choose the backend that matches your distribution requirements.
             "zip_exclude_packages": ["test"],
             "include_msvcr": True,
             "optimize": 2,
+            "uac_admin": True,  # ask for administrator rights at startup
         },
     )
     ```
+
+    `uac_admin`, `uac_uiaccess`, `manifest`, `copyright` and `trademarks` apply
+    to the executable, the other options to the cx_Freeze `build_exe` command.
 
 === "Nuitka — native compilation"
 

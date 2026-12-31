@@ -22,7 +22,7 @@ from __future__ import annotations
 import contextlib
 import shutil
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 # Local imports
@@ -184,7 +184,11 @@ class BaseCompiler(ABC):
         CompilerUtils.prepare_compiler_output_directory(self._config)
 
     def _run_compiler_process(
-        self, cmd: Sequence[str], label: str, cwd: str | Path | None = None
+        self,
+        cmd: Sequence[str],
+        label: str,
+        cwd: str | Path | None = None,
+        env: Mapping[str, str] | None = None,
     ) -> None:
         """
         Run the compiler with the configured deadline and bounded output.
@@ -197,6 +201,7 @@ class BaseCompiler(ABC):
             cmd: Argument vector of the compiler
             label: Compiler name used in error messages (e.g. "Nuitka")
             cwd: Working directory of the compiler process
+            env: Environment of the compiler process (default: inherited)
 
         Raises:
             CompilationError: If the compiler fails, cannot start, or
@@ -210,6 +215,7 @@ class BaseCompiler(ABC):
                 cmd,
                 timeout=timeout,
                 cwd=cwd,
+                env=env,
                 log_prefix=f"ezcompiler-{label.lower()}-",
             )
         except OSError as e:

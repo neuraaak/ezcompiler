@@ -65,10 +65,10 @@ dependencies = [
 # ///////////////////////////////////////////////////////////////
 
 [project.optional-dependencies]
-cx-freeze = ["cx_Freeze>=8.0,<9"]
-pyinstaller = ["PyInstaller>=6.0,<7"]
+cx-freeze = ["cx_Freeze>=8.7,<9"]
+pyinstaller = ["PyInstaller>=6.22.3,<7"]
 nuitka = ["Nuitka>=4.4.4,<5"]
-all-compilers = ["cx_Freeze>=8.0,<9", "PyInstaller>=6.0,<7", "Nuitka>=4.4.4,<5"]
+all-compilers = ["cx_Freeze>=8.7,<9", "PyInstaller>=6.22.3,<7", "Nuitka>=4.4.4,<5"]
 eztuf = ["eztuf>=1.2.0,<2"]
 # Deprecated alias of `eztuf`, kept for 5.x installs (`ezcompiler[tufup]`).
 tufup = ["eztuf>=1.2.0,<2"]
@@ -125,8 +125,8 @@ dev = [
     "pip-audit>=2.10,<3",
 
     # Compilers (all, for testing)
-    "cx_Freeze>=8.0,<9",
-    "PyInstaller>=6.0,<7",
+    "cx_Freeze>=8.7,<9",
+    "PyInstaller>=6.22.3,<7",
     "Nuitka>=4.4.4,<5",
 
     # Build and distribution

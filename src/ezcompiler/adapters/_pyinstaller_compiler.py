@@ -21,6 +21,7 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -128,7 +129,9 @@ class PyInstallerCompiler(BaseCompiler):
             cmd = self._build_command(console, onefile)
 
             # Run PyInstaller in subprocess, output streamed to a log file
-            self._run_compiler_process(cmd, "PyInstaller")
+            self._run_compiler_process(
+                cmd, "PyInstaller", env=self._process_environment()
+            )
 
             # PyInstaller --onedir creates a subfolder named after the
             # executable inside distpath.
@@ -188,6 +191,8 @@ class PyInstallerCompiler(BaseCompiler):
         cmd.extend(
             f"--hidden-import={pkg}" for pkg in config.packages + config.includes
         )
+        # A hidden import alone leaves out the submodules imported dynamically.
+        cmd.extend(f"--collect-submodules={pkg}" for pkg in config.packages)
         cmd.extend(f"--exclude-module={mod}" for mod in config.excludes)
 
         # Advanced options
@@ -205,6 +210,20 @@ class PyInstallerCompiler(BaseCompiler):
             )
         )
         return cmd
+
+    def _process_environment(self) -> dict[str, str]:
+        """Return the PyInstaller environment.
+
+        PyInstaller looks for submodules before it adds the folder of the
+        entry point to its search path: packages of a ``src/main.py`` project
+        are only found through PYTHONPATH.
+        """
+        env = dict(os.environ)
+        paths = [str(Path(self._config.main_file).resolve().parent)]
+        if env.get("PYTHONPATH"):
+            paths.append(env["PYTHONPATH"])
+        env["PYTHONPATH"] = os.pathsep.join(paths)
+        return env
 
     @staticmethod
     def _extra_option_args(options: dict[str, Any]) -> list[str]:
