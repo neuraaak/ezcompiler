@@ -45,7 +45,7 @@ from ._file_utils import FileUtils
 _FOLDER_MODE_OPTIONS = ("onedir", "standalone")
 
 # Every output-mode switch: the compilers emit the resolved one themselves.
-_MODE_OPTIONS = frozenset({"onefile", *_FOLDER_MODE_OPTIONS})
+_MODE_OPTIONS = frozenset({"onefile", "mode", *_FOLDER_MODE_OPTIONS})
 
 # eztuf's GUI installer for the only supported target (Windows x86_64), and
 # where eztuf.get_updater_path() looks for it: next to the eztuf package.
@@ -286,7 +286,8 @@ class CompilerUtils:
         Resolve the effective single-file mode for PyInstaller and Nuitka.
 
         ``compiler_options["onefile"]`` is the documented switch and wins when
-        present. A folder-mode switch set to True (``onedir`` for PyInstaller,
+        present, then Nuitka's own ``mode`` ("onefile" or "app" for a single
+        file). A folder-mode switch set to True (``onedir`` for PyInstaller,
         ``standalone`` for Nuitka) forces folder mode. Otherwise the legacy
         ``--onefile`` command-line flag decides (see ``check_onefile_mode``).
 
@@ -306,6 +307,8 @@ class CompilerUtils:
         options = compiler_options or {}
         if "onefile" in options:
             return bool(options["onefile"])
+        if "mode" in options:
+            return options["mode"] in ("onefile", "app")
         if any(options.get(key) is True for key in _FOLDER_MODE_OPTIONS):
             return False
         return CompilerUtils.check_onefile_mode()
@@ -318,8 +321,8 @@ class CompilerUtils:
         Drop the output-mode switches from compiler options.
 
         The compilers emit the mode flag resolved by ``resolve_onefile_mode``
-        themselves; forwarding ``onefile``/``onedir``/``standalone`` as well
-        would pass contradictory flags to the compiler.
+        themselves; forwarding ``onefile``/``onedir``/``standalone``/``mode``
+        as well would pass contradictory flags to the compiler.
 
         Args:
             compiler_options: The configuration's compiler options, or None

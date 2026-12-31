@@ -132,6 +132,16 @@ buttons, the background and the icon can now be chosen too, see
 [Secure updates](secure-updates.md#install-through-the-gui-installer). Their
 defaults keep the current layout.
 
+If you compile with Nuitka:
+
+- Nuitka 4.4.4 or later is required, the first series with official support for
+  Python 3.15.
+- `packages` now includes the submodules of each package, as with cx_Freeze.
+  Builds can be longer and larger. List a module in `includes` to add it alone,
+  or leave submodules out with `excludes`.
+- The application now restarts after an update installed by the graphical
+  installer. Regenerate the updater to get this fix.
+
 ## ✅ Result
 
 The next `ezcompiler compile` signs the release with eztuf, in the same tree

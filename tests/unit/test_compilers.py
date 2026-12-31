@@ -14,13 +14,17 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
+import sys
 from pathlib import Path
+
+import pytest
 
 from ezcompiler.adapters import BaseCompiler
 from ezcompiler.adapters._cx_freeze_compiler import CxFreezeCompiler
 from ezcompiler.adapters._nuitka_compiler import NuitkaCompiler
 from ezcompiler.adapters._pyinstaller_compiler import PyInstallerCompiler
 from ezcompiler.shared import CompilerConfig
+from ezcompiler.shared.exceptions import CompilationError
 from ezcompiler.utils import BoundedRunResult, ProcessUtils
 
 # ///////////////////////////////////////////////////////////////
@@ -387,3 +391,126 @@ class TestOnefileModeResolution:
         assert cmd.count("--standalone") == 1
         assert "--onefile" not in cmd
         assert compiler.zip_needed is True
+
+    @pytest.mark.parametrize(
+        ("mode", "flag"),
+        [
+            ("onefile", "--onefile"),
+            ("app", "--onefile"),
+            ("standalone", "--standalone"),
+            ("app-dist", "--standalone"),
+        ],
+    )
+    def test_should_translate_the_nuitka_mode_option(
+        self, temp_dir, monkeypatch, mode, flag
+    ) -> None:
+        cmd, compiler = self._run(temp_dir, monkeypatch, NuitkaCompiler, {"mode": mode})
+
+        assert flag in cmd
+        assert not any(arg.startswith("--mode") for arg in cmd)
+        assert compiler.zip_needed is (flag == "--standalone")
+
+    def test_should_refuse_a_nuitka_mode_without_a_program(
+        self, temp_dir, monkeypatch
+    ) -> None:
+        with pytest.raises(CompilationError, match="Unsupported Nuitka mode"):
+            self._run(temp_dir, monkeypatch, NuitkaCompiler, {"mode": "module"})
+
+
+class TestNuitkaCommand:
+    """Arguments given to Nuitka."""
+
+    @staticmethod
+    def _command(
+        temp_dir, monkeypatch, *, platform="win32", console=True, **fields
+    ) -> list[str]:
+        monkeypatch.setattr(sys, "argv", ["ezcompiler"])
+        monkeypatch.setattr(sys, "platform", platform)
+        main_file = temp_dir / "main.py"
+        main_file.write_text("# test")
+        values = {
+            "version": "1.0.0",
+            "project_name": "TestProject",
+            "main_file": str(main_file),
+            "include_files": {"files": [], "folders": []},
+            "output_folder": temp_dir / "dist",
+        }
+        compiler = NuitkaCompiler(CompilerConfig(**(values | fields)))
+        return compiler._build_command(console=console, onefile=False)
+
+    def test_should_repeat_an_option_given_as_a_list(
+        self, temp_dir, monkeypatch
+    ) -> None:
+        cmd = self._command(
+            temp_dir,
+            monkeypatch,
+            compiler_options={"enable-plugin": ["tk-inter", "pyside6"]},
+        )
+        assert "--enable-plugin=tk-inter" in cmd
+        assert "--enable-plugin=pyside6" in cmd
+
+    def test_should_include_packages_with_their_submodules(
+        self, temp_dir, monkeypatch
+    ) -> None:
+        cmd = self._command(
+            temp_dir, monkeypatch, packages=["pkg", "sys"], includes=["pkg.sub"]
+        )
+        assert "--include-package=pkg" in cmd
+        assert "--include-module=pkg.sub" in cmd
+        # Nuitka crashes on --include-package with a built-in module.
+        assert "--include-module=sys" in cmd
+
+    @pytest.mark.parametrize(
+        ("version", "expected"),
+        [("1.2.0-rc.1", "1.2.0"), ("2.1", "2.1"), ("1.2.3.4.5", "1.2.3.4")],
+    )
+    def test_should_only_give_numbers_as_windows_versions(
+        self, temp_dir, monkeypatch, version, expected
+    ) -> None:
+        cmd = self._command(temp_dir, monkeypatch, version=version, company_name="Acme")
+        assert f"--product-version={expected}" in cmd
+        assert f"--file-version={expected}" in cmd
+        assert any(
+            arg.startswith("--copyright=") and arg.endswith("Acme") for arg in cmd
+        )
+
+    @pytest.mark.parametrize(
+        ("options", "expected"),
+        [
+            ({}, ["--msvc=latest"]),
+            ({"zig": False}, ["--msvc=latest"]),
+            ({"zig": True}, ["--zig"]),
+            ({"msvc": "14.3"}, ["--msvc=14.3"]),
+        ],
+    )
+    def test_should_select_a_single_c_compiler_on_windows(
+        self, temp_dir, monkeypatch, options, expected
+    ) -> None:
+        cmd = self._command(temp_dir, monkeypatch, compiler_options=options)
+        assert [arg for arg in cmd if arg.startswith(("--msvc", "--zig"))] == expected
+
+    @pytest.mark.parametrize(
+        ("console", "options", "expected"),
+        [
+            (True, {}, []),
+            (False, {}, ["disable"]),
+            (False, {"windows-console-mode": "attach"}, ["attach"]),
+        ],
+    )
+    def test_should_set_the_console_mode_on_windows(
+        self, temp_dir, monkeypatch, console, options, expected
+    ) -> None:
+        cmd = self._command(
+            temp_dir, monkeypatch, console=console, compiler_options=options
+        )
+        prefix = "--windows-console-mode="
+        modes = [arg.removeprefix(prefix) for arg in cmd if arg.startswith(prefix)]
+        assert modes == expected
+
+    def test_should_not_pass_windows_options_elsewhere(
+        self, temp_dir, monkeypatch
+    ) -> None:
+        cmd = self._command(temp_dir, monkeypatch, platform="linux", console=False)
+        assert not any(
+            arg.startswith(("--msvc", "--windows", "--product")) for arg in cmd
+        )

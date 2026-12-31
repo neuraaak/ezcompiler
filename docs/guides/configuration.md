@@ -134,9 +134,23 @@ Choose the backend that matches your distribution requirements.
     config = CompilerConfig(
         ...,
         compiler="Nuitka",
-        compiler_options={"onefile": True, "show-progress": True},
+        compiler_options={
+            "onefile": True,
+            "enable-plugin": ["tk-inter"],  # a list repeats the option
+            "windows-console-mode": "attach",
+        },
     )
     ```
+
+    Any [Nuitka option](https://nuitka.net/user-documentation/user-manual.html)
+    can be given without its leading dashes. On Windows, ezcompiler asks for the
+    latest Visual Studio compiler. Set `"zig": True` to compile without Visual
+    Studio, or `"msvc"` to choose a version.
+
+    `packages` includes each package with its submodules, `includes` a single
+    module. `optimize` and `strip` have no effect with Nuitka. The Windows
+    properties of the executable only hold numbers: version `1.2.0-rc.1` is
+    shown as `1.2.0`.
 
 === "Compiler timeout"
 

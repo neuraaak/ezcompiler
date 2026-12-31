@@ -19,13 +19,27 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+# Third-party imports
+from packaging.version import Version
 
 # Local imports
 from ..shared import CompilerConfig
 from ..shared.exceptions import CompilationError
 from .base_compiler import BaseCompiler
+
+# ///////////////////////////////////////////////////////////////
+# CONSTANTS
+# ///////////////////////////////////////////////////////////////
+
+# Values of Nuitka's own "mode" option that produce a distributable program.
+_PROGRAM_MODES = ("app", "onefile", "app-dist", "standalone")
+
+# Options that choose the C compiler on Windows.
+_C_COMPILER_OPTIONS = ("msvc", "zig", "mingw64")
 
 # ///////////////////////////////////////////////////////////////
 # CLASSES
@@ -119,6 +133,13 @@ class NuitkaCompiler(BaseCompiler):
         from ..utils._compiler_utils import UPDATER_GUI_BUNDLE_DIR, CompilerUtils
 
         config = self._config
+        options = config.compiler_options
+        mode = options.get("mode")
+        if mode is not None and mode not in _PROGRAM_MODES:
+            raise CompilationError(
+                f"Unsupported Nuitka mode {mode!r}: use one of "
+                f"{', '.join(_PROGRAM_MODES)}."
+            )
         cmd = [
             sys.executable,
             "-m",
@@ -131,11 +152,13 @@ class NuitkaCompiler(BaseCompiler):
             "--onefile" if onefile else "--standalone",
         ]
 
-        # Windows: use MSVC backend (MinGW64 not supported on Python 3.13+)
+        # Windows: use MSVC (Nuitka refuses MinGW64 on Python 3.13+), unless
+        # the options choose a compiler: Nuitka refuses two of them.
         if sys.platform == "win32":
-            cmd.append("--msvc=latest")
-            if not console:
-                cmd.append("--windows-disable-console")
+            if not any(options.get(key) for key in _C_COMPILER_OPTIONS):
+                cmd.append("--msvc=latest")
+            if not console and "windows-console-mode" not in options:
+                cmd.append("--windows-console-mode=disable")
 
         # Icon support
         if config.icon:
@@ -155,11 +178,15 @@ class NuitkaCompiler(BaseCompiler):
             for file in CompilerUtils.updater_gui_files(config)
         )
 
-        # Include packages and modules (both use --include-module to avoid
-        # crashes with stdlib built-in modules that have no __path__)
+        # Packages come with their submodules. Nuitka crashes when asked for a
+        # built-in module, which has no file, as a package.
         cmd.extend(
-            f"--include-module={mod}" for mod in config.packages + config.includes
+            f"--include-module={pkg}"
+            if pkg in sys.builtin_module_names
+            else f"--include-package={pkg}"
+            for pkg in config.packages
         )
+        cmd.extend(f"--include-module={mod}" for mod in config.includes)
 
         # Exclude modules
         cmd.extend(f"--nofollow-import-to={mod}" for mod in config.excludes)
@@ -172,22 +199,27 @@ class NuitkaCompiler(BaseCompiler):
             cmd.append("--debug")
 
         # The output mode is emitted above from the resolved value.
-        cmd.extend(
-            self._extra_option_args(
-                CompilerUtils.without_mode_options(config.compiler_options)
-            )
-        )
+        cmd.extend(self._extra_option_args(CompilerUtils.without_mode_options(options)))
         return cmd
 
     def _windows_metadata_args(self) -> list[str]:
-        """Return the Windows version-resource flags."""
+        """Return the Windows version-resource flags.
+
+        Windows only stores up to four numbers: a pre-release such as
+        ``1.2.0-rc.1`` is reported as ``1.2.0``.
+        """
         config = self._config
+        version = ".".join(str(part) for part in Version(config.version).release[:4])
         args = [
             f"--product-name={config.project_name}",
-            f"--product-version={config.version}",
+            f"--product-version={version}",
+            f"--file-version={version}",
         ]
         if config.company_name:
             args.append(f"--company-name={config.company_name}")
+            args.append(
+                f"--copyright=Copyright (c) {datetime.now().year} {config.company_name}"
+            )
         if config.project_description:
             args.append(f"--file-description={config.project_description}")
         return args
@@ -196,14 +228,17 @@ class NuitkaCompiler(BaseCompiler):
     def _extra_option_args(options: dict[str, Any]) -> list[str]:
         """Format compiler_options as Nuitka flags.
 
-        ``{"option-name": "value"}`` gives ``--option-name=value`` and
-        ``{"option-flag": True}`` gives ``--option-flag`` (False is dropped).
+        ``{"option-name": "value"}`` gives ``--option-name=value``,
+        ``{"option-flag": True}`` gives ``--option-flag`` (False is dropped)
+        and a list repeats the option once per item.
         """
         args: list[str] = []
         for key, value in options.items():
             if isinstance(value, bool):
                 if value:
                     args.append(f"--{key}")
+            elif isinstance(value, list):
+                args.extend(f"--{key}={item}" for item in value)
             else:
                 args.append(f"--{key}={value}")
         return args

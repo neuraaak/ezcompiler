@@ -167,7 +167,7 @@ PYTHONPATH=src lint-imports
 | **tomli-w**   | 1.2+        | `pyproject.toml` generation                      |
 | **packaging** | 25+         | Version parsing                                  |
 
-Optional extras: `cx-freeze` (8.x), `pyinstaller` (6.x), `nuitka` (4.x),
+Optional extras: `cx-freeze` (8.x), `pyinstaller` (6.x), `nuitka` (4.4.4+),
 `all-compilers`, `eztuf` (signed updates) and `r2` (Cloudflare R2 uploads).
 
 ## 🔧 Quick API Reference

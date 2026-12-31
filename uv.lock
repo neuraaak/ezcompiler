@@ -726,8 +726,8 @@ requires-dist = [
     { name = "eztuf", marker = "extra == 'eztuf'", specifier = ">=1.2.0,<2" },
     { name = "eztuf", marker = "extra == 'tufup'", specifier = ">=1.2.0,<2" },
     { name = "jinja2", specifier = ">=3.1.6,<4" },
-    { name = "nuitka", marker = "extra == 'all-compilers'", specifier = ">=4.0,<5" },
-    { name = "nuitka", marker = "extra == 'nuitka'", specifier = ">=4.0,<5" },
+    { name = "nuitka", marker = "extra == 'all-compilers'", specifier = ">=4.4.4,<5" },
+    { name = "nuitka", marker = "extra == 'nuitka'", specifier = ">=4.4.4,<5" },
     { name = "packaging", specifier = ">=25" },
     { name = "pyinstaller", marker = "extra == 'all-compilers'", specifier = ">=6.0,<7" },
     { name = "pyinstaller", marker = "extra == 'pyinstaller'", specifier = ">=6.0,<7" },
@@ -748,7 +748,7 @@ dev = [
     { name = "grimp", specifier = ">=3.20,<4" },
     { name = "import-linter", specifier = ">=2.17,<3" },
     { name = "mkdocstrings", extras = ["python"], specifier = ">=1.0,<2" },
-    { name = "nuitka", specifier = ">=4.0,<5" },
+    { name = "nuitka", specifier = ">=4.4.4,<5" },
     { name = "pip-audit", specifier = ">=2.10,<3" },
     { name = "poethepoet", specifier = ">=0.49,<0.50" },
     { name = "pre-commit", specifier = ">=4.5,<5" },
@@ -1570,9 +1570,9 @@ wheels = [
 
 [[package]]
 name = "nuitka"
-version = "4.4.1"
+version = "4.4.4"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/38/52/f88a5b22183c26483ea6853971531e2576794a889aa6283faf4c75f89b33/nuitka-4.4.1.tar.gz", hash = "sha256:217fe3dcf4c9a7a946286c48a3e539517674298af8d42975b47576b3adedbf17", size = 4948510, upload-time = "2026-12-01T12:32:11.847Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f2/00/b1b9661c006976e88b393032a6b6e8a21ec564222eefb7cf8b875fc63c28/nuitka-4.4.4.tar.gz", hash = "sha256:9bd3f93943d96f2688a25a23879560c4aa0b95c9c4b8033f88f718669273c4e5", size = 5071664, upload-time = "2026-12-17T16:55:40.15Z" }
 
 [[package]]
 name = "packageurl-python"
