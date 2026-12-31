@@ -357,6 +357,8 @@ def _load_generated_update(
 def test_gui_install_should_disable_restart_only_in_source_mode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, frozen: bool
 ) -> None:
+    # settings.py reads sys.frozen when it is imported.
+    monkeypatch.setattr(sys, "frozen", frozen, raising=False)
     update = _load_generated_update(tmp_path, monkeypatch)
     calls: list[dict[str, Any]] = []
     client = types.SimpleNamespace(
@@ -368,14 +370,33 @@ def test_gui_install_should_disable_restart_only_in_source_mode(
         "_refresh_and_check",
         lambda _client, _pre: types.SimpleNamespace(version="2.0.0"),
     )
-    monkeypatch.setattr(sys, "frozen", frozen, raising=False)
 
     assert update.check_and_apply(skip_confirmation=True) is True
 
     assert len(calls) == 1
     assert calls[0]["gui"] is True
-    expected = None if frozen else []
+    expected = [sys.executable, *sys.argv[1:]] if frozen else []
     assert calls[0]["restart_command"] == expected
+
+
+@pytest.mark.parametrize("compiled", [False, True])
+def test_settings_should_locate_a_nuitka_executable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, compiled: bool
+) -> None:
+    """Nuitka sets __compiled__, not sys.frozen, and argv[0] is the .exe."""
+    _load_generated_update(tmp_path, monkeypatch)
+    settings = tmp_path / "updater" / "settings.py"
+    executable = tmp_path / "installed" / "App.exe"
+    monkeypatch.setattr(sys, "argv", [str(executable), "--foo"])
+    scope: dict[str, Any] = {"__file__": str(settings)}
+    if compiled:
+        scope["__compiled__"] = object()
+
+    exec(compile(settings.read_text("utf-8"), settings, "exec"), scope)  # noqa: S102
+
+    assert scope["EXECUTABLE"] == (executable if compiled else None)
+    expected = executable if compiled else settings
+    assert scope["INSTALL_DIR"] == expected.parent
 
 
 @pytest.mark.parametrize("with_icon", [False, True])

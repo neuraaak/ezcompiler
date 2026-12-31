@@ -31,6 +31,7 @@ from tuf.ngclient import FetcherInterface
 from settings import (
     APP_NAME,
     CACHE_DIR,
+    EXECUTABLE,
     GUI_ACCENT,
     GUI_BACKGROUND,
     GUI_BUTTONS,
@@ -232,7 +233,7 @@ def check_and_apply(
     print(f"[update] new version available: {new_target.version} (current: {VERSION})")
     if UPDATER_GUI:
         # The GUI confirms (unless skipped), waits for this process to exit,
-        # copies the files with rollback on error, then restarts the frozen app
+        # copies the files with rollback on error, then restarts the compiled app
         # automatically after a 3 s countdown (closing the window skips it).
         return client.download_and_apply_update(
             confirm=_confirm,
@@ -246,11 +247,12 @@ def check_and_apply(
             gui_background=GUI_BACKGROUND,
             # Absent when running from source: eztuf then shows the initial.
             gui_icon=Path(eztuf.__file__).parents[1] / GUI_ICON if GUI_ICON else None,
-            restart_command=None if getattr(sys, "frozen", False) else [],
+            # Same arguments as this launch. No restart from source.
+            restart_command=[str(EXECUTABLE), *sys.argv[1:]] if EXECUTABLE else [],
         )
     install_kwargs = {}
     if ON_WINDOWS:
-        exe_name = Path(sys.executable).name if getattr(sys, "frozen", False) else f"{APP_NAME}.exe"
+        exe_name = EXECUTABLE.name if EXECUTABLE else f"{APP_NAME}.exe"
         install_kwargs = {
             "batch_template": _WIN_RESTART_BATCH_TEMPLATE,
             "batch_template_extra_kwargs": {"exe_name": exe_name},
