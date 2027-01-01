@@ -24,6 +24,10 @@ Add a regression test for a bug fix. Update examples and documentation when
 behavior changes. Run `uv run poe check` again before submitting code and
 `uv run poe docs-build` when you change the documentation site.
 
+Edit logos and the favicon in `assets/branding/`. Both `uv run poe docs` and
+`uv run poe docs-build` copy them to `docs/assets/branding/` before Zensical
+starts. Restart the preview after changing the originals.
+
 Build a small sample project in a temporary directory. Name the backend and
 platform you tested. Mock publishing so tests cannot upload release artifacts.
 

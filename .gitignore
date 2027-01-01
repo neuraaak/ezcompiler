@@ -90,6 +90,7 @@ bandit_report.html
 .coverage
 coverage.xml
 htmlcov/
+/docs/assets/branding/
 docs/coverage/
 .coverage.*
 

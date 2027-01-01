@@ -14,7 +14,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ezcompiler"
-version = "5.5.1"
+version = "5.5.2"
 description = "Project compilation and distribution framework for Python projects"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.13"
@@ -169,8 +169,9 @@ format = "ruff format ."
 format-check = "ruff format --check ."
 typecheck = "ty check src/ezcompiler/"
 build = "uv build"
-docs = "zensical serve"
-docs-build = "zensical build --clean --strict"
+docs-assets = '''python -c "import shutil; shutil.copytree('assets/branding', 'docs/assets/branding', dirs_exist_ok=True)"'''
+docs = { cmd = "zensical serve", deps = ["docs-assets"] }
+docs-build = { cmd = "zensical build --clean --strict", deps = ["docs-assets"] }
 docs-coverage = "pytest --cov=src/ezcompiler --cov-report=html:docs/coverage/report --cov-report=xml -q"
 docs-demo = "python .scripts/dev/record_docs_demo.py"
 docs-widgets = "python .scripts/dev/generate_docs_widgets.py"

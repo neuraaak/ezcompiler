@@ -22,6 +22,7 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "assets/branding/**"
       - "includes/**"
       - "mkdocs.yml"
       - "overrides/**"
@@ -114,6 +115,9 @@ jobs:
       # (commit pinned in uv.lock). The mike steps below run with --no-sync so
       # they use this environment as is and never resolve anything again.
       - run: uv sync --frozen --no-build --group docs --group test --group deploy
+
+      - name: Stage branding for Mike
+        run: uv run --no-sync poe docs-assets
 
       - name: Generate coverage report
         run: uv run --frozen --no-build poe docs-coverage
