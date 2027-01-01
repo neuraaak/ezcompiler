@@ -54,7 +54,7 @@ pytest tests/
 ### 6. Build the documentation in strict mode
 
 ```bash
-zensical build --strict
+uv run poe docs-build
 ```
 
 The animated demo and the
@@ -72,7 +72,7 @@ uv run poe docs-widgets   # write both fragments, after a change of the options
 - [ ] `ty check` completes with expected diagnostics only.
 - [ ] `lint-imports` reports no contract violations.
 - [ ] `pytest` passes for all impacted modules.
-- [ ] `zensical build --strict` succeeds with no warnings.
+- [ ] `uv run poe docs-build` succeeds with no warnings.
 - [ ] Any changed docs remain copy-paste runnable.
 
 ## ✅ Result
