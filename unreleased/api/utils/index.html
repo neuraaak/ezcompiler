@@ -132,7 +132,7 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../.." title="EzCompiler Documentation" class="md-header__button md-logo" aria-label="EzCompiler Documentation" data-md-component="logo">
       
-  <img src="../../assets/logo-min.png" alt="EzCompiler Documentation">
+  <img src="../../assets/logo.svg" alt="EzCompiler Documentation">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -513,7 +513,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href="../.." title="EzCompiler Documentation" class="md-nav__button md-logo" aria-label="EzCompiler Documentation" data-md-component="logo">
       
-  <img src="../../assets/logo-min.png" alt="EzCompiler Documentation">
+  <img src="../../assets/logo.svg" alt="EzCompiler Documentation">
 
     </a>
     EzCompiler Documentation
@@ -1707,6 +1707,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;updater_gui_binary
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ezcompiler.utils.CompilerUtils.updater_gui_files" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;updater_gui_files
       </span>
     </span>
   </a>
@@ -3349,6 +3360,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;updater_gui_binary
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ezcompiler.utils.CompilerUtils.updater_gui_files" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;updater_gui_files
       </span>
     </span>
   </a>
@@ -7242,7 +7264,8 @@ result = TemplateProcessor.process_template_with_mockup(template)</p>
 
 <details class="note" open>
   <summary>Note</summary>
-  <p>Converts version string to tuple format (e.g., "1.0.0" -&gt; "(1, 0, 0, 0)")
+  <p>Converts version string to tuple format (e.g., "1.0.0" -&gt; "(1, 0, 0, 0)"),
+without its pre-release suffix ("1.2.0-rc.1" -&gt; "(1, 2, 0, 0)"),
 and automatically includes current year for copyright.</p>
 </details>
 
@@ -8112,6 +8135,119 @@ build).</p>
 <div class="doc doc-object doc-function">
 
 
+<h3 id="ezcompiler.utils.CompilerUtils.updater_gui_files" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">updater_gui_files</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-staticmethod"><code>staticmethod</code></small>
+  </span>
+
+<a href="#ezcompiler.utils.CompilerUtils.updater_gui_files" class="headerlink" title="Anchor link to this section">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">updater_gui_files</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;CompilerConfig&lt;/span&gt;
+
+
+  &lt;span class=&quot;doc doc-labels&quot;&gt;
+      &lt;small class=&quot;doc doc-label doc-label-dataclass&quot;&gt;&lt;code&gt;dataclass&lt;/code&gt;&lt;/small&gt;
+  &lt;/span&gt; (&lt;code&gt;ezcompiler.shared.CompilerConfig&lt;/code&gt;)" href="../shared/#ezcompiler.shared.CompilerConfig">CompilerConfig</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="list">list</span></span><span class="p">[</span><span class="n"><span title="pathlib.Path">Path</span></span><span class="p">]</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Return the files to embed under <code>UPDATER_GUI_BUNDLE_DIR</code>.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>config</code>
+            </td>
+            <td>
+                  <code><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;CompilerConfig&lt;/span&gt;
+
+
+  &lt;span class=&quot;doc doc-labels&quot;&gt;
+      &lt;small class=&quot;doc doc-label doc-label-dataclass&quot;&gt;&lt;code&gt;dataclass&lt;/code&gt;&lt;/small&gt;
+  &lt;/span&gt; (&lt;code&gt;ezcompiler.shared.CompilerConfig&lt;/code&gt;)" href="../shared/#ezcompiler.shared.CompilerConfig">CompilerConfig</a></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>CompilerConfig; only the <code>tuf_updater_gui</code> options are
+read.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="list">list</span>[<span title="pathlib.Path">Path</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>list[Path]: The GUI installer and its icon, if one is set. Empty
+when the GUI installer is not requested.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="ezcompiler.shared.exceptions.utils.CompilerNotAvailableError">CompilerNotAvailableError</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>See <code>updater_gui_binary</code>.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h3 id="ezcompiler.utils.CompilerUtils.get_windows_base_for_console" class="doc doc-heading">
 <code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">get_windows_base_for_console</span>
 
@@ -8292,7 +8428,8 @@ True</p>
 
         <p>Resolve the effective single-file mode for PyInstaller and Nuitka.</p>
 <p><code>compiler_options["onefile"]</code> is the documented switch and wins when
-present. A folder-mode switch set to True (<code>onedir</code> for PyInstaller,
+present, then Nuitka's own <code>mode</code> ("onefile" or "app" for a single
+file). A folder-mode switch set to True (<code>onedir</code> for PyInstaller,
 <code>standalone</code> for Nuitka) forces folder mode. Otherwise the legacy
 <code>--onefile</code> command-line flag decides (see <code>check_onefile_mode</code>).</p>
 <p>The result drives the compiler arguments, the output layout and the
@@ -8390,8 +8527,8 @@ True</p>
 
         <p>Drop the output-mode switches from compiler options.</p>
 <p>The compilers emit the mode flag resolved by <code>resolve_onefile_mode</code>
-themselves; forwarding <code>onefile</code>/<code>onedir</code>/<code>standalone</code> as well
-would pass contradictory flags to the compiler.</p>
+themselves; forwarding <code>onefile</code>/<code>onedir</code>/<code>standalone</code>/<code>mode</code>
+as well would pass contradictory flags to the compiler.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -9403,9 +9540,10 @@ if result.returncode == 0:
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="o">*</span><span class="p">,</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">timeout</span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">cwd</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="n"><span title="pathlib.Path">Path</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">log_prefix</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s2">"ezcompiler-"</span><span class="p">,</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">tail_lines</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="n"><span title="ezcompiler.utils._process_utils.DEFAULT_TAIL_LINES">DEFAULT_TAIL_LINES</span></span><span class="p">,</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;BoundedRunResult&lt;/span&gt;
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">env</span><span class="p">:</span> <span class="n"><span title="collections.abc.Mapping">Mapping</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="str">str</span></span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">log_prefix</span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s2">"ezcompiler-"</span><span class="p">,</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">tail_lines</span><span class="p">:</span> <span class="n"><span title="int">int</span></span> <span class="o">=</span> <span class="n"><span title="ezcompiler.utils._process_utils.DEFAULT_TAIL_LINES">DEFAULT_TAIL_LINES</span></span><span class="p">,</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="&lt;code class=&quot;doc-symbol doc-symbol-heading doc-symbol-class&quot;&gt;&lt;/code&gt;            &lt;span class=&quot;doc doc-object-name doc-class-name&quot;&gt;BoundedRunResult&lt;/span&gt;
 
 
   &lt;span class=&quot;doc doc-labels&quot;&gt;
@@ -9474,6 +9612,22 @@ in place; the caller decides whether to keep it.</p>
             <td>
               <div class="doc-md-description">
                 <p>Working directory of the process</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>env</code>
+            </td>
+            <td>
+                  <code><span title="collections.abc.Mapping">Mapping</span>[<span title="str">str</span>, <span title="str">str</span>] | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Environment of the process; <code>None</code> inherits the current one</p>
               </div>
             </td>
             <td>

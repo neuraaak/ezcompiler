@@ -132,7 +132,7 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../.." title="EzCompiler Documentation" class="md-header__button md-logo" aria-label="EzCompiler Documentation" data-md-component="logo">
       
-  <img src="../../assets/logo-min.png" alt="EzCompiler Documentation">
+  <img src="../../assets/logo.svg" alt="EzCompiler Documentation">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -513,7 +513,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href="../.." title="EzCompiler Documentation" class="md-nav__button md-logo" aria-label="EzCompiler Documentation" data-md-component="logo">
       
-  <img src="../../assets/logo-min.png" alt="EzCompiler Documentation">
+  <img src="../../assets/logo.svg" alt="EzCompiler Documentation">
 
     </a>
     EzCompiler Documentation
@@ -1004,6 +1004,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         🔄 From an earlier 5.x to 5.4
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-54-to-55" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        🔄 From 5.4 to 5.5
       </span>
     </span>
   </a>
@@ -1635,6 +1646,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#from-54-to-55" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        🔄 From 5.4 to 5.5
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#result" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1742,7 +1764,8 @@ instead of tufup. eztuf is the tufup fork ported to python-tuf 7: it keeps
 tufup's on-disk layout, so your TUF repository and the applications already
 installed keep working. Two things change on your side: the extra to install
 and the format of the signing keys.</p>
-<p>Already on 5.x? Go to <a data-preview="" href="#from-an-earlier-5x-to-54">From an earlier 5.x to 5.4</a>.</p>
+<p>Already on 5.x? Go to <a data-preview="" href="#from-an-earlier-5x-to-54">From an earlier 5.x to 5.4</a>,
+then to <a data-preview="" href="#from-54-to-55">From 5.4 to 5.5</a>.</p>
 <hr />
 <h2 id="prerequisites">🔧 Prerequisites<a class="headerlink" href="#prerequisites" title="Anchor link to this section">&para;</a></h2>
 <ul>
@@ -1873,6 +1896,37 @@ warning is possible; they are removed in 6.0.</p>
 <li>To use <code>tuf_update_url_env</code>, regenerate the updater and rebuild the app.
   Applications already installed keep their update URL.</li>
 </ul>
+<h2 id="from-54-to-55">🔄 From 5.4 to 5.5<a class="headerlink" href="#from-54-to-55" title="Anchor link to this section">&para;</a></h2>
+<p>5.5 needs eztuf 1.2, which <code>pip install --upgrade "ezcompiler[eztuf]"</code> installs.
+Regenerate the updater, then rebuild the app.</p>
+<p>If you use <code>tuf_updater_gui</code>, the update window now follows the language of the
+system, in English or French. It was always in French before: set
+<code>tuf_updater_gui_language = "fr"</code> in <code>release</code> to keep it. The layout, the
+buttons, the background and the icon can now be chosen too, see
+<a data-preview="" href="../secure-updates/#install-through-the-gui-installer">Secure updates</a>. Their
+defaults keep the current layout.</p>
+<p>If you compile with Nuitka:</p>
+<ul>
+<li>Nuitka 4.4.4 or later is required, the first series with official support for
+  Python 3.15.</li>
+<li><code>packages</code> now includes the submodules of each package, as with cx_Freeze.
+  Builds can be longer and larger. List a module in <code>includes</code> to add it alone,
+  or leave submodules out with <code>excludes</code>.</li>
+<li>The application now restarts after an update installed by the graphical
+  installer. Regenerate the updater to get this fix.</li>
+</ul>
+<p>If you compile with PyInstaller:</p>
+<ul>
+<li>PyInstaller 6.22.3 or later is required. It supports Python 3.15 and fixes a
+  security issue of single-file applications.</li>
+<li><code>packages</code> now includes the submodules of each package, as with cx_Freeze.</li>
+<li>A single-file application now restarts after an update. Regenerate the
+  updater to get this fix.</li>
+<li>A pre-release version such as <code>1.2.0-rc.1</code> no longer produces an invalid
+  Windows version file.</li>
+</ul>
+<p>If you compile with cx_Freeze, version 8.7 or later is required, the first with
+support for Python 3.15.</p>
 <h2 id="result">✅ Result<a class="headerlink" href="#result" title="Anchor link to this section">&para;</a></h2>
 <p>The next <code>ezcompiler compile</code> signs the release with eztuf, in the same tree
 as before. Optionally, enable the native GUI installer with

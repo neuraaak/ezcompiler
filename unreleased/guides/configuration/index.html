@@ -132,7 +132,7 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../.." title="EzCompiler Documentation" class="md-header__button md-logo" aria-label="EzCompiler Documentation" data-md-component="logo">
       
-  <img src="../../assets/logo-min.png" alt="EzCompiler Documentation">
+  <img src="../../assets/logo.svg" alt="EzCompiler Documentation">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -513,7 +513,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href="../.." title="EzCompiler Documentation" class="md-nav__button md-logo" aria-label="EzCompiler Documentation" data-md-component="logo">
       
-  <img src="../../assets/logo-min.png" alt="EzCompiler Documentation">
+  <img src="../../assets/logo.svg" alt="EzCompiler Documentation">
 
     </a>
     EzCompiler Documentation
@@ -1802,6 +1802,9 @@ by stripping development-only tools.</p>
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>    <span class="n">compiler_options</span><span class="o">=</span><span class="p">{</span><span class="s2">"onefile"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"windowed"</span><span class="p">:</span> <span class="kc">False</span><span class="p">},</span>
 </span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="p">)</span>
 </span></code></pre></div>
+<p><code>packages</code> includes each package with its submodules, <code>includes</code> a single
+module. PyInstaller imports the packages during the build to list their
+submodules.</p>
 </div>
 <div class="tabbed-block">
 <div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">config</span> <span class="o">=</span> <span class="n">CompilerConfig</span><span class="p">(</span>
@@ -1812,17 +1815,32 @@ by stripping development-only tools.</p>
 </span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>        <span class="s2">"zip_exclude_packages"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"test"</span><span class="p">],</span>
 </span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>        <span class="s2">"include_msvcr"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
 </span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a>        <span class="s2">"optimize"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
-</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>    <span class="p">},</span>
-</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="p">)</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a>        <span class="s2">"uac_admin"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>  <span class="c1"># ask for administrator rights at startup</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>    <span class="p">},</span>
+</span><span id="__span-6-11"><a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="p">)</span>
 </span></code></pre></div>
+<p><code>uac_admin</code>, <code>uac_uiaccess</code>, <code>manifest</code>, <code>copyright</code> and <code>trademarks</code> apply
+to the executable, the other options to the cx_Freeze <code>build_exe</code> command.</p>
 </div>
 <div class="tabbed-block">
 <div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">config</span> <span class="o">=</span> <span class="n">CompilerConfig</span><span class="p">(</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>    <span class="o">...</span><span class="p">,</span>
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>    <span class="n">compiler</span><span class="o">=</span><span class="s2">"Nuitka"</span><span class="p">,</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>    <span class="n">compiler_options</span><span class="o">=</span><span class="p">{</span><span class="s2">"onefile"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"show-progress"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="p">)</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>    <span class="n">compiler_options</span><span class="o">=</span><span class="p">{</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>        <span class="s2">"onefile"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>        <span class="s2">"enable-plugin"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"tk-inter"</span><span class="p">],</span>  <span class="c1"># a list repeats the option</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>        <span class="s2">"windows-console-mode"</span><span class="p">:</span> <span class="s2">"attach"</span><span class="p">,</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>    <span class="p">},</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="p">)</span>
 </span></code></pre></div>
+<p>Any <a href="https://nuitka.net/user-documentation/user-manual.html">Nuitka option</a>
+can be given without its leading dashes. On Windows, ezcompiler asks for the
+latest Visual Studio compiler. Set <code>"zig": True</code> to compile without Visual
+Studio, or <code>"msvc"</code> to choose a version.</p>
+<p><code>packages</code> includes each package with its submodules, <code>includes</code> a single
+module. <code>optimize</code> and <code>strip</code> have no effect with Nuitka. The Windows
+properties of the executable only hold numbers: version <code>1.2.0-rc.1</code> is
+shown as <code>1.2.0</code>.</p>
 </div>
 <div class="tabbed-block">
 <p>Each compiler run has a deadline, one hour by default. When it expires,
@@ -1975,6 +1993,31 @@ table and the 4.0.0 migration.</p>
 <td style="text-align: left;"><code>tuf_updater_gui_accent</code></td>
 <td style="text-align: left;"><code>"#6C63FF"</code></td>
 <td style="text-align: left;">Accent colour, as <code>#RRGGBB</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui_language</code></td>
+<td style="text-align: left;"><code>"system"</code></td>
+<td style="text-align: left;"><code>en</code>, <code>fr</code> or <code>system</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui_layout</code></td>
+<td style="text-align: left;"><code>"classic"</code></td>
+<td style="text-align: left;"><code>classic</code>, <code>centered</code>, <code>split</code> or <code>compact</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui_buttons</code></td>
+<td style="text-align: left;"><code>"rounded"</code></td>
+<td style="text-align: left;"><code>rounded</code>, <code>pill</code> or <code>square</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui_background</code></td>
+<td style="text-align: left;"><code>"plain"</code></td>
+<td style="text-align: left;"><code>plain</code>, <code>cubes</code>, <code>data</code>, <code>matrix</code>, <code>ripple</code>, <code>contours</code>, <code>circuit</code> or <code>orbits</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui_icon</code></td>
+<td style="text-align: left;"><code>""</code></td>
+<td style="text-align: left;">PNG or ICO file shown instead of the application's initial</td>
 </tr>
 </tbody>
 </table>

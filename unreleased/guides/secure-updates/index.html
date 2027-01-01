@@ -132,7 +132,7 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="../.." title="EzCompiler Documentation" class="md-header__button md-logo" aria-label="EzCompiler Documentation" data-md-component="logo">
       
-  <img src="../../assets/logo-min.png" alt="EzCompiler Documentation">
+  <img src="../../assets/logo.svg" alt="EzCompiler Documentation">
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -513,7 +513,7 @@
   <label class="md-nav__title" for="__drawer">
     <a href="../.." title="EzCompiler Documentation" class="md-nav__button md-logo" aria-label="EzCompiler Documentation" data-md-component="logo">
       
-  <img src="../../assets/logo-min.png" alt="EzCompiler Documentation">
+  <img src="../../assets/logo.svg" alt="EzCompiler Documentation">
 
     </a>
     EzCompiler Documentation
@@ -2279,19 +2279,88 @@ Closing the window during the countdown skips the restart. Enable it in the
 </span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="n">tuf_updater_gui</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
 </span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="n">tuf_updater_gui_theme</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"dark"</span><span class="w">      </span><span class="c1"># "light", "dark" or "system" (default)</span>
 </span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="n">tuf_updater_gui_accent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"#1E90FF"</span><span class="w">  </span><span class="c1"># #RRGGBB, default "#6C63FF"</span>
+</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="n">tuf_updater_gui_layout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"centered"</span>
+</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="n">tuf_updater_gui_buttons</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"pill"</span>
+</span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="n">tuf_updater_gui_background</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"contours"</span>
+</span><span id="__span-19-9"><a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a><span class="n">tuf_updater_gui_icon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"assets/icon.png"</span>
 </span></code></pre></div>
-<p>The theme follows the OS setting with <code>system</code>. The accent colour is used for
-the progress bar and the other highlighted elements of the window. Both are
-checked when the configuration loads, against the values eztuf accepts, and
-written to the generated <code>settings.py</code> (<code>UPDATER_GUI</code>, <code>GUI_THEME</code>,
-<code>GUI_ACCENT</code>). The compilers embed <code>eztuf-updater-gui.exe</code> where eztuf looks for it inside the
+<p>Every option after <code>tuf_updater_gui</code> is optional and only changes the look of
+the window:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Option</th>
+<th style="text-align: left;">Values</th>
+<th style="text-align: left;">Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui_theme</code></td>
+<td style="text-align: left;"><code>system</code> (default), <code>light</code>, <code>dark</code></td>
+<td style="text-align: left;">Colour theme. <code>system</code> follows the OS setting</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui_accent</code></td>
+<td style="text-align: left;"><code>#RRGGBB</code></td>
+<td style="text-align: left;">Colour of the progress, the main button and the background pattern</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui_language</code></td>
+<td style="text-align: left;"><code>system</code> (default), <code>en</code>, <code>fr</code></td>
+<td style="text-align: left;">Language of the texts. <code>system</code> falls back to English</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui_layout</code></td>
+<td style="text-align: left;"><code>classic</code> (default)</td>
+<td style="text-align: left;">Header, status, then one bar for the three steps</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"><code>centered</code></td>
+<td style="text-align: left;">Tall window, with the icon inside a progress ring</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"><code>split</code></td>
+<td style="text-align: left;">Icon and versions on a side panel, steps as a list</td>
+</tr>
+<tr>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"><code>compact</code></td>
+<td style="text-align: left;">Notification in the top right corner of the screen</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui_buttons</code></td>
+<td style="text-align: left;"><code>rounded</code> (default), <code>pill</code>, <code>square</code></td>
+<td style="text-align: left;">Shape of the buttons</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui_background</code></td>
+<td style="text-align: left;"><code>plain</code> (default), <code>cubes</code>, <code>data</code>, <code>matrix</code>, <code>ripple</code>, <code>contours</code>, <code>circuit</code>, <code>orbits</code></td>
+<td style="text-align: left;">Pattern behind the texts</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tuf_updater_gui_icon</code></td>
+<td style="text-align: left;">Path to a <code>.png</code> or <code>.ico</code> file</td>
+<td style="text-align: left;">Replaces the initial of the application, and the window icon</td>
+</tr>
+</tbody>
+</table>
+<p>The patterns move while the update is running, and the window cannot read the
+reduced motion setting of the system: keep <code>plain</code> if your users rely on it.
+The <a href="https://neuraaak.github.io/eztuf/">eztuf reference</a> describes each value.</p>
+<p>The options are checked when the configuration loads, against the values eztuf
+accepts, and written to the generated <code>settings.py</code> (<code>UPDATER_GUI</code>, <code>GUI_THEME</code>,
+<code>GUI_ACCENT</code>, <code>GUI_LAYOUT</code>…). Regenerate the updater after changing them. The
+compilers embed the icon and <code>eztuf-updater-gui.exe</code> where eztuf looks for it inside the
 bundle; the build fails if the installed eztuf holds no such binary. Call
 <code>update.main()</code> or <code>check_and_apply()</code> from the main thread: the GUI cannot
 start from a worker thread, so <code>apply_and_quit()</code> keeps using the console
 installer.</p>
 <p>The automatic restart relaunches the compiled executable. When <code>update.py</code>
 runs from a plain Python interpreter (not frozen), no restart command is
-passed and the window ends with <strong>Fermer</strong> instead. If the copy fails and
+passed and the window ends with <strong>Close</strong> instead. If the copy fails and
 every original file is restored, the window offers to reopen the previous
 version.</p>
 <h3 id="withdraw-a-broken-version">Withdraw a broken version<a class="headerlink" href="#withdraw-a-broken-version" title="Anchor link to this section">&para;</a></h3>
