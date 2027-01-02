@@ -1193,7 +1193,7 @@ class CompilerConfig:
             raise ConfigurationError(
                 "'compiler_options' was removed. Use a per-compiler "
                 "section: [tool.ezcompiler.pyinstaller], "
-                "[tool.ezcompiler.cx_freeze] ou [tool.ezcompiler.nuitka]."
+                "[tool.ezcompiler.cx_freeze] or [tool.ezcompiler.nuitka]."
             )
 
         # 'optimize'/'strip' left 'advanced' for the per-compiler sections.

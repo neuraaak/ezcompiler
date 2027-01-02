@@ -37,7 +37,6 @@ from .services import (
     KeyringLockedError,
     KeyringUnavailableError,
     PublishAuthError,
-    PublishCliError,
     PublishConflictError,
     PublishError,
     PublisherTypeError,
@@ -146,7 +145,6 @@ __all__ = [
     # Publish exceptions
     "PublishError",
     "PublisherTypeError",
-    "PublishCliError",
     "PublishAuthError",
     "PublishConflictError",
     "PublishTagMismatchError",

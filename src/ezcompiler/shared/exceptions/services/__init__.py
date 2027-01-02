@@ -20,7 +20,6 @@ from ..utils import (
     KeyringLockedError,
     KeyringUnavailableError,
     PublishAuthError,
-    PublishCliError,
     PublishConflictError,
     PublishError,
     PublisherTypeError,
@@ -73,7 +72,6 @@ __all__ = [
     # Publish exceptions (canonical, re-exported from utils)
     "PublishError",
     "PublisherTypeError",
-    "PublishCliError",
     "PublishAuthError",
     "PublishConflictError",
     "PublishTagMismatchError",

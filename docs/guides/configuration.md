@@ -216,10 +216,11 @@ Choose the backend that matches your distribution requirements.
 | `repo_destination`     | `"disk"`  | Where the update tree is published: `disk`, `server` or `r2`                                                            |
 | `repo_endpoint`        | `""`      | Path, URL or `bucket/prefix` for the update tree. Environment variables in a disk path are expanded when publishing     |
 | `repo_public_url`      | `""`      | URL the app reads updates from. Required with `tuf_enabled` unless `repo_destination` is `disk`                         |
-| `release_destination`  | `"disk"`  | Where the installer and the ZIP are published: `disk`, `server`, `r2` or `github`                                       |
-| `release_endpoint`     | `""`      | Path, URL, `bucket/prefix` or `owner/repo`. Same expansion as `repo_endpoint`                                           |
+| `release_destination`  | `"disk"`  | Where the installer and the ZIP are published: `disk`, `server`, `r2`, `github`, `gitlab` or `bitbucket`                |
+| `release_endpoint`     | `""`      | Path, URL, `bucket/prefix`, `owner/repo`, `group/subgroup/project` or `workspace/repo`. Same expansion as `repo_endpoint` |
+| `release_host`         | `""`      | Self-hosted platform hostname (for example `gitlab.company.com`). Overridden by `GITLAB_URL` and `--hostname`           |
 | `disk_upload_mode`     | `"merge"` | `merge` keeps what is already in a disk folder; `replace` deletes the folder first                                      |
-| `release_latest_alias` | `false`   | Also publish `<project>-latest-setup.exe` and `<project>-latest.zip`. Not for `github`                                  |
+| `release_latest_alias` | `false`   | Also publish `<project>-latest-setup.exe` and `<project>-latest.zip`. Not for `github`, `gitlab` or `bitbucket`         |
 | `release_keep`         | `0`       | Versions kept in a disk release folder; `0` keeps them all                                                              |
 
 `release` section:

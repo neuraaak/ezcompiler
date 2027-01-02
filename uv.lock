@@ -636,7 +636,7 @@ wheels = [
 
 [[package]]
 name = "ezcompiler"
-version = "5.5.2"
+version = "6.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "ezplog" },
@@ -670,9 +670,6 @@ pyinstaller = [
 ]
 r2 = [
     { name = "boto3" },
-]
-tufup = [
-    { name = "eztuf" },
 ]
 
 [package.dev-dependencies]
@@ -725,7 +722,6 @@ requires-dist = [
     { name = "cx-freeze", marker = "extra == 'cx-freeze'", specifier = ">=8.7,<9" },
     { name = "ezplog", specifier = ">=2.5.0,<3" },
     { name = "eztuf", marker = "extra == 'eztuf'", specifier = ">=1.2.0,<2" },
-    { name = "eztuf", marker = "extra == 'tufup'", specifier = ">=1.2.0,<2" },
     { name = "jinja2", specifier = ">=3.1.6,<4" },
     { name = "keyring", specifier = ">=25.7,<26" },
     { name = "nuitka", marker = "extra == 'all-compilers'", specifier = ">=4.4.4,<5" },
@@ -739,7 +735,7 @@ requires-dist = [
     { name = "tomli-w", specifier = ">=1.2,<2" },
     { name = "typer", specifier = ">=0.29.3,<0.30" },
 ]
-provides-extras = ["cx-freeze", "pyinstaller", "nuitka", "all-compilers", "eztuf", "tufup", "r2"]
+provides-extras = ["cx-freeze", "pyinstaller", "nuitka", "all-compilers", "eztuf", "r2"]
 
 [package.metadata.requires-dev]
 deploy = [{ name = "mike", git = "https://github.com/squidfunk/mike.git" }]

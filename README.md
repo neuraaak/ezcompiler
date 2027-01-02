@@ -79,7 +79,8 @@ ezcompiler publish release --release-destination disk --destination ./releases
 - **✅ Packaging**: Automatic ZIP archive creation for distribution
 - **✅ Windows Installer**: `setup.exe` built with Inno Setup, with localised PATH and user data prompts
 - **✅ Signed Updates**: TUF update repository and generated client, through eztuf
-- **✅ Publication**: `ezcompiler publish` to local disk or a synchronised shared folder, HTTP/HTTPS servers, R2 or GitHub Releases, with a recap and confirmation before irreversible steps
+- **✅ Publication**: `ezcompiler publish` to local disk or a synchronised shared folder, HTTP/HTTPS servers, Cloudflare R2, GitHub Releases, GitLab Releases (cloud & self-hosted), and Bitbucket Downloads via native HTTPS REST APIs (no external CLI required), with recap and confirmation before irreversible steps
+- **✅ Credential Management**: `ezcompiler auth` with OAuth 2.0 Device Flow, PAT/token storage in the OS keyring (with Windows DPAPI protection), and environment-variable precedence for CI
 - **✅ Configuration Management**: Centralized configuration with automatic validation
 - **✅ Structured Logging**: Integration with Ezpl for professional logging
 - **✅ Full Type Hints**: Complete typing support for IDEs and linters
@@ -91,7 +92,7 @@ Complete documentation is available at **[neuraaak.github.io/ezcompiler](https:/
 - **[Getting Started](https://neuraaak.github.io/ezcompiler/getting-started/)** – Installation, basic usage, and first steps
 - **[API Reference](https://neuraaak.github.io/ezcompiler/api/)** – Complete API documentation with examples
 - **[CLI Reference](https://neuraaak.github.io/ezcompiler/cli/)** – Command-line interface guide
-- **[User Guides](https://neuraaak.github.io/ezcompiler/guides/)** – Configuration, development, and testing guides
+- **[User Guides](https://neuraaak.github.io/ezcompiler/guides/)** – Authentication, configuration, development, and migration guides
 - **[Examples](https://neuraaak.github.io/ezcompiler/examples/)** – Practical examples and demonstrations
 
 ## 🧪 Testing
@@ -140,32 +141,28 @@ PYTHONPATH=src lint-imports
 - **`EzCompiler`**: Main facade class for orchestrating the entire compilation process
 - **`CompilerConfig`**: Centralized configuration management
 - **`CompilationResult`**: Result type for compilation operations (shared layer)
-- **`PipelineService`**: Full compile → zip → upload pipeline orchestration
+- **`PipelineService`**: Full compile → zip → installer → release pipeline orchestration
+- **`AuthService`**: Centralized credential resolution (`env > keyring`), OAuth Device Flow, and keyring management
+- **`PublishService`**: Preflight checks, SHA-256 asset verification, and release publication
 - **`CompilerService`**: Compiler selection and execution
 - **`ConfigService`**: Configuration loading with cascade merge
 - **`TemplateService`**: Template processing and file generation
-- **`CompilerFactory`**: Factory for creating compiler instances
-- **`BaseCompiler`**: Abstract base class for compiler adapters
-- **`CxFreezeCompiler`**: Cx_Freeze compiler implementation
-- **`PyInstallerCompiler`**: PyInstaller compiler implementation
-- **`NuitkaCompiler`**: Nuitka compiler implementation (standalone & onefile)
-- **`BaseFileWriter`** / **`DiskFileWriter`**: File writer port and disk adapter
-- **`BaseUploader`**: Abstract base class for uploader adapters
-- **`DiskUploader`**: Local disk uploader
-- **`ServerUploader`**: HTTP/HTTPS uploader
+- **`CompilerFactory`** / **`UploaderFactory`** / **`PublisherFactory`**: Factories for compiler, uploader, and REST publisher adapters
+- **`BaseCompiler`** / **`BaseUploader`** / **`BasePublisher`**: Abstract base classes for adapters
 
 ## 📦 Dependencies
 
 | Package       | Version     | Description                                      |
 | ------------- | ----------- | ------------------------------------------------ |
-| **Rich**      | 14.0+       | Interactive compiler selection                   |
-| **requests**  | 2.32.4+     | HTTP library for uploads                         |
+| **Rich**      | 14.0+       | Interactive compiler selection and output        |
+| **requests**  | 2.32.4+     | HTTP library for REST publishers and uploads     |
 | **PyYAML**    | 6.0.2+      | YAML file processing                             |
 | **typer**     | 0.29.3+     | CLI framework                                    |
 | **ezplog**    | 2.5.0+      | Structured logging framework                     |
 | **Jinja2**    | 3.1.6+      | Installer script templates                       |
 | **tomli-w**   | 1.2+        | `pyproject.toml` generation                      |
 | **packaging** | 25+         | Version parsing                                  |
+| **keyring**   | 25.7+       | OS keychain credential storage (DPAPI on Windows)|
 
 Optional extras: `cx-freeze` (8.7+), `pyinstaller` (6.22.3+), `nuitka` (4.4.4+),
 `all-compilers`, `eztuf` (signed updates) and `r2` (Cloudflare R2 uploads).

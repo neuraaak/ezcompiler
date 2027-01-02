@@ -10,10 +10,10 @@ def test_eztuf_extra_declared() -> None:
     assert any(dep.startswith("eztuf") for dep in extras["eztuf"])
 
 
-def test_should_keep_tufup_extra_as_alias_of_eztuf() -> None:
+def test_tufup_extra_is_removed() -> None:
     data = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
     extras = data["project"]["optional-dependencies"]
-    assert extras["tufup"] == extras["eztuf"]
+    assert "tufup" not in extras
 
 
 def test_should_keep_dev_tooling_out_of_the_published_extras() -> None:

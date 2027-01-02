@@ -339,7 +339,7 @@ class UploaderService:
                 if withdrawn.is_file():
                     shutil.copy2(withdrawn, staging / WITHDRAWN_FILE)
             except OSError as e:
-                raise UploadError(f"Copie de l'arbre TUF impossible : {e}") from e
+                raise UploadError(f"Failed to copy TUF tree: {e}") from e
             yield staging
 
     @staticmethod

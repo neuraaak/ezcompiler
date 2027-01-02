@@ -25,10 +25,6 @@ class PublisherTypeError(PublishError):
     """Raised when the requested publisher type is not supported."""
 
 
-class PublishCliError(PublishError):
-    """Deprecated compatibility exception from external CLI publishers (removed in 6.0 cleanup)."""
-
-
 class PublishAuthError(PublishError):
     """Raised when release publication authentication fails or is missing."""
 

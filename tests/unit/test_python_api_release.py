@@ -175,32 +175,11 @@ def test_run_pipeline_does_not_upload(monkeypatch, tmp_path: Path) -> None:
     assert upload_calls == [], "run_pipeline must not upload anymore"
 
 
-def test_release_publish_true_warns(monkeypatch, tmp_path: Path) -> None:
-    import warnings
-
-    cfg = _make_cfg(
-        tmp_path,
-        repo_destination="disk",
-        repo_endpoint=str(tmp_path / "remote"),
-    )
-    monkeypatch.setattr(
-        "ezcompiler.interfaces.python_api.ReleaseService.release_and_publish",
-        staticmethod(lambda **_: tmp_path / "repo" / "repository"),
-    )
+def test_release_rejects_removed_publish_parameter(tmp_path: Path) -> None:
+    cfg = _make_cfg(tmp_path)
     compiler = EzCompiler(cfg)
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        compiler.release(tmp_path / "bundle", publish=True)
-    deprecations = [w for w in caught if issubclass(w.category, DeprecationWarning)]
-    assert deprecations
-    # The message must point at the real replacement: run_pipeline() does not
-    # upload (see test_run_pipeline_does_not_upload above), so it cannot be
-    # advertised as handling the transfer on its own. upload() is itself
-    # deprecated, so the CLI publish commands are the replacement.
-    message = str(deprecations[0].message)
-    assert "run_pipeline()" in message
-    assert "ezcompiler publish" in message
-    assert "stage upload" not in message
+    with pytest.raises(TypeError):
+        compiler.release(tmp_path / "bundle", publish=True)  # type: ignore[call-arg]
 
 
 def test_run_pipeline_skip_release_bypasses_release_stage(
