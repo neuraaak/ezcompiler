@@ -315,3 +315,42 @@ def test_should_refuse_a_zip_replaced_after_the_build(tmp_path: Path) -> None:
 
     with pytest.raises(ReleaseError, match="changed after the build"):
         PipelineService.stage_versioned_assets(cfg)
+
+
+def test_should_verify_installer_sidecar_and_reject_tampering(tmp_path: Path) -> None:
+    cfg = _make_config(tmp_path, version="1.2.3", project_name="App")
+    cfg.installer.enabled = True
+    installer_dir = cfg.output_folder.parent / "installer"
+    installer_dir.mkdir(parents=True, exist_ok=True)
+    exe = installer_dir / "App-1.2.3-setup.exe"
+    exe.write_bytes(b"signed-installer")
+    PipelineService.record_installer_identity(cfg, exe)
+
+    assets = PipelineService.stage_versioned_assets(cfg)
+    assert assets == [exe]
+
+    # Tamper after recording sidecar
+    exe.write_bytes(b"tampered-installer")
+    with pytest.raises(ReleaseError, match="changed after the build"):
+        PipelineService.stage_versioned_assets(cfg)
+
+
+def test_compute_and_verify_asset_digests_detects_toctou(tmp_path: Path) -> None:
+    exe = tmp_path / "App-1.0.0-setup.exe"
+    zip_file = tmp_path / "App-1.0.0.zip"
+    exe.write_bytes(b"exe")
+    zip_file.write_bytes(b"zip")
+
+    digests = PipelineService.compute_asset_digests([exe, zip_file])
+    assert set(digests.keys()) == {exe.name, zip_file.name}
+    PipelineService.verify_asset_digests([exe, zip_file], digests)
+
+    # Modify installer
+    exe.write_bytes(b"exe-modified")
+    with pytest.raises(ReleaseError, match="SHA-256 mismatch"):
+        PipelineService.verify_asset_digests([exe, zip_file], digests)
+
+    # Missing asset
+    exe.unlink()
+    with pytest.raises(ReleaseError, match="disappeared before upload"):
+        PipelineService.verify_asset_digests([exe, zip_file], digests)

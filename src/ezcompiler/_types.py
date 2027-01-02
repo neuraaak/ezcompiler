@@ -266,11 +266,19 @@ class PublisherPort(Protocol):
     """Structural contract for an addressable release publisher (Port)."""
 
     def preflight(self) -> None:
-        """Raise unless the platform CLI is installed and authenticated."""
+        """Raise unless credentials and target repository access are valid."""
         ...
 
     def exists(self, tag: str) -> bool:
-        """Whether a release already exists for ``tag``."""
+        """Whether a published release already exists for ``tag``."""
+        ...
+
+    def get_tag_commit(self, tag: str) -> str | None:
+        """Return the commit SHA pointed to by remote ``tag``, or ``None`` if absent."""
+        ...
+
+    def commit_exists(self, commit: str) -> bool:
+        """Return True when ``commit`` exists on the remote repository."""
         ...
 
     def publish(
@@ -282,8 +290,10 @@ class PublisherPort(Protocol):
         notes: str | None = None,
         prerelease: bool = False,
         draft: bool = False,
+        target_commit: str | None = None,
+        resume: bool = False,
     ) -> str:
-        """Create a release with ``assets`` and return its URL."""
+        """Create (or resume) a release with ``assets`` and return its URL."""
         ...
 
     def get_publisher_name(self) -> str:

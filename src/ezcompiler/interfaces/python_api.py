@@ -550,21 +550,29 @@ class EzCompiler:
         *,
         tag: str | None = None,
         release_destination: ReleaseDestination | None = None,
+        create_tag: bool = False,
+        expected_commit: str | None = None,
+        account: str | None = None,
+        no_keyring: bool = False,
     ) -> ReleasePreflight:
         """Run the pre-publication checks and return the recap.
 
         Args:
             tag: Target tag (default: ``v<version>``).
             release_destination: Override for ``config.release_destination``.
+            create_tag: Allow creating the remote tag if it does not exist.
+            expected_commit: Expected commit SHA for the tag.
+            account: Optional keyring account label.
+            no_keyring: Ignore OS keyring and read credentials from env only.
 
         Returns:
-            ReleasePreflight: What the publication would do, once every local
-                check has passed.
+            ReleasePreflight: What the publication would do, once every check
+                has passed.
 
         Raises:
             ConfigurationError: If the project is not initialized.
-            PublishError: If the platform CLI is missing, not authenticated,
-                or if the tag already exists.
+            PublishError: If authentication fails, the release exists, or tag
+                verification fails.
             ReleaseError: If an enabled installer is missing, or if nothing
                 was built.
         """
@@ -575,6 +583,10 @@ class EzCompiler:
             self._config,
             tag=tag or f"v{self._config.version}",
             release_destination=release_destination,
+            create_tag=create_tag,
+            expected_commit=expected_commit,
+            account=account,
+            no_keyring=no_keyring,
         )
 
     def publish_release(
@@ -585,6 +597,11 @@ class EzCompiler:
         notes: str | None = None,
         prerelease: bool | None = None,
         draft: bool = False,
+        create_tag: bool = False,
+        expected_commit: str | None = None,
+        resume: bool = False,
+        account: str | None = None,
+        no_keyring: bool = False,
         destination: str | None = None,
         release_destination: ReleaseDestination | None = None,
         upload_config: dict[str, Any] | None = None,
@@ -604,6 +621,11 @@ class EzCompiler:
             prerelease: Force the pre-release label (default: inferred from
                 the version).
             draft: Create the release unpublished.
+            create_tag: Allow creating the remote tag if it does not exist.
+            expected_commit: Expected commit SHA for the tag.
+            resume: Resume an incomplete draft release instead of failing.
+            account: Optional keyring account label.
+            no_keyring: Ignore OS keyring and read credentials from env only.
             destination: Override for the resolved file destination.
             release_destination: Override for ``config.release_destination``.
             upload_config: Extra options passed to the uploader.
@@ -616,15 +638,21 @@ class EzCompiler:
             ConfigurationError: If the project is not initialized.
             PublishError: If publishing to the platform fails.
             UploadError: If the file transfer fails.
-            ReleaseError: If an enabled installer is missing, or if nothing
-                was built.
+            ReleaseError: If an enabled installer is missing, anti-TOCTOU
+                verification fails, or nothing was built.
         """
         if not self._config:
             raise ConfigurationError(_MSG_NOT_INITIALIZED)
 
         resolved_tag = tag or f"v{self._config.version}"
         preflight = PublishService.preflight_release(
-            self._config, tag=resolved_tag, release_destination=release_destination
+            self._config,
+            tag=resolved_tag,
+            release_destination=release_destination,
+            create_tag=create_tag,
+            expected_commit=expected_commit,
+            account=account,
+            no_keyring=no_keyring,
         )
         assets = list(preflight.assets)
         url = PublishService.publish_release(
@@ -642,6 +670,11 @@ class EzCompiler:
             destination=destination,
             release_destination=release_destination,
             upload_config=upload_config,
+            expected_digests=preflight.asset_digests or None,
+            target_commit=preflight.target_commit,
+            resume=resume,
+            account=account,
+            no_keyring=no_keyring,
         )
         self._logger.info("Release %s published: %s", resolved_tag, url)
         return url

@@ -75,8 +75,8 @@ class PublisherFactory:
         if publish_type == "gitlab":
             raise PublisherTypeError(
                 "'gitlab' publication is not implemented yet. "
-                "Utiliser release_destination='github', ou une destination "
-                "de fichiers ('disk', 'server', 'r2')."
+                "Use release_destination='github', or a file destination "
+                "('disk', 'server', 'r2')."
             )
 
         raise PublisherTypeError(

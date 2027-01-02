@@ -1,20 +1,39 @@
+# ///////////////////////////////////////////////////////////////
+# TEST_BASE_PUBLISHER - Unit tests for REST BasePublisher helpers
+# Project: ezcompiler
+# ///////////////////////////////////////////////////////////////
+
+"""Unit tests for shared validation and credential helpers on BasePublisher."""
+
+# ruff: noqa: S105  # synthetic test token fixtures only
+
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
-from ezcompiler.adapters.base_publisher import CLI_TIMEOUT_SECONDS, BasePublisher
-from ezcompiler.shared.exceptions import PublishAuthError, PublishCliError
+from ezcompiler.adapters.base_publisher import BasePublisher
+from ezcompiler.shared import ResolvedCredentials
+from ezcompiler.shared.exceptions import PublishAuthError, PublishError
+
+pytestmark = pytest.mark.unit
 
 
-class _Fake(BasePublisher):
-    _cli_name = "faketool"
-    _install_hint = "https://example.test/install"
+class _DummyPublisher(BasePublisher):
+    _provider_name = "github"
+
+    def preflight(self) -> None:
+        self._require_credentials()
+        self._require_repo()
 
     def exists(self, tag: str) -> bool:
+        return False
+
+    def get_tag_commit(self, tag: str) -> str | None:
+        return None
+
+    def commit_exists(self, commit: str) -> bool:
         return False
 
     def publish(
@@ -26,189 +45,79 @@ class _Fake(BasePublisher):
         notes: str | None = None,
         prerelease: bool = False,
         draft: bool = False,
+        target_commit: str | None = None,
+        resume: bool = False,
     ) -> str:
-        return ""
+        return "https://example.test/release"
 
     def get_publisher_name(self) -> str:
-        return "Fake"
+        return "Dummy"
 
 
-def test_should_raise_with_install_hint_when_cli_is_absent() -> None:
-    fake = _Fake()
-    with (
-        patch("shutil.which", return_value=None),
-        pytest.raises(PublishCliError) as exc,
-    ):
-        fake._resolve_cli()
-    assert "faketool" in str(exc.value)
-    assert "https://example.test/install" in str(exc.value)
-
-
-def test_should_return_absolute_path_when_cli_is_present() -> None:
-    with patch("shutil.which", return_value="C:\\bin\\faketool.exe"):
-        assert _Fake()._resolve_cli() == "C:\\bin\\faketool.exe"
-
-
-def test_should_raise_auth_error_when_auth_status_fails() -> None:
-    pub = _Fake()
-    completed = subprocess.CompletedProcess(
-        args=["faketool", "auth", "status"],
-        returncode=1,
-        stdout="",
-        stderr="not logged in",
+def test_should_return_injected_credentials() -> None:
+    creds = ResolvedCredentials(
+        provider="github",
+        host="github.com",
+        source="env",
+        auth_method="token",
+        secret="ghp_test",
     )
-    with (
-        patch.object(pub, "_run_cli", return_value=completed) as run_cli,
-        pytest.raises(PublishAuthError) as exc,
-    ):
-        pub._check_auth()
-    assert "faketool auth login" in str(exc.value)
-    run_cli.assert_called_once_with(["auth", "status"], check=False)
+    pub = _DummyPublisher({"credentials": creds, "repo": "o/r"})
+    assert pub._require_credentials() is creds
+    assert pub._require_repo() == "o/r"
+    assert pub.config["repo"] == "o/r"
 
 
-def test_should_pass_when_authenticated() -> None:
-    pub = _Fake()
-    completed = subprocess.CompletedProcess(
-        args=["faketool", "auth", "status"], returncode=0, stdout="ok", stderr=""
-    )
-    with patch.object(pub, "_run_cli", return_value=completed) as run_cli:
-        pub._check_auth()
-    run_cli.assert_called_once_with(["auth", "status"], check=False)
+def test_should_raise_deferred_auth_error_when_credentials_missing() -> None:
+    pub = _DummyPublisher({"auth_error": "Missing GITHUB_TOKEN"})
+    with pytest.raises(PublishAuthError, match="Missing GITHUB_TOKEN"):
+        pub._require_credentials()
 
 
-def test_should_never_invoke_a_shell() -> None:
-    with (
-        patch("shutil.which", return_value="C:\\bin\\faketool.exe"),
-        patch("subprocess.run") as run,
-    ):
-        run.return_value = subprocess.CompletedProcess([], 0, "", "")
-        _Fake()._run_cli(["release", "view", "a b;&|$()`'\".zip"])
-    assert run.call_args.kwargs.get("shell", False) is False
-    assert run.call_args.kwargs["capture_output"] is True
-    assert run.call_args.args[0] == [
-        "C:\\bin\\faketool.exe",
-        "release",
-        "view",
-        "a b;&|$()`'\".zip",
-    ]
+def test_should_raise_default_auth_error_when_neither_creds_nor_message() -> None:
+    pub = _DummyPublisher()
+    with pytest.raises(PublishAuthError, match="ezcompiler auth login github"):
+        pub._require_credentials()
 
 
-def test_should_report_exit_code_without_exposing_stderr() -> None:
-    fake = _Fake()
-    with (
-        patch("shutil.which", return_value="C:\\bin\\faketool.exe"),
-        patch("subprocess.run") as run,
-    ):
-        run.return_value = subprocess.CompletedProcess([], 2, "", "boom details")
-        with pytest.raises(PublishCliError) as exc:
-            fake._run_cli(["release", "create"], check=True)
-    assert "boom details" not in str(exc.value)
-    assert "faketool" in str(exc.value)
-    assert "2" in str(exc.value)
+def test_should_reject_missing_repo() -> None:
+    pub = _DummyPublisher()
+    with pytest.raises(PublishError, match="release_endpoint"):
+        pub._require_repo()
 
 
-def test_should_not_raise_when_check_is_false() -> None:
-    with (
-        patch("shutil.which", return_value="C:\\bin\\faketool.exe"),
-        patch("subprocess.run") as run,
-    ):
-        run.return_value = subprocess.CompletedProcess([], 1, "", "diagnostic detail")
-        result = _Fake()._run_cli(["release", "view", "v9"], check=False)
-    assert result.returncode == 1
-    assert result.stderr == "diagnostic detail"
+@pytest.mark.parametrize("bad_tag", ["", "-v1.0.0", "v1.0 0", "v1.0\n0"])
+def test_should_reject_invalid_tags(bad_tag: str) -> None:
+    with pytest.raises(PublishError, match="Invalid release tag"):
+        BasePublisher._validate_tag(bad_tag)
 
 
-def test_should_not_expose_token_from_arguments_or_stderr() -> None:
-    token = "ghp_example_value_for_redaction"  # noqa: S105 - dummy test value
-    fake = _Fake()
-    with (
-        patch("shutil.which", return_value="C:\\bin\\faketool.exe"),
-        patch("subprocess.run") as run,
-    ):
-        run.return_value = subprocess.CompletedProcess([], 1, "", f"failed: {token}")
-        with pytest.raises(PublishCliError) as exc:
-            fake._run_cli(["release", "create", token])
-    assert token not in str(exc.value)
-    assert "failed:" not in str(exc.value)
+@pytest.mark.parametrize("bad_sha", ["", "123456", "not-a-hex-sha", "a" * 41])
+def test_should_reject_invalid_commit_shas(bad_sha: str) -> None:
+    with pytest.raises(PublishError, match="Invalid Git commit SHA"):
+        BasePublisher._validate_commit(bad_sha)
 
 
-def test_should_not_expose_token_in_auth_error() -> None:
-    pub = _Fake()
-    completed = subprocess.CompletedProcess([], 1, "", "credential: hunter2")
-    with (
-        patch.object(pub, "_run_cli", return_value=completed),
-        pytest.raises(PublishAuthError) as exc,
-    ):
-        pub._check_auth()
-    assert "hunter2" not in str(exc.value)
-    assert "credential:" not in str(exc.value)
+def test_should_accept_valid_commit_shas() -> None:
+    assert BasePublisher._validate_commit("abc1234") == "abc1234"
+    assert BasePublisher._validate_commit(" " + "a" * 40 + " ") == "a" * 40
 
 
-@pytest.mark.parametrize(
-    "stderr, credential",
-    [
-        ("authentication failed: gho_storedcredential123", "gho_storedcredential123"),
-        ("token: shortsecret", "shortsecret"),
-        ("credential: hunter2", "hunter2"),
-        ("access_token: shortsecret", "shortsecret"),
-        ("token is shortsecret", "shortsecret"),
-        ("request failed for abcDEF0123456789xyzABC", "abcDEF0123456789xyzABC"),
-    ],
-)
-def test_should_never_expose_arbitrary_cli_stderr(stderr: str, credential: str) -> None:
-    fake = _Fake()
-    with (
-        patch("shutil.which", return_value="C:\\bin\\faketool.exe"),
-        patch("subprocess.run") as run,
-    ):
-        run.return_value = subprocess.CompletedProcess([], 1, "", stderr)
-        with pytest.raises(PublishCliError) as exc:
-            fake._run_cli(["release", "create"])
-    assert stderr not in str(exc.value)
-    assert credential not in str(exc.value)
-    assert "faketool" in str(exc.value)
+def test_should_reject_empty_missing_or_duplicate_assets(tmp_path: Path) -> None:
+    with pytest.raises(PublishError, match="No asset"):
+        BasePublisher._validate_assets([])
 
+    missing = tmp_path / "missing.zip"
+    with pytest.raises(PublishError, match="Asset not found"):
+        BasePublisher._validate_assets([missing])
 
-def test_should_wrap_os_error_without_exposing_exception_text() -> None:
-    fake = _Fake()
-    with (
-        patch("shutil.which", return_value="C:\\bin\\faketool.exe"),
-        patch("subprocess.run", side_effect=OSError("sensitive details")),
-        pytest.raises(PublishCliError) as exc,
-    ):
-        fake._run_cli(["release", "create"])
-    assert "sensitive details" not in str(exc.value)
-    assert "faketool" in str(exc.value)
-
-
-def test_preflight_checks_auth() -> None:
-    pub = _Fake()
-    with patch.object(pub, "_check_auth") as auth:
-        pub.preflight()
-    auth.assert_called_once()
-
-
-def test_should_pass_a_bounded_timeout_when_running_the_cli() -> None:
-    with (
-        patch("shutil.which", return_value="C:\bin\faketool.exe"),
-        patch("subprocess.run") as run,
-    ):
-        run.return_value = subprocess.CompletedProcess([], 0, "", "")
-        _Fake()._run_cli(["release", "create"])
-    assert run.call_args.kwargs["timeout"] == CLI_TIMEOUT_SECONDS
-    assert CLI_TIMEOUT_SECONDS > 0
-
-
-def test_should_raise_publish_cli_error_when_the_cli_times_out() -> None:
-    expired = subprocess.TimeoutExpired(
-        cmd=["faketool", "release", "create"], timeout=1, output="", stderr="token=abc"
-    )
-    fake = _Fake()
-    with (
-        patch("shutil.which", return_value="C:\bin\faketool.exe"),
-        patch("subprocess.run", side_effect=expired),
-        pytest.raises(PublishCliError) as exc,
-    ):
-        fake._run_cli(["release", "create"], timeout=1)
-    assert "token=abc" not in str(exc.value)
-    assert "faketool" in str(exc.value)
+    dir_a = tmp_path / "a"
+    dir_b = tmp_path / "b"
+    dir_a.mkdir()
+    dir_b.mkdir()
+    f1 = dir_a / "App-1.0.0.zip"
+    f2 = dir_b / "App-1.0.0.zip"
+    f1.write_bytes(b"1")
+    f2.write_bytes(b"2")
+    with pytest.raises(PublishError, match="Duplicate release asset"):
+        BasePublisher._validate_assets([f1, f2])

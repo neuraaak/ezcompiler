@@ -154,3 +154,106 @@ class TestHttpClientRetries:
         assert resp.status_code == 503
         assert session.request.call_count == 1
         assert sleeps == []
+
+
+class TestHttpClientStreamingAndPagination:
+    """Tests for disk-streamed uploads, multipart bodies, and Link pagination."""
+
+    def test_upload_file_streams_with_exact_length_and_rewinds_on_put_retry(
+        self, tmp_path
+    ) -> None:
+        payload_file = tmp_path / "pkg.bin"
+        payload_file.write_bytes(b"hello-stream")
+
+        captured_bodies: list[bytes] = []
+
+        def _fake_req(**kwargs: Any) -> MagicMock:
+            captured_bodies.append(kwargs["data"].read())
+            if len(captured_bodies) == 1:
+                return _fake_raw_response(503, body={"message": "retry"})
+            return _fake_raw_response(201, body={"ok": True})
+
+        session = MagicMock()
+        session.request.side_effect = _fake_req
+        client = HttpClientFactory.create_client(
+            ("gitlab.com",), session=session, max_retries=2, sleep_fn=lambda _: None
+        )
+
+        resp = client.upload_file(
+            "PUT", "https://gitlab.com/api/v4/pkg/pkg.bin", payload_file
+        )
+        assert resp.status_code == 201
+        assert captured_bodies == [b"hello-stream", b"hello-stream"]
+        assert session.request.call_args.kwargs["headers"]["Content-Length"] == str(
+            len(b"hello-stream")
+        )
+
+    def test_upload_multipart_file_streams_body_and_sets_boundary(
+        self, tmp_path
+    ) -> None:
+        payload_file = tmp_path / "App-1.0.0.zip"
+        payload_file.write_bytes(b"ZIPDATA")
+
+        captured: dict[str, Any] = {}
+
+        def _fake_req(**kwargs: Any) -> MagicMock:
+            body_obj = kwargs["data"]
+            captured["len"] = len(body_obj)
+            captured["bytes"] = body_obj.read()
+            captured["headers"] = kwargs["headers"]
+            return _fake_raw_response(201)
+
+        session = MagicMock()
+        session.request.side_effect = _fake_req
+        client = HttpClientFactory.create_client(
+            ("api.bitbucket.org",), session=session
+        )
+
+        resp = client.upload_multipart_file(
+            "https://api.bitbucket.org/2.0/repositories/w/r/downloads",
+            payload_file,
+            field_name="files",
+            extra_fields={"note": "v1"},
+        )
+        assert resp.status_code == 201
+        assert len(captured["bytes"]) == captured["len"]
+        assert captured["headers"]["Content-Length"] == str(captured["len"])
+        assert captured["headers"]["Content-Type"].startswith(
+            "multipart/form-data; boundary="
+        )
+        assert b'name="files"; filename="App-1.0.0.zip"' in captured["bytes"]
+        assert b"ZIPDATA" in captured["bytes"]
+
+    def test_iter_link_pages_follows_next_and_blocks_untrusted_host(self) -> None:
+        session = MagicMock()
+        session.request.side_effect = [
+            _fake_raw_response(
+                200,
+                body=json.dumps([{"id": 1}]).encode(),
+                headers={
+                    "Link": '<https://api.github.com/items?page=2>; rel="next", <https://api.github.com/items?page=2>; rel="last"'
+                },
+            ),
+            _fake_raw_response(200, body=json.dumps([{"id": 2}]).encode()),
+        ]
+        client = HttpClientFactory.create_client(("api.github.com",), session=session)
+
+        pages = list(client.iter_link_pages("https://api.github.com/items"))
+        assert [p.json() for p in pages] == [[{"id": 1}], [{"id": 2}]]
+
+        # Untrusted host in Link header must be blocked!
+        session_evil = MagicMock()
+        session_evil.request.side_effect = [
+            _fake_raw_response(
+                200,
+                body=json.dumps([{"id": 1}]).encode(),
+                headers={"Link": '<https://evil.example/items?page=2>; rel="next"'},
+            )
+        ]
+        client_evil = HttpClientFactory.create_client(
+            ("api.github.com",), session=session_evil
+        )
+        it = client_evil.iter_link_pages("https://api.github.com/items")
+        assert next(it).json() == [{"id": 1}]
+        with pytest.raises(HttpHostError, match="untrusted host"):
+            next(it)

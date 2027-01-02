@@ -21,7 +21,7 @@ import hashlib
 import json
 import logging
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -306,6 +306,8 @@ class PipelineService:
                 "(installer.enabled = true). "
                 "Run the build pipeline again before publishing."
             )
+        if installer_exe is not None:
+            PipelineService._check_installer_identity(config, installer_exe)
 
         zip_path = Path(config.zip_file_path)
         zip_asset = zip_path if zip_path.is_file() else None
@@ -471,6 +473,102 @@ class PipelineService:
             )
 
     @staticmethod
+    def installer_manifest_path(installer_path: Path) -> Path:
+        """Sidecar recording which build produced ``installer_path``."""
+        return installer_path.with_name(installer_path.name + _ZIP_MANIFEST_SUFFIX)
+
+    @staticmethod
+    def record_installer_identity(config: CompilerConfig, installer_path: Path) -> None:
+        """Record the project, version and SHA-256 digest of a built installer."""
+        identity = {
+            "project_name": config.project_name,
+            "version": config.version,
+            "sha256": PipelineService._sha256(installer_path),
+        }
+        PipelineService.installer_manifest_path(installer_path).write_text(
+            json.dumps(identity, indent=2) + "\n", encoding="utf-8"
+        )
+
+    @staticmethod
+    def _check_installer_identity(config: CompilerConfig, installer_path: Path) -> None:
+        """Verify the installer SHA-256 sidecar when present.
+
+        Unlike the unversioned ZIP, the installer filename already carries the
+        version; when ezcompiler built it and wrote a sidecar, we reject any
+        post-build modification or mismatch.
+        """
+        manifest = PipelineService.installer_manifest_path(installer_path)
+        if not manifest.exists():
+            return
+        remedy = "Rebuild the installer with `ezcompiler compile` before publishing."
+        try:
+            identity = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            raise ReleaseError(
+                f"Installer {installer_path} has an unreadable build record "
+                f"({manifest.name}). {remedy}"
+            ) from e
+        expected = {"project_name": config.project_name, "version": config.version}
+        recorded = {
+            key: identity.get(key) if isinstance(identity, dict) else None
+            for key in expected
+        }
+        if recorded != expected:
+            raise ReleaseError(
+                f"Installer {installer_path} was built for "
+                f"{recorded['project_name']} {recorded['version']}, not "
+                f"{config.project_name} {config.version}. {remedy}"
+            )
+        if identity.get("sha256") != PipelineService._sha256(installer_path):
+            raise ReleaseError(
+                f"Installer {installer_path} changed after the build of version "
+                f"{config.version}. {remedy}"
+            )
+
+    @staticmethod
+    def compute_asset_digests(assets: Sequence[Path]) -> dict[str, str]:
+        """Compute hex SHA-256 digests for all staged release assets."""
+        digests: dict[str, str] = {}
+        for asset in assets:
+            if not asset.is_file():
+                raise ReleaseError(
+                    f"Release asset not found: {asset}. Run `ezcompiler compile` first."
+                )
+            digests[asset.name] = PipelineService._sha256(asset)
+        return digests
+
+    @staticmethod
+    def verify_asset_digests(
+        assets: Sequence[Path], expected_digests: Mapping[str, str]
+    ) -> None:
+        """Re-verify SHA-256 digests immediately before upload (anti-TOCTOU).
+
+        Raises:
+            ReleaseError: If any asset vanished, changed on disk, or does not
+                match the set of digests computed during preflight.
+        """
+        current_names = {asset.name for asset in assets}
+        expected_names = set(expected_digests.keys())
+        if current_names != expected_names:
+            raise ReleaseError(
+                "Release asset set changed between preflight and publication. "
+                "Publication aborted; run preflight again."
+            )
+        for asset in assets:
+            if not asset.is_file():
+                raise ReleaseError(
+                    f"Release asset disappeared before upload: {asset}. "
+                    "Publication aborted."
+                )
+            actual = PipelineService._sha256(asset)
+            if actual != expected_digests[asset.name]:
+                raise ReleaseError(
+                    f"Release asset '{asset.name}' changed on disk between "
+                    "preflight and publication (SHA-256 mismatch). "
+                    "Publication aborted."
+                )
+
+    @staticmethod
     def _sha256(path: Path) -> str:
         """Hex SHA-256 digest of a file, read in chunks."""
         digest = hashlib.sha256()
@@ -528,7 +626,7 @@ class PipelineService:
         if config.installer.iss_path is not None:
             _warn_ignored_options(config.installer)
 
-        return InstallerService.build_installer(
+        built = InstallerService.build_installer(
             bundle_dir=config.output_folder,
             app_name=config.project_name,
             version=config.version,
@@ -539,3 +637,6 @@ class PipelineService:
             main_file=config.main_file,
             **InstallerService.target_layout(config),
         )
+        if built is not None and built.is_file():
+            PipelineService.record_installer_identity(config, built)
+        return built

@@ -21,8 +21,10 @@ from ..utils import (
     KeyringUnavailableError,
     PublishAuthError,
     PublishCliError,
+    PublishConflictError,
     PublishError,
     PublisherTypeError,
+    PublishTagMismatchError,
 )
 
 # ///////////////////////////////////////////////////////////////
@@ -73,6 +75,8 @@ __all__ = [
     "PublisherTypeError",
     "PublishCliError",
     "PublishAuthError",
+    "PublishConflictError",
+    "PublishTagMismatchError",
     # Updater exceptions (canonical, re-exported from utils)
     "UpdaterError",
 ]

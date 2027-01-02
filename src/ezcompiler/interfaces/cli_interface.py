@@ -53,6 +53,7 @@ from ..services import (
 )
 from ..shared import COMPILER_SECTION_KEYS
 from ..shared.exceptions import (
+    AuthError,
     CompilationError,
     ConfigError,
     ConfigurationError,
@@ -389,6 +390,8 @@ def _show_release_recap(
     is_pre: bool,
     draft: bool,
     body: str | None,
+    *,
+    resume: bool = False,
 ) -> None:
     """Display the checked release before asking for publication confirmation."""
     printer = _get_printer()
@@ -398,15 +401,44 @@ def _show_release_recap(
     printer.info(
         f"   Repository : {preflight.repo or '(inferred from the current git remote)'}"
     )
-    printer.info(f"   Tag        : {resolved_tag}")
+    if preflight.host:
+        printer.info(f"   Host       : {preflight.host}")
+    if preflight.will_create_tag:
+        target = preflight.target_commit or "default branch HEAD"
+        tag_desc = f"{resolved_tag} (WILL BE CREATED REMOTELY at {target})"
+    elif preflight.tag_commit:
+        tag_desc = f"{resolved_tag} (commit {preflight.tag_commit[:12]})"
+    else:
+        tag_desc = resolved_tag
+    printer.info(f"   Tag        : {tag_desc}")
     printer.info(f"   Title      : {resolved_title}")
     printer.info(f"   Pre-release: {'yes' if is_pre else 'no'}")
     printer.info(f"   Draft      : {'yes' if draft else 'no'}")
+    if resume:
+        printer.info("   Mode       : resume incomplete draft")
     printer.info(f"   Notes      : {'provided' if body else 'generated automatically'}")
     printer.info("   Artifacts  :")
     for asset in assets:
-        printer.info(f"     - {asset.name}   ({_format_size(asset.stat().st_size)})")
+        digest = preflight.asset_digests.get(asset.name)
+        digest_info = f"  sha256={digest[:16]}..." if digest else ""
+        printer.info(
+            f"     - {asset.name}   ({_format_size(asset.stat().st_size)}){digest_info}"
+        )
     printer.info("─" * 60)
+    if preflight.will_create_tag:
+        repo_label = preflight.repo or preflight.destination
+        if preflight.target_commit:
+            printer.warning(
+                f"Remote tag '{resolved_tag}' does not exist on {repo_label}. "
+                f"--create-tag will create it remotely at commit "
+                f"{preflight.target_commit} instead of using a locally pushed tag."
+            )
+        else:
+            printer.warning(
+                f"Remote tag '{resolved_tag}' does not exist on {repo_label}. "
+                "--create-tag will create it remotely on the repository default "
+                "branch HEAD (pass --expected-commit <sha> to pin a specific commit)."
+            )
 
 
 main = typer.Typer(
@@ -1384,6 +1416,38 @@ def publish_release_command(
     draft: Annotated[
         bool, typer.Option("--draft", help="Create the release unpublished")
     ] = False,
+    create_tag: Annotated[
+        bool,
+        typer.Option(
+            "--create-tag",
+            help="Create the remote Git tag if absent (prints a warning and requires confirmation)",
+        ),
+    ] = False,
+    expected_commit: Annotated[
+        str | None,
+        typer.Option(
+            "--expected-commit",
+            help="Expected Git commit SHA (must match existing remote tag, or pushed commit for --create-tag)",
+        ),
+    ] = None,
+    resume: Annotated[
+        bool,
+        typer.Option(
+            "--resume",
+            help="Resume an incomplete draft release upload instead of failing",
+        ),
+    ] = False,
+    account: Annotated[
+        str | None,
+        typer.Option("--account", help="Keyring account profile label"),
+    ] = None,
+    no_keyring: Annotated[
+        bool,
+        typer.Option(
+            "--no-keyring",
+            help="Ignore OS keyring and read credentials from environment variables only",
+        ),
+    ] = False,
     yes: Annotated[
         bool, typer.Option("--yes", "-y", help="Do not ask for confirmation")
     ] = False,
@@ -1419,7 +1483,13 @@ def publish_release_command(
         # Routing and the port lifecycle live in PublishService: the CLI
         # only shows the recap and asks for confirmation.
         preflight = PublishService.preflight_release(
-            cfg, tag=resolved_tag, release_destination=release_destination
+            cfg,
+            tag=resolved_tag,
+            release_destination=release_destination,
+            create_tag=create_tag,
+            expected_commit=expected_commit,
+            account=account,
+            no_keyring=no_keyring,
         )
 
         # File path (disk/server/r2): historical behavior, without
@@ -1435,6 +1505,9 @@ def publish_release_command(
                     ("--notes-file", notes_file),
                     ("--draft", draft),
                     ("--prerelease/--no-prerelease", prerelease is not None),
+                    ("--create-tag", create_tag),
+                    ("--expected-commit", expected_commit),
+                    ("--resume", resume),
                 )
                 if given
             ]
@@ -1466,8 +1539,25 @@ def publish_release_command(
         assets = list(preflight.assets)
 
         _show_release_recap(
-            preflight, resolved_tag, resolved_title, is_pre, draft, body
+            preflight,
+            resolved_tag,
+            resolved_title,
+            is_pre,
+            draft,
+            body,
+            resume=resume,
         )
+
+        if (
+            preflight.will_create_tag
+            and not yes
+            and not typer.confirm(
+                f"Remote tag '{resolved_tag}' does not exist. Create it remotely?",
+                default=False,
+            )
+        ):
+            printer.info(_CANCELLED_MESSAGE)
+            sys.exit(1)
 
         if not yes and not typer.confirm("Publish this release?", default=False):
             printer.info(_CANCELLED_MESSAGE)
@@ -1482,11 +1572,22 @@ def publish_release_command(
             prerelease=is_pre,
             draft=draft,
             release_destination=release_destination,
+            expected_digests=preflight.asset_digests,
+            target_commit=preflight.target_commit,
+            resume=resume,
+            account=account,
+            no_keyring=no_keyring,
         )
         printer.success(f"Release {resolved_tag} published: {url}")
         logger.info("Release %s published: %s", resolved_tag, url)
 
-    except (ConfigurationError, PublishError, UploadError, ReleaseError) as e:
+    except (
+        AuthError,
+        ConfigurationError,
+        PublishError,
+        UploadError,
+        ReleaseError,
+    ) as e:
         printer.error(str(e))
         logger.exception("%s", e)
         sys.exit(1)
