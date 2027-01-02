@@ -550,9 +550,11 @@ def config(
         typer.Option("--repo-destination", "-rd", help="TUF repo upload backend"),
     ] = None,
     release_destination: Annotated[
-        Literal["disk", "server", "r2"] | None,
+        Literal["disk", "server", "r2", "github", "gitlab", "bitbucket"] | None,
         typer.Option(
-            "--release-destination", "-rld", help="Zip installer upload backend"
+            "--release-destination",
+            "-rld",
+            help="Release publication backend (disk, server, r2, github, gitlab, bitbucket)",
         ),
     ] = None,
     repo_endpoint: Annotated[
@@ -1376,7 +1378,7 @@ def publish_release_command(
         ),
     ] = None,
     release_destination: Annotated[
-        Literal["disk", "server", "r2", "github", "gitlab"] | None,
+        Literal["disk", "server", "r2", "github", "gitlab", "bitbucket"] | None,
         typer.Option(
             "--release-destination",
             "-rld",
