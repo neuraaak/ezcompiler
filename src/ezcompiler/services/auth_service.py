@@ -35,7 +35,7 @@ from urllib.parse import urlparse
 
 # Local imports
 from .._types import AuthProvider, CredentialStorePort
-from ..adapters import CredentialStoreFactory
+from ..adapters import AuthClientFactory, CredentialStoreFactory
 from ..shared import (
     AUTH_PROVIDERS,
     DEFAULT_ACCOUNT,
@@ -45,9 +45,14 @@ from ..shared import (
     AuthStatusEntry,
     BackendHealth,
     CredentialScope,
+    DeviceCodePrompt,
     ResolvedCredentials,
 )
-from ..shared.exceptions import AuthError, CredentialValidationError
+from ..shared.exceptions import (
+    AuthError,
+    CredentialValidationError,
+    KeyringUnavailableError,
+)
 
 # ///////////////////////////////////////////////////////////////
 # CONSTANTS
@@ -854,6 +859,167 @@ class AuthService:
                 )
             )
         return statuses
+
+    @staticmethod
+    def revocation_url(
+        provider: str,
+        *,
+        host: str | None = None,
+        env: Mapping[str, str] | None = None,
+    ) -> str:
+        """Return the provider web URL where tokens can be revoked remotely."""
+        prov = _validate_provider(provider)
+        normalized_host = AuthService.normalize_host(prov, host, env=env)
+        return AuthClientFactory.revocation_url(prov, normalized_host)
+
+    @staticmethod
+    def ensure_writable_store(store: CredentialStorePort | None = None) -> None:
+        """Raise ``KeyringUnavailableError`` when the OS vault cannot store secrets."""
+        health = AuthService.check_backend(store=store)
+        if not health.trusted or not health.available:
+            raise KeyringUnavailableError(
+                health.reason
+                or f"OS credential store '{health.backend_name}' is unavailable."
+            )
+
+    @staticmethod
+    def login_with_credentials(
+        credentials: ResolvedCredentials,
+        *,
+        bucket: str | None = None,
+        repo: str | None = None,
+        set_active: bool = True,
+        store: CredentialStorePort | None = None,
+        auth_client: Any | None = None,
+        index_path: Path | None = None,
+    ) -> AuthIndexEntry:
+        """Validate ``credentials`` remotely and persist them into the OS keyring."""
+        active_store = store or CredentialStoreFactory.create_store()
+        AuthService.ensure_writable_store(active_store)
+        client = auth_client or AuthClientFactory.create_client()
+        validated = client.validate_credentials(credentials, bucket=bucket, repo=repo)
+        return AuthService.store_credentials(
+            validated,
+            set_active=set_active,
+            store=active_store,
+            index_path=index_path,
+        )
+
+    @staticmethod
+    def start_device_login(
+        provider: str,
+        *,
+        host: str | None = None,
+        client_id: str | None = None,
+        scopes: tuple[str, ...] = (),
+        env: Mapping[str, str] | None = None,
+        store: CredentialStorePort | None = None,
+        auth_client: Any | None = None,
+    ) -> DeviceCodePrompt:
+        """Initiate an OAuth 2.0 Device Flow after verifying the OS keyring."""
+        prov = _validate_provider(provider)
+        normalized_host = AuthService.normalize_host(prov, host, env=env)
+        active_store = store or CredentialStoreFactory.create_store()
+        AuthService.ensure_writable_store(active_store)
+        resolved_client_id = AuthClientFactory.resolve_oauth_client_id(
+            prov, client_id, env=env
+        )
+        client = auth_client or AuthClientFactory.create_client()
+        return client.start_device_flow(
+            prov,
+            host=normalized_host,
+            client_id=resolved_client_id,
+            scopes=scopes,
+        )
+
+    @staticmethod
+    def complete_device_login(
+        prompt: DeviceCodePrompt,
+        *,
+        account: str = DEFAULT_ACCOUNT,
+        set_active: bool = True,
+        store: CredentialStorePort | None = None,
+        auth_client: Any | None = None,
+        index_path: Path | None = None,
+    ) -> AuthIndexEntry:
+        """Poll ``prompt`` until authorized, validate, and persist into keyring."""
+        active_store = store or CredentialStoreFactory.create_store()
+        AuthService.ensure_writable_store(active_store)
+        validated_account = _validate_account(account)
+        client = auth_client or AuthClientFactory.create_client()
+        credentials = client.poll_device_flow(prompt, account=validated_account)
+        return AuthService.store_credentials(
+            credentials,
+            set_active=set_active,
+            store=active_store,
+            index_path=index_path,
+        )
+
+    @staticmethod
+    def refresh_credentials(
+        provider: str,
+        *,
+        host: str | None = None,
+        account: str | None = None,
+        store: CredentialStorePort | None = None,
+        auth_client: Any | None = None,
+        index_path: Path | None = None,
+    ) -> AuthIndexEntry:
+        """Refresh a stored OAuth credential in keyring using its refresh token."""
+        prov = _validate_provider(provider)
+        normalized_host = AuthService.normalize_host(prov, host)
+        active_store = store or CredentialStoreFactory.create_store()
+        AuthService.ensure_writable_store(active_store)
+        resolved_index = index_path or _default_index_path()
+        resolved_account = (
+            _validate_account(account)
+            if account is not None
+            else AuthService._active_account(prov, normalized_host, resolved_index)
+        )
+        scope = CredentialScope(
+            provider=prov, host=normalized_host, account=resolved_account
+        )
+        raw = active_store.get_secret(scope.service_name, scope.account)
+        if raw is None:
+            hint_cmd = _login_command_hint(prov, normalized_host)
+            raise AuthError(
+                f"No stored {prov} credentials found for '{normalized_host}' "
+                f"(account '{resolved_account}'). Run `{hint_cmd}` first."
+            )
+        existing = AuthService._decode_stored_payload(scope, raw)
+        client = auth_client or AuthClientFactory.create_client()
+        refreshed = client.refresh_oauth_token(existing)
+        return AuthService.store_credentials(
+            refreshed,
+            set_active=False,
+            store=active_store,
+            index_path=resolved_index,
+        )
+
+    @staticmethod
+    def verify_active_credentials(
+        provider: str,
+        *,
+        host: str | None = None,
+        account: str | None = None,
+        bucket: str | None = None,
+        repo: str | None = None,
+        env: Mapping[str, str] | None = None,
+        store: CredentialStorePort | None = None,
+        auth_client: Any | None = None,
+        index_path: Path | None = None,
+    ) -> ResolvedCredentials:
+        """Resolve and remotely validate the active credentials for ``provider``."""
+        creds = AuthService.resolve_credentials(
+            provider,
+            host=host,
+            account=account,
+            env=env,
+            store=store,
+            index_path=index_path,
+        )
+        client = auth_client or AuthClientFactory.create_client()
+        return client.validate_credentials(creds, bucket=bucket, repo=repo)
 
     # ////////////////////////////////////////////////
     # PRIVATE HELPERS
