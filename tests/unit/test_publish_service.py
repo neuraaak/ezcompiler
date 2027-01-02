@@ -306,6 +306,26 @@ def test_should_reject_hostname_override_for_github(tmp_path: Path) -> None:
         PublishService.resolve_publisher(cfg, hostname="gitgud.io")
 
 
+def test_should_resolve_bitbucket_publisher_with_project_metadata(
+    tmp_path: Path,
+) -> None:
+    cfg = _make_config(
+        tmp_path,
+        release_destination="bitbucket",
+        release_endpoint="toltegard/hydrus-media-bridge",
+    )
+    pub = PublishService.resolve_publisher(cfg)
+    assert pub is not None
+    assert pub.get_publisher_name() == "Bitbucket Cloud Downloads"
+    assert pub.config["repo"] == "toltegard/hydrus-media-bridge"
+    assert pub.config["host"] == "bitbucket.org"
+    assert pub.config["project_name"] == "App"
+    assert pub.config["version"] == "1.0.0"
+
+    with pytest.raises(PublishError, match="--hostname"):
+        PublishService.resolve_publisher(cfg, hostname="custom.bb.test")
+
+
 def test_should_refuse_a_file_endpoint_overridden_to_github(tmp_path: Path) -> None:
     """-rld github sur une config r2 : le bucket ne doit pas partir en --repo."""
     cfg = _make_config(tmp_path, release_destination="r2", release_endpoint="bkt/pre/x")

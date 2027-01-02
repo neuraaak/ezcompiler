@@ -259,6 +259,7 @@ def _publication_fields() -> list[dict[str, Any]]:
                     **labels,
                     "github": "GitHub Release",
                     "gitlab": "GitLab Release",
+                    "bitbucket": "Bitbucket Downloads",
                 },
             ),
         ),
@@ -267,6 +268,7 @@ def _publication_fields() -> list[dict[str, Any]]:
         _endpoint("release", "r2", "Bucket and prefix", "my-bucket/releases"),
         _endpoint("release", "github", "Repository", "owner/repo"),
         _endpoint("release", "gitlab", "Project path", "group/project"),
+        _endpoint("release", "bitbucket", "Repository", "workspace/repo"),
         _option(
             "release_host",
             "GitLab host (optional)",

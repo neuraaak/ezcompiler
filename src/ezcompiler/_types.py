@@ -67,10 +67,12 @@ Valid values: "disk", "server", "r2"
 Used by: CompilerConfig.repo_destination, `ezcompiler publish update`.
 """
 
-type ReleaseDestination = Literal["disk", "server", "r2", "github", "gitlab"]
+type ReleaseDestination = Literal[
+    "disk", "server", "r2", "github", "gitlab", "bitbucket"
+]
 """Type alias for the release asset destination or publication platform.
 
-Valid values: "disk", "server", "r2", "github", "gitlab"
+Valid values: "disk", "server", "r2", "github", "gitlab", "bitbucket"
 
 Used by: CompilerConfig.release_destination, `ezcompiler publish release`.
 """
