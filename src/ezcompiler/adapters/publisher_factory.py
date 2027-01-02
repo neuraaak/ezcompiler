@@ -21,6 +21,7 @@ from typing import Any
 # Local imports
 from .._types import PublisherPort
 from ..shared.exceptions import PublisherTypeError
+from ._bitbucket_publisher import BitbucketPublisher
 from ._github_publisher import GitHubPublisher
 from ._gitlab_publisher import GitLabPublisher
 
@@ -28,7 +29,7 @@ from ._gitlab_publisher import GitLabPublisher
 # CONSTANTS
 # ///////////////////////////////////////////////////////////////
 
-_SUPPORTED: tuple[str, ...] = ("github", "gitlab")
+_SUPPORTED: tuple[str, ...] = ("github", "gitlab", "bitbucket")
 
 # ///////////////////////////////////////////////////////////////
 # CLASSES
@@ -42,7 +43,7 @@ class PublisherFactory:
     Example:
         >>> publisher = PublisherFactory.create_publisher("github", {"repo": "o/r"})
         >>> PublisherFactory.get_supported_types()
-        ['github', 'gitlab']
+        ['github', 'gitlab', 'bitbucket']
     """
 
     # ////////////////////////////////////////////////
@@ -57,7 +58,7 @@ class PublisherFactory:
         Create a publisher instance based on the specified type.
 
         Args:
-            publish_type: Platform name ("github" or "gitlab").
+            publish_type: Platform name ("github", "gitlab", or "bitbucket").
             config: Configuration dictionary for the publisher (default: None).
 
         Returns:
@@ -73,6 +74,9 @@ class PublisherFactory:
 
         if publish_type == "gitlab":
             return GitLabPublisher(config)
+
+        if publish_type == "bitbucket":
+            return BitbucketPublisher(config)
 
         raise PublisherTypeError(
             f"Unsupported publication platform: '{publish_type}'. "

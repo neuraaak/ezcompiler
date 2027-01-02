@@ -53,7 +53,7 @@ if TYPE_CHECKING:
 # CONSTANTS
 # ///////////////////////////////////////////////////////////////
 
-_PLATFORMS: tuple[str, ...] = ("github", "gitlab")
+_PLATFORMS: tuple[str, ...] = ("github", "gitlab", "bitbucket")
 _COMMIT_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 
 logger = logging.getLogger(__name__)
@@ -157,20 +157,24 @@ class PublishService:
                 )
             # The config only validates the owner/repo form when
             # release_destination already names a platform: an override
-            # (-rld github) on a disk/r2 config would bring a path or a bucket
-            # through as repo.
+            # (-rld github/bitbucket) on a disk/r2 config would bring a path
+            # or a bucket through as repo.
             if endpoint and not _OWNER_REPO_RE.fullmatch(endpoint):
                 raise PublishError(
                     f"release_endpoint '{endpoint}' is not an 'owner/repo' "
                     f"repository usable for '{dest}' publication."
                 )
-            host = "github.com"
-            if not endpoint and dest == "github":
+            host = "bitbucket.org" if dest == "bitbucket" else "github.com"
+            if not endpoint:
                 inferred = infer_repo_from_git(host)
                 if inferred and _OWNER_REPO_RE.fullmatch(inferred):
                     endpoint = inferred
 
-        pub_config: dict[str, Any] = {"host": host}
+        pub_config: dict[str, Any] = {
+            "host": host,
+            "project_name": config.project_name,
+            "version": config.version,
+        }
         if endpoint:
             pub_config["repo"] = endpoint
 
