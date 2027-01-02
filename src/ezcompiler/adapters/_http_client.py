@@ -22,11 +22,15 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
+import io
 import json
+import re
+import secrets as py_secrets
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import Any
+from pathlib import Path
+from typing import Any, BinaryIO
 from urllib.parse import urlparse
 
 # Third-party imports
@@ -54,6 +58,8 @@ _RETRYABLE_STATUSES: frozenset[int] = frozenset({429, 502, 503, 504})
 _IDEMPOTENT_METHODS: frozenset[str] = frozenset({"GET", "HEAD"})
 _MAX_RETRY_AFTER_SECONDS = 60.0
 _MAX_ERROR_CHARS = 240
+_HEADER_PARAM_ESCAPES = str.maketrans({'"': "%22", "\r": "%0D", "\n": "%0A"})
+_LINK_NEXT_RE = re.compile(r'<([^>]+)>\s*;\s*[^,]*\brel="?next"?', re.IGNORECASE)
 
 # ///////////////////////////////////////////////////////////////
 # HELPERS
@@ -90,6 +96,81 @@ def _normalize_host_entry(host: str) -> str:
         hostname = (parsed.hostname or "").lower().rstrip(".")
         return f"{hostname}:{parsed.port}" if parsed.port else hostname
     return cleaned
+
+
+def _parse_next_link(link_header: str) -> str | None:
+    """Extract the ``rel="next"`` URL from an RFC 5988 ``Link`` header."""
+    if not link_header:
+        return None
+    for part in link_header.split(","):
+        match = _LINK_NEXT_RE.search(part.strip())
+        if match:
+            return match.group(1).strip()
+    return None
+
+
+class MultipartFileBody:
+    """Streaming ``multipart/form-data`` body that reads a file from disk on demand.
+
+    ``requests`` builds a ``files=`` body in memory, costing roughly twice the
+    artifact size. This object exposes ``read`` and ``__len__`` so ``requests``
+    sends an exact ``Content-Length`` header and streams the file in chunks.
+    """
+
+    def __init__(
+        self,
+        file: BinaryIO,
+        file_size: int,
+        filename: str,
+        *,
+        field_name: str = "file",
+        extra_fields: Mapping[str, str] | None = None,
+        content_type: str = "application/octet-stream",
+    ) -> None:
+        self.boundary = py_secrets.token_hex(16)
+        safe_field = field_name.translate(_HEADER_PARAM_ESCAPES)
+        safe_name = filename.translate(_HEADER_PARAM_ESCAPES)
+
+        parts_head: list[str] = []
+        for key, value in (extra_fields or {}).items():
+            safe_key = key.translate(_HEADER_PARAM_ESCAPES)
+            parts_head.append(
+                f"--{self.boundary}\r\n"
+                f'Content-Disposition: form-data; name="{safe_key}"\r\n\r\n'
+                f"{value}\r\n"
+            )
+        parts_head.append(
+            f"--{self.boundary}\r\n"
+            "Content-Disposition: form-data; "
+            f'name="{safe_field}"; filename="{safe_name}"\r\n'
+            f"Content-Type: {content_type}\r\n\r\n"
+        )
+        head = "".join(parts_head).encode()
+        tail = f"\r\n--{self.boundary}--\r\n".encode()
+        self._length = len(head) + file_size + len(tail)
+        self._parts: list[BinaryIO] = [io.BytesIO(head), file, io.BytesIO(tail)]
+
+    @property
+    def content_type(self) -> str:
+        """Content-Type header value carrying the boundary."""
+        return f"multipart/form-data; boundary={self.boundary}"
+
+    def __len__(self) -> int:
+        return self._length
+
+    def read(self, size: int | None = -1) -> bytes:
+        """Return up to ``size`` bytes of the body (all of it when negative)."""
+        if size is None or size < 0:
+            size = self._length
+        chunks: list[bytes] = []
+        while size > 0 and self._parts:
+            chunk = self._parts[0].read(size)
+            if not chunk:
+                self._parts.pop(0)
+                continue
+            chunks.append(chunk)
+            size -= len(chunk)
+        return b"".join(chunks)
 
 
 # ///////////////////////////////////////////////////////////////
@@ -249,6 +330,8 @@ class _HttpClient:
         effective_timeout = self._timeout if timeout is None else timeout
 
         for attempt in range(max_attempts):
+            if attempt > 0 and data is not None and hasattr(data, "seek"):
+                data.seek(0)
             response = self._send_once(
                 verb,
                 url,
@@ -289,6 +372,110 @@ class _HttpClient:
         raise HttpRequestError(
             f"HTTP {verb} request to {url} failed after {max_attempts} attempt(s)."
         )
+
+    def upload_file(
+        self,
+        method: str,
+        url: str,
+        file_path: Path,
+        *,
+        headers: Mapping[str, str] | None = None,
+        params: Mapping[str, Any] | None = None,
+        content_type: str = "application/octet-stream",
+        auth: tuple[str, str] | None = None,
+        timeout: tuple[float, float] | float = UPLOAD_TIMEOUT,
+        retry: bool | None = None,
+    ) -> HttpResponse:
+        """Stream a binary file directly from disk with explicit ``Content-Length``."""
+        self.validate_url(url)
+        if not file_path.is_file():
+            raise HttpRequestError(f"Upload file not found: {file_path}")
+        file_size = file_path.stat().st_size
+        req_headers = dict(headers or {})
+        req_headers["Content-Type"] = content_type
+        req_headers["Content-Length"] = str(file_size)
+        verb = method.upper()
+        effective_retry = (verb == "PUT") if retry is None else retry
+        with file_path.open("rb") as handle:
+            return self.request(
+                verb,
+                url,
+                headers=req_headers,
+                params=params,
+                data=handle,
+                auth=auth,
+                timeout=timeout,
+                retry=effective_retry,
+            )
+
+    def upload_multipart_file(
+        self,
+        url: str,
+        file_path: Path,
+        *,
+        field_name: str = "files",
+        filename: str | None = None,
+        extra_fields: Mapping[str, str] | None = None,
+        headers: Mapping[str, str] | None = None,
+        params: Mapping[str, Any] | None = None,
+        auth: tuple[str, str] | None = None,
+        timeout: tuple[float, float] | float = UPLOAD_TIMEOUT,
+    ) -> HttpResponse:
+        """Stream a single file as ``multipart/form-data`` directly from disk."""
+        self.validate_url(url)
+        if not file_path.is_file():
+            raise HttpRequestError(f"Upload file not found: {file_path}")
+        file_size = file_path.stat().st_size
+        target_name = filename or file_path.name
+        with file_path.open("rb") as handle:
+            body = MultipartFileBody(
+                handle,
+                file_size,
+                target_name,
+                field_name=field_name,
+                extra_fields=extra_fields,
+            )
+            req_headers = dict(headers or {})
+            req_headers["Content-Type"] = body.content_type
+            req_headers["Content-Length"] = str(len(body))
+            return self.request(
+                "POST",
+                url,
+                headers=req_headers,
+                params=params,
+                data=body,
+                auth=auth,
+                timeout=timeout,
+                retry=False,
+            )
+
+    def iter_link_pages(
+        self,
+        url: str,
+        *,
+        headers: Mapping[str, str] | None = None,
+        params: Mapping[str, Any] | None = None,
+        auth: tuple[str, str] | None = None,
+        max_pages: int = 50,
+    ) -> Iterator[HttpResponse]:
+        """Iterate paginated ``GET`` responses following RFC 5988 ``Link`` ``next``."""
+        next_url: str | None = url
+        next_params = params
+        for _ in range(max(1, max_pages)):
+            if not next_url:
+                break
+            response = self.request(
+                "GET",
+                next_url,
+                headers=headers,
+                params=next_params,
+                auth=auth,
+            )
+            yield response
+            if not response.ok:
+                break
+            next_url = _parse_next_link(response.header("Link"))
+            next_params = None
 
     def _send_once(
         self,

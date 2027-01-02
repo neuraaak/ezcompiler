@@ -21,9 +21,7 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
-import io
 import os
-import secrets
 import tempfile
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -35,6 +33,7 @@ import requests
 from .._version import __version__
 from ..shared.exceptions import UploadError
 from ..utils import UploaderUtils
+from ._http_client import MultipartFileBody
 from .base_uploader import BaseUploader
 
 # ///////////////////////////////////////////////////////////////
@@ -48,69 +47,24 @@ _CREDENTIAL_ENV_VARS: dict[str, str] = {
     "api_key": "EZCOMPILER_SERVER_API_KEY",
 }
 
-# Same escaping as urllib3's default multipart encoder for header parameters.
-_HEADER_PARAM_ESCAPES = str.maketrans({'"': "%22", "\r": "%0D", "\n": "%0A"})
-
 # ///////////////////////////////////////////////////////////////
 # CLASSES
 # ///////////////////////////////////////////////////////////////
 
 
-class _MultipartFileBody:
-    """
-    ``multipart/form-data`` body that reads the file from disk on demand.
-
-    ``requests`` builds a ``files=`` body entirely in memory, so a large
-    artifact costs about twice its size. This object exposes ``read`` and
-    ``__len__`` instead: ``requests`` sends it with a ``Content-Length``
-    header and ``http.client`` pulls it block by block.
-
-    Args:
-        file: Open binary file positioned at its start
-        file_size: Size of ``file`` in bytes
-        filename: Name announced for the ``file`` part
-        destination: Value of the ``destination`` form field
-    """
+class _MultipartFileBody(MultipartFileBody):
+    """Server-upload multipart body carrying ``destination`` + ``file`` fields."""
 
     def __init__(
         self, file: BinaryIO, file_size: int, filename: str, destination: str
     ) -> None:
-        self.boundary = secrets.token_hex(16)
-        safe_name = filename.translate(_HEADER_PARAM_ESCAPES)
-        head = (
-            f"--{self.boundary}\r\n"
-            'Content-Disposition: form-data; name="destination"\r\n\r\n'
-            f"{destination}\r\n"
-            f"--{self.boundary}\r\n"
-            "Content-Disposition: form-data; "
-            f'name="file"; filename="{safe_name}"\r\n'
-            "Content-Type: application/octet-stream\r\n\r\n"
-        ).encode()
-        tail = f"\r\n--{self.boundary}--\r\n".encode()
-        self._length = len(head) + file_size + len(tail)
-        self._parts: list[BinaryIO] = [io.BytesIO(head), file, io.BytesIO(tail)]
-
-    @property
-    def content_type(self) -> str:
-        """Content-Type header value carrying the boundary."""
-        return f"multipart/form-data; boundary={self.boundary}"
-
-    def __len__(self) -> int:
-        return self._length
-
-    def read(self, size: int | None = -1) -> bytes:
-        """Return up to ``size`` bytes of the body (all of it when negative)."""
-        if size is None or size < 0:
-            size = self._length
-        chunks: list[bytes] = []
-        while size > 0 and self._parts:
-            chunk = self._parts[0].read(size)
-            if not chunk:
-                self._parts.pop(0)
-                continue
-            chunks.append(chunk)
-            size -= len(chunk)
-        return b"".join(chunks)
+        super().__init__(
+            file,
+            file_size,
+            filename,
+            field_name="file",
+            extra_fields={"destination": destination},
+        )
 
 
 class ServerUploader(BaseUploader):
