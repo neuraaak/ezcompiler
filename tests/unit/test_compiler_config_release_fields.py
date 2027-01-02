@@ -395,3 +395,38 @@ def test_should_reject_traversal_in_gitlab_endpoint(main_file: Path) -> None:
             release_destination="gitlab",
             release_endpoint="group/../secret",
         )
+
+
+def test_should_accept_bitbucket_workspace_repo_and_reject_invalid_options(
+    main_file: Path,
+) -> None:
+    cfg = _base(
+        main_file,
+        release_destination="bitbucket",
+        release_endpoint="toltegard/hydrus-media-bridge",
+    )
+    assert cfg.release_destination == "bitbucket"
+    assert cfg.release_endpoint == "toltegard/hydrus-media-bridge"
+
+    with pytest.raises(ConfigurationError, match="workspace/repo"):
+        _base(
+            main_file,
+            release_destination="bitbucket",
+            release_endpoint="https://bitbucket.org/toltegard/hydrus-media-bridge",
+        )
+
+    with pytest.raises(ConfigurationError, match="release_latest_alias"):
+        _base(
+            main_file,
+            release_destination="bitbucket",
+            release_endpoint="toltegard/hydrus-media-bridge",
+            release_latest_alias=True,
+        )
+
+    with pytest.raises(ConfigurationError, match="release_host does not apply"):
+        _base(
+            main_file,
+            release_destination="bitbucket",
+            release_endpoint="toltegard/hydrus-media-bridge",
+            release_host="bitbucket.local",
+        )

@@ -708,7 +708,7 @@ class CompilerConfig:
                 f"Must be one of {valid_repo}"
             )
 
-        valid_release = ["disk", "server", "r2", "github", "gitlab"]
+        valid_release = ["disk", "server", "r2", "github", "gitlab", "bitbucket"]
         if self.release_destination not in valid_release:
             raise ConfigurationError(
                 f"Invalid release_destination: {self.release_destination}. "
@@ -727,14 +727,20 @@ class CompilerConfig:
                 "For 'server': provide a URL. For 'r2': provide 'bucket/prefix'."
             )
 
-        if self.release_destination == "github":
+        if self.release_destination in ("github", "bitbucket"):
             if self.release_endpoint and not _OWNER_REPO_RE.fullmatch(
                 self.release_endpoint
             ):
+                example = (
+                    '"workspace/repo"'
+                    if self.release_destination == "bitbucket"
+                    else '"owner/repo"'
+                )
                 raise ConfigurationError(
-                    "Invalid release_endpoint for release_destination='github': "
+                    f"Invalid release_endpoint for "
+                    f"release_destination='{self.release_destination}': "
                     f"'{self.release_endpoint}'. Expected the "
-                    '"owner/repo" form (no URL, no protocol), or empty to '
+                    f"{example} form (no URL, no protocol), or empty to "
                     "let the CLI infer the repository from the git remote."
                 )
         elif self.release_destination == "gitlab":
@@ -810,6 +816,7 @@ class CompilerConfig:
         if self.release_latest_alias and self.release_destination in (
             "github",
             "gitlab",
+            "bitbucket",
         ):
             raise ConfigurationError(
                 "release_latest_alias does not apply to "
