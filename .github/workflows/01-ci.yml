@@ -11,7 +11,7 @@ name: 01 · CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, v6]
   workflow_call:
   workflow_dispatch:
 
