@@ -653,3 +653,71 @@ def test_update_should_republish_a_stale_tree_on_purpose(tmp_path):
     assert result.exit_code == 0, result.output
     assert "1.2.9 is what will be published" in " ".join(result.output.split())
     assert publish.call_args.kwargs["allow_stale"] is True
+
+
+# ------------------------------------------------
+# publish release v6: --create-tag warning & confirmation, --resume
+# ------------------------------------------------
+
+
+def test_release_create_tag_prints_warning_and_aborts_if_tag_prompt_declined(
+    tmp_path: Path, staged: list[Path]
+) -> None:
+    cfg = _make_config(
+        tmp_path,
+        release_destination="github",
+        release_endpoint="owner/repo",
+        version="1.2.3",
+    )
+    publisher = MagicMock()
+    publisher.exists.return_value = False
+    publisher.get_tag_commit.return_value = None
+    publisher.get_publisher_name.return_value = "GitHub Releases"
+    publisher.config = {"repo": "owner/repo", "host": "github.com"}
+    p1, p2, p3 = _patches(cfg, staged, publisher)
+    with p1, p2, p3:
+        result = CliRunner().invoke(
+            main, ["publish", "release", "--create-tag"], input="n\n"
+        )
+    assert result.exit_code == 1
+    assert "does not exist" in result.output.lower()
+    assert "--create-tag" in result.output
+    publisher.publish.assert_not_called()
+
+
+def test_release_create_tag_publishes_after_confirming_tag_and_release(
+    tmp_path: Path, staged: list[Path]
+) -> None:
+    cfg = _make_config(
+        tmp_path,
+        release_destination="github",
+        release_endpoint="owner/repo",
+        version="1.2.3",
+    )
+    publisher = MagicMock()
+    publisher.exists.return_value = False
+    publisher.get_tag_commit.return_value = None
+    publisher.commit_exists.return_value = True
+    publisher.get_publisher_name.return_value = "GitHub Releases"
+    publisher.publish.return_value = "https://github.com/owner/repo/releases/tag/v1.2.3"
+    publisher.config = {"repo": "owner/repo", "host": "github.com"}
+    p1, p2, p3 = _patches(cfg, staged, publisher)
+    with p1, p2, p3:
+        result = CliRunner().invoke(
+            main,
+            [
+                "publish",
+                "release",
+                "--create-tag",
+                "--expected-commit",
+                "a" * 40,
+                "--resume",
+            ],
+            input="y\ny\n",
+        )
+    assert result.exit_code == 0, result.output
+    assert "sha256=" in result.output
+    publisher.publish.assert_called_once()
+    kwargs = publisher.publish.call_args.kwargs
+    assert kwargs["target_commit"] == "a" * 40
+    assert kwargs["resume"] is True

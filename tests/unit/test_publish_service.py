@@ -348,7 +348,9 @@ def test_should_return_a_recap_without_a_port_when_preflighting_a_platform(
     asset.write_bytes(b"x")
     publisher = MagicMock()
     publisher.exists.return_value = False
-    publisher.get_publisher_name.return_value = "GitHub Releases (gh)"
+    publisher.get_tag_commit.return_value = "a" * 40
+    publisher.get_publisher_name.return_value = "GitHub Releases"
+    publisher.config = {"repo": "owner/repo", "host": "github.com"}
 
     with (
         patch.object(PublishService, "resolve_publisher", return_value=publisher),
@@ -360,9 +362,14 @@ def test_should_return_a_recap_without_a_port_when_preflighting_a_platform(
         recap = PublishService.preflight_release(cfg, tag="v1.0.0")
 
     assert recap.is_platform is True
-    assert recap.publisher_name == "GitHub Releases (gh)"
+    assert recap.publisher_name == "GitHub Releases"
     assert recap.repo == "owner/repo"
+    assert recap.host == "github.com"
+    assert recap.tag_exists is True
+    assert recap.tag_commit == "a" * 40
+    assert recap.will_create_tag is False
     assert recap.assets == (asset,)
+    assert asset.name in recap.asset_digests
     publisher.preflight.assert_called_once()
 
 
@@ -390,6 +397,133 @@ def test_should_refuse_an_existing_tag_when_preflighting(tmp_path: Path) -> None
         pytest.raises(PublishError, match="already exists"),
     ):
         PublishService.preflight_release(cfg, tag="v1.0.0")
+
+
+def test_should_refuse_missing_remote_tag_without_create_tag(tmp_path: Path) -> None:
+    from ezcompiler.shared.exceptions import PublishTagMismatchError
+
+    cfg = _make_config(
+        tmp_path, release_destination="github", release_endpoint="owner/repo"
+    )
+    publisher = MagicMock()
+    publisher.exists.return_value = False
+    publisher.get_tag_commit.return_value = None
+    publisher.config = {"repo": "owner/repo", "host": "github.com"}
+
+    with (
+        patch.object(PublishService, "resolve_publisher", return_value=publisher),
+        pytest.raises(PublishTagMismatchError, match="--create-tag"),
+    ):
+        PublishService.preflight_release(cfg, tag="v1.0.0", create_tag=False)
+
+
+def test_should_refuse_remote_tag_pointing_to_different_commit(tmp_path: Path) -> None:
+    from ezcompiler.shared.exceptions import PublishTagMismatchError
+
+    cfg = _make_config(
+        tmp_path, release_destination="github", release_endpoint="owner/repo"
+    )
+    publisher = MagicMock()
+    publisher.exists.return_value = False
+    publisher.get_tag_commit.return_value = "a" * 40
+    publisher.config = {"repo": "owner/repo", "host": "github.com"}
+
+    with (
+        patch.object(PublishService, "resolve_publisher", return_value=publisher),
+        pytest.raises(PublishTagMismatchError, match="does not match"),
+    ):
+        PublishService.preflight_release(cfg, tag="v1.0.0", expected_commit="b" * 40)
+
+
+def test_should_allow_create_tag_when_expected_commit_exists_remotely(
+    tmp_path: Path,
+) -> None:
+    cfg = _make_config(
+        tmp_path, release_destination="github", release_endpoint="owner/repo"
+    )
+    asset = tmp_path / "App-1.0.0.zip"
+    asset.write_bytes(b"zip")
+    publisher = MagicMock()
+    publisher.exists.return_value = False
+    publisher.get_tag_commit.return_value = None
+    publisher.commit_exists.return_value = True
+    publisher.get_publisher_name.return_value = "GitHub Releases"
+    publisher.config = {"repo": "owner/repo", "host": "github.com"}
+
+    with (
+        patch.object(PublishService, "resolve_publisher", return_value=publisher),
+        patch(
+            "ezcompiler.services.publish_service.PipelineService.stage_versioned_assets",
+            return_value=[asset],
+        ),
+    ):
+        recap = PublishService.preflight_release(
+            cfg, tag="v1.0.0", create_tag=True, expected_commit="c" * 40
+        )
+
+    assert recap.tag_exists is False
+    assert recap.will_create_tag is True
+    assert recap.target_commit == "c" * 40
+    publisher.commit_exists.assert_called_once_with("c" * 40)
+
+
+def test_should_refuse_create_tag_when_expected_commit_not_pushed(
+    tmp_path: Path,
+) -> None:
+    from ezcompiler.shared.exceptions import PublishTagMismatchError
+
+    cfg = _make_config(
+        tmp_path, release_destination="github", release_endpoint="owner/repo"
+    )
+    publisher = MagicMock()
+    publisher.exists.return_value = False
+    publisher.get_tag_commit.return_value = None
+    publisher.commit_exists.return_value = False
+    publisher.config = {"repo": "owner/repo", "host": "github.com"}
+
+    with (
+        patch.object(PublishService, "resolve_publisher", return_value=publisher),
+        pytest.raises(PublishTagMismatchError, match="Push your commits"),
+    ):
+        PublishService.preflight_release(
+            cfg, tag="v1.0.0", create_tag=True, expected_commit="d" * 40
+        )
+
+
+def test_should_abort_publish_when_asset_changes_after_preflight_toctou(
+    tmp_path: Path,
+) -> None:
+    cfg = _make_config(
+        tmp_path, release_destination="github", release_endpoint="owner/repo"
+    )
+    asset = tmp_path / "App-1.0.0.zip"
+    asset.write_bytes(b"original-content")
+    publisher = MagicMock()
+    publisher.exists.return_value = False
+    publisher.get_tag_commit.return_value = "a" * 40
+    publisher.get_publisher_name.return_value = "GitHub Releases"
+    publisher.config = {"repo": "owner/repo", "host": "github.com"}
+
+    with (
+        patch.object(PublishService, "resolve_publisher", return_value=publisher),
+        patch(
+            "ezcompiler.services.publish_service.PipelineService.stage_versioned_assets",
+            return_value=[asset],
+        ),
+    ):
+        recap = PublishService.preflight_release(cfg, tag="v1.0.0")
+        # Tamper with the file between preflight and publish!
+        asset.write_bytes(b"tampered-content")
+        with pytest.raises(ReleaseError, match="SHA-256 mismatch"):
+            PublishService.publish_release(
+                cfg,
+                list(recap.assets),
+                tag="v1.0.0",
+                title="App v1.0.0",
+                expected_digests=recap.asset_digests,
+            )
+
+    publisher.publish.assert_not_called()
 
 
 def test_should_not_expose_a_publisher_port_to_the_cli_layer() -> None:
