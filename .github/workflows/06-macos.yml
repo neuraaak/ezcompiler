@@ -7,7 +7,7 @@ name: 06 · macOS tests
 
 on:
   pull_request:
-    branches: [main, v6]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
