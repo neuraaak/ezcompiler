@@ -3,7 +3,6 @@ from __future__ import annotations
 from ezcompiler.shared.exceptions import (
     EzCompilerError,
     PublishAuthError,
-    PublishCliError,
     PublishConflictError,
     PublishError,
     PublisherTypeError,
@@ -18,7 +17,6 @@ def test_publish_error_derives_from_ezcompiler_error() -> None:
 def test_publish_subclasses_derive_from_publish_error() -> None:
     for exc in (
         PublisherTypeError,
-        PublishCliError,
         PublishAuthError,
         PublishConflictError,
         PublishTagMismatchError,

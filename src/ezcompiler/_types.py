@@ -77,10 +77,10 @@ Valid values: "disk", "server", "r2", "github", "gitlab", "bitbucket"
 Used by: CompilerConfig.release_destination, `ezcompiler publish release`.
 """
 
-type ReleaseTarget = Literal["eztuf", "tufup"]
+type ReleaseTarget = Literal["eztuf"]
 """Type alias for the secure-release backend selection.
 
-Valid values: "eztuf", "tufup" (deprecated alias of "eztuf", removed in 6.0)
+Valid values: "eztuf"
 
 Used by: CompilerConfig.release_type, ReleaserFactory.
 """

@@ -52,7 +52,6 @@ from ..shared.exceptions import (
     ReleaseError,
     SigningKeyError,
     TemplateError,
-    UploadError,
     VersionError,
     ZipError,
 )
@@ -417,94 +416,8 @@ class EzCompiler:
             raise ZipError(f"Failed to create ZIP archive: {e}") from e
 
     # ////////////////////////////////////////////////
-    # UPLOAD METHODS
+    # PUBLISH METHODS
     # ////////////////////////////////////////////////
-
-    def upload(
-        self,
-        destination: str | None = None,
-        repo_destination: RepoDestination | None = None,
-        release_destination: ReleaseDestination | None = None,
-        upload_config: dict[str, Any] | None = None,
-    ) -> None:
-        """Upload the TUF repo and/or the installer zip, as the config says.
-
-        Deprecated:
-            Deprecated since 4.1.0, removed in v5. Use ``publish_update()``
-            then ``publish_release()``, or the CLI (``ezcompiler publish
-            update`` then ``ezcompiler publish release``), which asks for
-            confirmation before any irreversible publication.
-
-        When ``release_needed`` is True, performs two sequential uploads:
-        1. TUF tree -> ``<dest>/update/``
-        2. installer zip -> ``<dest>/release/`` (skipped if repo_destination="r2")
-
-        Otherwise, uploads the compiled artifact (unchanged behavior).
-
-        Args:
-            destination: Shared override for both destinations.
-            repo_destination: Override for ``config.repo_destination``.
-            release_destination: Override for ``config.release_destination``.
-            upload_config: Extra options passed to the uploaders.
-
-        Raises:
-            ConfigurationError: If the project is not initialized.
-            UploadError: If an upload fails.
-        """
-        if not self._config:
-            raise ConfigurationError(_MSG_NOT_INITIALIZED)
-
-        import warnings  # noqa: PLC0415
-
-        warnings.warn(
-            "EzCompiler.upload() is deprecated and will be removed in v5. "
-            "Use `publish_update()` then `publish_release()` (or the CLI: "
-            "`ezcompiler publish update` then `ezcompiler publish release`, "
-            "which asks for confirmation before any irreversible publication).",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-
-        repo_dest = repo_destination or self._config.repo_destination
-
-        try:
-            if self._config.tuf_enabled:
-                repo_dir = TufService.repo_dir(self._config)
-                rel_dest = release_destination or self._config.release_destination
-                release_root = (
-                    None
-                    if repo_dest == "r2" and rel_dest == "disk"
-                    else self._pipeline_service.assemble_release_dir(self._config)
-                )
-                UploaderService.upload_release(
-                    config=self._config,
-                    repo_dir=repo_dir,
-                    release_root=release_root,
-                    destination=destination,
-                    repo_destination=repo_destination,
-                    release_destination=release_destination,
-                    upload_config=upload_config,
-                )
-
-            else:
-                dest = destination or self._config.resolved_repo_destination or ""
-                self._pipeline_service.upload_artifact(
-                    config=self._config,
-                    structure=repo_dest,
-                    destination=str(dest),
-                    compilation_result=self._compilation_result,
-                    upload_config=upload_config,
-                )
-
-            self._printer.success(f"Upload completed ({repo_dest})")
-            self._logger.info(f"Upload completed ({repo_dest})")
-
-        except (ConfigurationError, UploadError, ReleaseError):
-            raise
-        except Exception as e:
-            self._printer.error(f"Upload failed: {e}")
-            self._logger.error(f"Upload failed: {e}")
-            raise UploadError(f"Upload failed: {e}") from e
 
     def publish_update(
         self,
@@ -690,21 +603,16 @@ class EzCompiler:
         self,
         bundle_dir: Path,
         *,
-        publish: bool = False,
         required: bool = False,
     ) -> Path:
         """Package a compiled bundle into a signed TUF repository.
 
         Reads app name, version and eztuf directories from the config.
-        When ``publish`` is True, the repository tree is transferred via the
-        configured uploader (``update_repo_url`` + repo_destination).
+        Does not perform any remote transfer: use ``publish_update()`` /
+        ``publish_release()`` or ``ezcompiler publish`` afterwards.
 
         Args:
             bundle_dir: Directory containing the compiled application artifacts.
-            publish: When True, upload the repository/ tree to ``update_repo_url``.
-                Deprecated since 4.1.0 (removed in v5): run ``run_pipeline()``
-                then ``ezcompiler publish update`` / ``ezcompiler publish
-                release`` instead.
             required: Mark this version as mandatory for TUF clients.
 
         Returns:
@@ -712,20 +620,10 @@ class EzCompiler:
 
         Raises:
             ConfigurationError: If project not initialized.
-            ReleaseError: If release packaging or remote publishing fails.
+            ReleaseError: If release packaging fails.
         """
         if not self._config:
             raise ConfigurationError(_MSG_NOT_INITIALIZED)
-        if publish:
-            import warnings  # noqa: PLC0415
-
-            warnings.warn(
-                "release(publish=True) is deprecated: run run_pipeline() "
-                "then `ezcompiler publish update` / `ezcompiler publish "
-                "release`. run_pipeline() performs no remote transfer.",
-                DeprecationWarning,
-                stacklevel=2,
-            )
         repo_dir = TufService.repo_dir(self._config)
         keys_dir = TufService.keys_dir(self._config)
         repository_path = ReleaseService.release_and_publish(
@@ -733,14 +631,10 @@ class EzCompiler:
             app_name=self._config.project_name,
             version=self._config.version,
             repo_dir=repo_dir,
-            publish=publish,
-            upload_type=self._config.repo_destination if publish else None,
-            destination=self._config.repo_endpoint if publish else None,
-            upload_config=(
-                {"mode": self._config.disk_upload_mode}
-                if publish and self._config.repo_destination == "disk"
-                else None
-            ),
+            publish=False,
+            upload_type=None,
+            destination=None,
+            upload_config=None,
             releaser_config={
                 "keys_dir": keys_dir,
                 "expiration_days": self._config.tuf_expiration_days,

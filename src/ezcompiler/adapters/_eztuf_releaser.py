@@ -455,7 +455,3 @@ class EztufReleaser(BaseReleaser):
 
     def get_releaser_name(self) -> str:
         return "Eztuf"
-
-
-# Deprecated alias kept for 5.x imports; removed in 6.0.
-TufupReleaser = EztufReleaser

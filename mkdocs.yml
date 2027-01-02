@@ -87,10 +87,12 @@ nav:
       - Release pipeline: concepts/about-release-pipeline.md
   - User Guides:
       - guides/index.md
+      - Authentication & security: guides/authentication.md
       - Configuration: guides/configuration.md
       - Development: guides/development.md
       - Several executables: guides/multiple-executables.md
       - Secure updates with eztuf: guides/secure-updates.md
+      - Upgrade to ezcompiler 6: guides/upgrade-to-v6.md
       - Upgrade to ezcompiler 5: guides/upgrade-to-v5.md
       - Windows Installer: guides/windows-installer.md
   - API Reference:
