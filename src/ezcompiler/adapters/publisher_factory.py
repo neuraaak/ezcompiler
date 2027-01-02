@@ -22,14 +22,13 @@ from typing import Any
 from .._types import PublisherPort
 from ..shared.exceptions import PublisherTypeError
 from ._github_publisher import GitHubPublisher
+from ._gitlab_publisher import GitLabPublisher
 
 # ///////////////////////////////////////////////////////////////
 # CONSTANTS
 # ///////////////////////////////////////////////////////////////
 
-# GitLab is deliberately absent: the `glab` flags are not verified
-# first-hand. An explicit refusal beats an adapter that guesses.
-_SUPPORTED: tuple[str, ...] = ("github",)
+_SUPPORTED: tuple[str, ...] = ("github", "gitlab")
 
 # ///////////////////////////////////////////////////////////////
 # CLASSES
@@ -43,7 +42,7 @@ class PublisherFactory:
     Example:
         >>> publisher = PublisherFactory.create_publisher("github", {"repo": "o/r"})
         >>> PublisherFactory.get_supported_types()
-        ['github']
+        ['github', 'gitlab']
     """
 
     # ////////////////////////////////////////////////
@@ -58,7 +57,7 @@ class PublisherFactory:
         Create a publisher instance based on the specified type.
 
         Args:
-            publish_type: Platform name ("github").
+            publish_type: Platform name ("github" or "gitlab").
             config: Configuration dictionary for the publisher (default: None).
 
         Returns:
@@ -73,11 +72,7 @@ class PublisherFactory:
             return GitHubPublisher(config)
 
         if publish_type == "gitlab":
-            raise PublisherTypeError(
-                "'gitlab' publication is not implemented yet. "
-                "Use release_destination='github', or a file destination "
-                "('disk', 'server', 'r2')."
-            )
+            return GitLabPublisher(config)
 
         raise PublisherTypeError(
             f"Unsupported publication platform: '{publish_type}'. "
