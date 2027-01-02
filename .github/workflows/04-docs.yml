@@ -19,7 +19,7 @@ name: 04 · Docs
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, v6]
     paths:
       - "docs/**"
       - "assets/branding/**"
