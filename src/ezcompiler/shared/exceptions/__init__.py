@@ -28,9 +28,14 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 from . import services
 from .services import (
+    AuthError,
     CompilationError,
     CompilerServiceError,
     ConfigurationError,
+    CredentialProtectionError,
+    CredentialValidationError,
+    KeyringLockedError,
+    KeyringUnavailableError,
     PublishAuthError,
     PublishCliError,
     PublishError,
@@ -48,6 +53,7 @@ from .services import (
 # IMPORTS - Exception modules from utils
 # ///////////////////////////////////////////////////////////////
 from .utils import (
+    _auth_exceptions,
     _base,
     _compiler_exceptions,
     _config_exceptions,
@@ -90,6 +96,7 @@ from .utils._zip_exceptions import ZipError
 __all__ = [
     # Exception modules
     "services",
+    "_auth_exceptions",
     "_base",
     "_compiler_exceptions",
     "_config_exceptions",
@@ -100,6 +107,12 @@ __all__ = [
     "_zip_exceptions",
     # Base exception (re-exported for convenience)
     "EzCompilerError",
+    # Auth exceptions
+    "AuthError",
+    "KeyringUnavailableError",
+    "KeyringLockedError",
+    "CredentialValidationError",
+    "CredentialProtectionError",
     # Service exceptions (re-exported for convenience)
     "CompilerServiceError",
     "CompilationError",

@@ -641,6 +641,7 @@ source = { editable = "." }
 dependencies = [
     { name = "ezplog" },
     { name = "jinja2" },
+    { name = "keyring" },
     { name = "packaging" },
     { name = "pyyaml" },
     { name = "requests" },
@@ -726,6 +727,7 @@ requires-dist = [
     { name = "eztuf", marker = "extra == 'eztuf'", specifier = ">=1.2.0,<2" },
     { name = "eztuf", marker = "extra == 'tufup'", specifier = ">=1.2.0,<2" },
     { name = "jinja2", specifier = ">=3.1.6,<4" },
+    { name = "keyring", specifier = ">=25.7,<26" },
     { name = "nuitka", marker = "extra == 'all-compilers'", specifier = ">=4.4.4,<5" },
     { name = "nuitka", marker = "extra == 'nuitka'", specifier = ">=4.4.4,<5" },
     { name = "packaging", specifier = ">=25" },

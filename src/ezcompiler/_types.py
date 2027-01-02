@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
-    from .shared import CompilerConfig
+    from .shared import BackendHealth, CompilerConfig
 
 # ///////////////////////////////////////////////////////////////
 # TYPE ALIASES
@@ -81,6 +81,22 @@ type ReleaseTarget = Literal["eztuf", "tufup"]
 Valid values: "eztuf", "tufup" (deprecated alias of "eztuf", removed in 6.0)
 
 Used by: CompilerConfig.release_type, ReleaserFactory.
+"""
+
+type AuthProvider = Literal["github", "gitlab", "bitbucket", "r2", "server"]
+"""Type alias for authentication providers managed by AuthService.
+
+Valid values: "github", "gitlab", "bitbucket", "r2", "server"
+
+Used by: AuthService, CredentialScope, `ezcompiler auth`.
+"""
+
+type CredentialSource = Literal["env", "keyring"]
+"""Type alias for where a resolved credential was loaded from.
+
+Valid values: "env", "keyring"
+
+Used by: ResolvedCredentials, AuthService.
 """
 
 # ------------------------------------------------
@@ -313,6 +329,37 @@ class InstallerPort(Protocol):
         ...
 
 
+@runtime_checkable
+class CredentialStorePort(Protocol):
+    """Structural contract for a secure OS credential store (Port).
+
+    Any object exposing this surface is a valid credential store — no
+    inheritance required. ``adapters._KeyringStore`` conforms to it.
+
+    Used by: CredentialStoreFactory return type, AuthService boundaries.
+    """
+
+    def check_backend(self) -> BackendHealth:
+        """Inspect and validate the active credential store backend."""
+        ...
+
+    def get_secret(self, service: str, account: str) -> str | None:
+        """Read a secret for ``(service, account)``, or ``None`` if absent."""
+        ...
+
+    def set_secret(self, service: str, account: str, secret: str) -> None:
+        """Persist ``secret`` for ``(service, account)`` in the OS vault."""
+        ...
+
+    def delete_secret(self, service: str, account: str) -> bool:
+        """Delete ``(service, account)``. Returns True if an entry was removed."""
+        ...
+
+    def get_store_name(self) -> str:
+        """Human-readable credential store backend name."""
+        ...
+
+
 # ///////////////////////////////////////////////////////////////
 # PUBLIC API
 # ///////////////////////////////////////////////////////////////
@@ -323,6 +370,8 @@ __all__ = [
     "RepoDestination",
     "ReleaseDestination",
     "ReleaseTarget",
+    "AuthProvider",
+    "CredentialSource",
     "IncludeFiles",
     "JsonMap",
     "CompilerPort",
@@ -330,4 +379,5 @@ __all__ = [
     "ReleaserPort",
     "PublisherPort",
     "InstallerPort",
+    "CredentialStorePort",
 ]

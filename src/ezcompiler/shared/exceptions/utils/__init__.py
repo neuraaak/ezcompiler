@@ -22,6 +22,17 @@ Structure:
 from __future__ import annotations
 
 # ///////////////////////////////////////////////////////////////
+# IMPORTS - Auth exceptions
+# ///////////////////////////////////////////////////////////////
+from ._auth_exceptions import (
+    AuthError,
+    CredentialProtectionError,
+    CredentialValidationError,
+    KeyringLockedError,
+    KeyringUnavailableError,
+)
+
+# ///////////////////////////////////////////////////////////////
 # IMPORTS - Base exception
 # ///////////////////////////////////////////////////////////////
 from ._base import EzCompilerError
@@ -168,6 +179,13 @@ from ._zip_exceptions import (
 __all__ = [
     # Base exception
     "EzCompilerError",
+    # Auth exceptions
+    "AuthError",
+    "KeyringUnavailableError",
+    "KeyringLockedError",
+    "CredentialValidationError",
+    "CredentialProtectionError",
+    "_auth_exceptions",
     # File exceptions
     "FileError",
     "FileNotFoundError",
