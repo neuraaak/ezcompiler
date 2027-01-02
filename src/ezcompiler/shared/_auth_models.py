@@ -264,3 +264,38 @@ class AuthStatusEntry:
     has_refresh_token: bool = False
     expires_at: str = ""
     expired: bool = False
+
+
+@dataclass(frozen=True)
+class DeviceCodePrompt:
+    """OAuth 2.0 Device Authorization Grant prompt details (RFC 8628).
+
+    ``device_code`` is redacted from ``__repr__`` and ``__str__``.
+    """
+
+    provider: AuthProvider
+    host: str
+    device_code: str
+    user_code: str
+    verification_uri: str
+    verification_uri_complete: str = ""
+    expires_in: int = 900
+    interval: int = 5
+    client_id: str = ""
+    scopes: tuple[str, ...] = field(default_factory=tuple)
+
+    def __repr__(self) -> str:
+        return (
+            "DeviceCodePrompt("
+            f"provider={self.provider!r}, "
+            f"host={self.host!r}, "
+            f"device_code={_REDACTED!r}, "
+            f"user_code={self.user_code!r}, "
+            f"verification_uri={self.verification_uri!r}, "
+            f"expires_in={self.expires_in!r}, "
+            f"interval={self.interval!r}"
+            ")"
+        )
+
+    def __str__(self) -> str:
+        return repr(self)

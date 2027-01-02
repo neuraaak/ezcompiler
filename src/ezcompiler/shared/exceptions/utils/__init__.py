@@ -83,6 +83,16 @@ from ._file_exceptions import (
 )
 
 # ///////////////////////////////////////////////////////////////
+# IMPORTS - HTTP exceptions
+# ///////////////////////////////////////////////////////////////
+from ._http_exceptions import (
+    HttpHostError,
+    HttpRedirectError,
+    HttpRequestError,
+    HttpStatusError,
+)
+
+# ///////////////////////////////////////////////////////////////
 # IMPORTS - Installer exceptions
 # ///////////////////////////////////////////////////////////////
 from ._installer_exceptions import (
@@ -186,6 +196,12 @@ __all__ = [
     "CredentialValidationError",
     "CredentialProtectionError",
     "_auth_exceptions",
+    # HTTP exceptions
+    "HttpRequestError",
+    "HttpHostError",
+    "HttpRedirectError",
+    "HttpStatusError",
+    "_http_exceptions",
     # File exceptions
     "FileError",
     "FileNotFoundError",
