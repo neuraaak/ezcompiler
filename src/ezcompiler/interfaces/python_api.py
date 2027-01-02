@@ -552,6 +552,7 @@ class EzCompiler:
         release_destination: ReleaseDestination | None = None,
         create_tag: bool = False,
         expected_commit: str | None = None,
+        hostname: str | None = None,
         account: str | None = None,
         no_keyring: bool = False,
     ) -> ReleasePreflight:
@@ -562,6 +563,7 @@ class EzCompiler:
             release_destination: Override for ``config.release_destination``.
             create_tag: Allow creating the remote tag if it does not exist.
             expected_commit: Expected commit SHA for the tag.
+            hostname: Optional self-hosted GitLab hostname override.
             account: Optional keyring account label.
             no_keyring: Ignore OS keyring and read credentials from env only.
 
@@ -585,6 +587,7 @@ class EzCompiler:
             release_destination=release_destination,
             create_tag=create_tag,
             expected_commit=expected_commit,
+            hostname=hostname,
             account=account,
             no_keyring=no_keyring,
         )
@@ -600,6 +603,7 @@ class EzCompiler:
         create_tag: bool = False,
         expected_commit: str | None = None,
         resume: bool = False,
+        hostname: str | None = None,
         account: str | None = None,
         no_keyring: bool = False,
         destination: str | None = None,
@@ -609,9 +613,9 @@ class EzCompiler:
         """Publish the installer and the zip as a release.
 
         Python counterpart of ``ezcompiler publish release``. On a platform
-        (``github``), creates the release and attaches the artifacts; on a
-        file destination (``disk``/``server``/``r2``), copies the artifacts.
-        The operation is irreversible on the platform side: call
+        (``github`` or ``gitlab``), creates the release and attaches the
+        artifacts; on a file destination (``disk``/``server``/``r2``), copies
+        the artifacts. The operation is irreversible on the platform side: call
         ``preflight_release()`` first to present a recap.
 
         Args:
@@ -624,6 +628,7 @@ class EzCompiler:
             create_tag: Allow creating the remote tag if it does not exist.
             expected_commit: Expected commit SHA for the tag.
             resume: Resume an incomplete draft release instead of failing.
+            hostname: Optional self-hosted GitLab hostname override.
             account: Optional keyring account label.
             no_keyring: Ignore OS keyring and read credentials from env only.
             destination: Override for the resolved file destination.
@@ -651,6 +656,7 @@ class EzCompiler:
             release_destination=release_destination,
             create_tag=create_tag,
             expected_commit=expected_commit,
+            hostname=hostname,
             account=account,
             no_keyring=no_keyring,
         )
@@ -673,6 +679,7 @@ class EzCompiler:
             expected_digests=preflight.asset_digests or None,
             target_commit=preflight.target_commit,
             resume=resume,
+            hostname=hostname,
             account=account,
             no_keyring=no_keyring,
         )

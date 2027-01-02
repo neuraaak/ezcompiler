@@ -12,7 +12,6 @@ from ezcompiler.services.publish_service import PublishService
 from ezcompiler.services.tuf_service import TufService
 from ezcompiler.shared.exceptions import (
     PublishError,
-    PublisherTypeError,
     ReleaseError,
     UploadError,
 )
@@ -271,10 +270,40 @@ def test_publish_update_never_resolves_a_publisher(tmp_path) -> None:
 # ------------------------------------------------
 
 
-def test_should_refuse_gitlab_explicitly(tmp_path: Path) -> None:
-    cfg = _make_config(tmp_path, release_destination="disk")
-    with pytest.raises(PublisherTypeError, match="gitlab"):
-        PublishService.resolve_publisher(cfg, "gitlab")
+def test_should_resolve_gitlab_with_subgroups_and_host_precedence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("GITLAB_URL", raising=False)
+    cfg = _make_config(
+        tmp_path,
+        release_destination="gitlab",
+        release_endpoint="group/sub/project",
+        release_host="gitgud.io",
+    )
+    pub = PublishService.resolve_publisher(cfg)
+    assert pub is not None
+    assert pub.get_publisher_name() == "GitLab Releases"
+    assert pub.config["repo"] == "group/sub/project"
+    assert pub.config["host"] == "gitgud.io"
+
+    # GITLAB_URL overrides config.release_host
+    monkeypatch.setenv("GITLAB_URL", "https://gitlab.internal.example")
+    pub_env = PublishService.resolve_publisher(cfg)
+    assert pub_env is not None
+    assert pub_env.config["host"] == "gitlab.internal.example"
+
+    # Explicit --hostname overrides GITLAB_URL
+    pub_cli = PublishService.resolve_publisher(cfg, hostname="custom.gitlab.test")
+    assert pub_cli is not None
+    assert pub_cli.config["host"] == "custom.gitlab.test"
+
+
+def test_should_reject_hostname_override_for_github(tmp_path: Path) -> None:
+    cfg = _make_config(
+        tmp_path, release_destination="github", release_endpoint="owner/repo"
+    )
+    with pytest.raises(PublishError, match="--hostname"):
+        PublishService.resolve_publisher(cfg, hostname="gitgud.io")
 
 
 def test_should_refuse_a_file_endpoint_overridden_to_github(tmp_path: Path) -> None:

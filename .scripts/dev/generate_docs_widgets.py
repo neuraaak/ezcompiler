@@ -253,16 +253,26 @@ def _publication_fields() -> list[dict[str, Any]]:
         _option(
             "release_destination",
             "Publish releases to",
-            # Only what can be published: 'gitlab' is declared, not implemented.
             choices=_choices(
                 [*files, *PublisherFactory.get_supported_types()],
-                {**labels, "github": "GitHub Release"},
+                {
+                    **labels,
+                    "github": "GitHub Release",
+                    "gitlab": "GitLab Release",
+                },
             ),
         ),
         _endpoint("release", "disk", "Folder", "releases"),
         _endpoint("release", "server", "Upload URL", server),
         _endpoint("release", "r2", "Bucket and prefix", "my-bucket/releases"),
         _endpoint("release", "github", "Repository", "owner/repo"),
+        _endpoint("release", "gitlab", "Project path", "group/project"),
+        _option(
+            "release_host",
+            "GitLab host (optional)",
+            hint="gitgud.io",
+            when={"release_destination": ["gitlab"]},
+        ),
         _option("tuf_enabled", "Signed automatic updates (eztuf)"),
         _option(
             "repo_destination",
