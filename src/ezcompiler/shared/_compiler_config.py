@@ -80,6 +80,7 @@ SECTION_SCHEMA: dict[str, frozenset[str]] = {
             "release_destination",
             "repo_endpoint",
             "release_endpoint",
+            "release_host",
             "repo_public_url",
             "disk_upload_mode",
             "release_latest_alias",
@@ -135,6 +136,10 @@ DEFAULT_COMPILE_TIMEOUT_SECONDS = 3600
 
 _ENV_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _OWNER_REPO_RE = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
+_GITLAB_PROJECT_PATH_RE = re.compile(r"[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)+")
+_RELEASE_HOST_RE = re.compile(
+    r"^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?$"
+)
 
 # Folder, next to the output folder, where each target is compiled before
 # the outputs are merged into the bundle.
@@ -280,6 +285,7 @@ class CompilerConfig:
     release_destination: ReleaseDestination = "disk"
     repo_endpoint: str = ""
     release_endpoint: str = ""
+    release_host: str = ""
     repo_public_url: str = ""
     disk_upload_mode: Literal["merge", "replace"] = "merge"
     release_latest_alias: bool = False
@@ -643,7 +649,7 @@ class CompilerConfig:
             forbidden = (Path(repo_dir).expanduser() / public).resolve()
             if keys == forbidden or forbidden in keys.parents:
                 raise ConfigurationError(
-                    f"tuf_keys_dir invalide : {self.tuf_keys_dir} se trouve sous "
+                    f"Invalid tuf_keys_dir: {self.tuf_keys_dir} is under "
                     f"{forbidden}, which is published with the TUF tree — the "
                     "private signing keys would leave the machine. Move the "
                     "keystore outside metadata/ and targets/ (default "
@@ -721,22 +727,54 @@ class CompilerConfig:
                 "For 'server': provide a URL. For 'r2': provide 'bucket/prefix'."
             )
 
-        if self.release_destination in ("github", "gitlab"):
+        if self.release_destination == "github":
             if self.release_endpoint and not _OWNER_REPO_RE.fullmatch(
                 self.release_endpoint
             ):
                 raise ConfigurationError(
-                    f"Invalid release_endpoint for "
-                    f"release_destination='{self.release_destination}': "
+                    "Invalid release_endpoint for release_destination='github': "
                     f"'{self.release_endpoint}'. Expected the "
-                    f'"owner/repo" form (no URL, no protocol), or empty to '
-                    f"let the CLI infer the repository from the git remote."
+                    '"owner/repo" form (no URL, no protocol), or empty to '
+                    "let the CLI infer the repository from the git remote."
                 )
+        elif self.release_destination == "gitlab":
+            if self.release_endpoint:
+                segments = self.release_endpoint.split("/")
+                if not _GITLAB_PROJECT_PATH_RE.fullmatch(self.release_endpoint) or any(
+                    seg in (".", "..") for seg in segments
+                ):
+                    raise ConfigurationError(
+                        "Invalid release_endpoint for release_destination='gitlab': "
+                        f"'{self.release_endpoint}'. Expected 'namespace/project' "
+                        "or 'group/subgroup/.../project' (no URL, no protocol), "
+                        "or empty to infer from the git remote."
+                    )
         elif self.release_destination != "disk" and not self.release_endpoint:
             raise ConfigurationError(
                 f"release_endpoint is required when release_destination='{self.release_destination}'. "
                 "For 'server': provide a URL. For 'r2': provide 'bucket/prefix'."
             )
+
+        if self.release_host:
+            cleaned_host = self.release_host.strip()
+            if (
+                "://" in cleaned_host
+                or "/" in cleaned_host
+                or "@" in cleaned_host
+                or not _RELEASE_HOST_RE.fullmatch(cleaned_host)
+            ):
+                raise ConfigurationError(
+                    f"Invalid release_host '{self.release_host}'. "
+                    "Provide a bare hostname (e.g. 'gitgud.io' or 'gitlab.example.com'), "
+                    "without scheme, path, or credentials."
+                )
+            if self.release_destination not in ("gitlab", "disk"):
+                raise ConfigurationError(
+                    f"release_host does not apply to "
+                    f"release_destination='{self.release_destination}'. "
+                    "It is only used for self-hosted GitLab instances."
+                )
+            self.release_host = cleaned_host.lower()
 
         if (
             self.tuf_enabled
@@ -992,6 +1030,7 @@ class CompilerConfig:
                 "release_destination": self.release_destination,
                 "repo_endpoint": self.repo_endpoint,
                 "release_endpoint": self.release_endpoint,
+                "release_host": self.release_host,
                 "repo_public_url": self.repo_public_url,
                 "disk_upload_mode": self.disk_upload_mode,
                 "release_latest_alias": self.release_latest_alias,
