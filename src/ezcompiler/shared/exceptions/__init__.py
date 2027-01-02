@@ -58,6 +58,7 @@ from .utils import (
     _compiler_exceptions,
     _config_exceptions,
     _file_exceptions,
+    _http_exceptions,
     _template_exceptions,
     _uploader_exceptions,
     _validation_exceptions,
@@ -69,6 +70,12 @@ from .utils import (
 # ///////////////////////////////////////////////////////////////
 from .utils._base import EzCompilerError
 from .utils._config_exceptions import ConfigError
+from .utils._http_exceptions import (
+    HttpHostError,
+    HttpRedirectError,
+    HttpRequestError,
+    HttpStatusError,
+)
 from .utils._installer_exceptions import (
     InstallerBuildError,
     InstallerConfigError,
@@ -113,6 +120,12 @@ __all__ = [
     "KeyringLockedError",
     "CredentialValidationError",
     "CredentialProtectionError",
+    # HTTP exceptions
+    "HttpRequestError",
+    "HttpHostError",
+    "HttpRedirectError",
+    "HttpStatusError",
+    "_http_exceptions",
     # Service exceptions (re-exported for convenience)
     "CompilerServiceError",
     "CompilationError",

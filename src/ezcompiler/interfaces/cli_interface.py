@@ -66,6 +66,7 @@ from ..shared.exceptions import (
     ZipError,
 )
 from ..utils import expand_env_vars, is_prerelease
+from ._auth_cli import auth_app
 
 # ///////////////////////////////////////////////////////////////
 # MODULE-LEVEL LOGGING (lib_mode — passive proxies)
@@ -459,6 +460,8 @@ def docs_command() -> None:
 
     typer.echo(f"Opened documentation: {url}" if opened else url)
 
+
+main.add_typer(auth_app, name="auth")
 
 generate = typer.Typer(help="Generate files from templates.")
 main.add_typer(generate, name="generate")

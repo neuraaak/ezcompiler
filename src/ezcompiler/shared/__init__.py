@@ -26,6 +26,7 @@ from ._auth_models import (
     AuthStatusEntry,
     BackendHealth,
     CredentialScope,
+    DeviceCodePrompt,
     ResolvedCredentials,
 )
 from ._compilation_result import CompilationResult
@@ -41,6 +42,10 @@ from .exceptions import (
     CredentialProtectionError,
     CredentialValidationError,
     EzCompilerError,
+    HttpHostError,
+    HttpRedirectError,
+    HttpRequestError,
+    HttpStatusError,
     KeyringLockedError,
     KeyringUnavailableError,
     ReleaseError,
@@ -75,6 +80,7 @@ __all__ = [
     "ResolvedCredentials",
     "AuthIndexEntry",
     "AuthStatusEntry",
+    "DeviceCodePrompt",
     # Result types
     "CompilationResult",
     # Configuration
@@ -96,6 +102,11 @@ __all__ = [
     "KeyringLockedError",
     "CredentialValidationError",
     "CredentialProtectionError",
+    # HTTP exceptions
+    "HttpRequestError",
+    "HttpHostError",
+    "HttpRedirectError",
+    "HttpStatusError",
     # Service exceptions
     "CompilationError",
     "ConfigurationError",
