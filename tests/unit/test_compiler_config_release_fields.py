@@ -347,3 +347,86 @@ def test_should_accept_each_key_in_its_own_section(main_file: Path) -> None:
     assert config.compiler == "PyInstaller"
     assert config.debug is True
     assert config.tuf_enabled is False
+
+
+def test_should_accept_gitlab_nested_subgroup_endpoint_and_release_host(
+    main_file: Path,
+) -> None:
+    raw = _raw(main_file)
+    raw["upload"] = {
+        "release_destination": "gitlab",
+        "release_endpoint": "org/team/sub/my-app",
+        "release_host": "GitGud.IO",
+    }
+    config = CompilerConfig.from_dict(raw)
+    assert config.release_destination == "gitlab"
+    assert config.release_endpoint == "org/team/sub/my-app"
+    assert config.release_host == "gitgud.io"
+
+
+@pytest.mark.parametrize(
+    "bad_host",
+    [
+        "https://gitgud.io",
+        "gitgud.io/path",
+        "user@gitgud.io",
+        "bad host",
+    ],
+)
+def test_should_reject_invalid_release_host(main_file: Path, bad_host: str) -> None:
+    with pytest.raises(ConfigurationError, match="Invalid release_host"):
+        _base(main_file, release_destination="gitlab", release_host=bad_host)
+
+
+def test_should_reject_release_host_for_github(main_file: Path) -> None:
+    with pytest.raises(ConfigurationError, match="release_host does not apply"):
+        _base(
+            main_file,
+            release_destination="github",
+            release_endpoint="owner/repo",
+            release_host="gitgud.io",
+        )
+
+
+def test_should_reject_traversal_in_gitlab_endpoint(main_file: Path) -> None:
+    with pytest.raises(ConfigurationError, match="release_endpoint"):
+        _base(
+            main_file,
+            release_destination="gitlab",
+            release_endpoint="group/../secret",
+        )
+
+
+def test_should_accept_bitbucket_workspace_repo_and_reject_invalid_options(
+    main_file: Path,
+) -> None:
+    cfg = _base(
+        main_file,
+        release_destination="bitbucket",
+        release_endpoint="toltegard/hydrus-media-bridge",
+    )
+    assert cfg.release_destination == "bitbucket"
+    assert cfg.release_endpoint == "toltegard/hydrus-media-bridge"
+
+    with pytest.raises(ConfigurationError, match="workspace/repo"):
+        _base(
+            main_file,
+            release_destination="bitbucket",
+            release_endpoint="https://bitbucket.org/toltegard/hydrus-media-bridge",
+        )
+
+    with pytest.raises(ConfigurationError, match="release_latest_alias"):
+        _base(
+            main_file,
+            release_destination="bitbucket",
+            release_endpoint="toltegard/hydrus-media-bridge",
+            release_latest_alias=True,
+        )
+
+    with pytest.raises(ConfigurationError, match="release_host does not apply"):
+        _base(
+            main_file,
+            release_destination="bitbucket",
+            release_endpoint="toltegard/hydrus-media-bridge",
+            release_host="bitbucket.local",
+        )

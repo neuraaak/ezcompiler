@@ -13,7 +13,18 @@ error scenarios.
 
 from __future__ import annotations
 
-from ..utils import PublishAuthError, PublishCliError, PublishError, PublisherTypeError
+from ..utils import (
+    AuthError,
+    CredentialProtectionError,
+    CredentialValidationError,
+    KeyringLockedError,
+    KeyringUnavailableError,
+    PublishAuthError,
+    PublishConflictError,
+    PublishError,
+    PublisherTypeError,
+    PublishTagMismatchError,
+)
 
 # ///////////////////////////////////////////////////////////////
 # IMPORTS - Service exceptions
@@ -39,6 +50,12 @@ from ._service_exceptions import (
 __all__ = [
     # Base exception
     "EzCompilerServiceError",
+    # Auth exceptions (canonical, re-exported from utils)
+    "AuthError",
+    "KeyringUnavailableError",
+    "KeyringLockedError",
+    "CredentialValidationError",
+    "CredentialProtectionError",
     # Compiler service exceptions
     "CompilerServiceError",
     "CompilationError",
@@ -55,8 +72,9 @@ __all__ = [
     # Publish exceptions (canonical, re-exported from utils)
     "PublishError",
     "PublisherTypeError",
-    "PublishCliError",
     "PublishAuthError",
+    "PublishConflictError",
+    "PublishTagMismatchError",
     # Updater exceptions (canonical, re-exported from utils)
     "UpdaterError",
 ]

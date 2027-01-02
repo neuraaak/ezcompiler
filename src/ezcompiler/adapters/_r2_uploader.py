@@ -47,9 +47,15 @@ class R2Uploader(BaseUploader):
         """Initialize the R2 uploader and build the S3 client.
 
         Args:
-            config: Configuration dictionary (requires ``bucket``).
+            config: Configuration dictionary (requires ``bucket``; optionally
+                accepts ``endpoint_url``, ``access_key_id``, and
+                ``secret_access_key`` resolved by ``AuthService``).
         """
-        UploaderUtils.reject_unknown_config_keys(config, ("bucket",), uploader="r2")
+        UploaderUtils.reject_unknown_config_keys(
+            config,
+            ("bucket", "endpoint_url", "access_key_id", "secret_access_key"),
+            uploader="r2",
+        )
         super().__init__(config or {})
         self._bucket = self._config["bucket"]
         self._endpoint = self._resolve_endpoint()
@@ -156,11 +162,14 @@ class R2Uploader(BaseUploader):
         )
 
     def _resolve_endpoint(self) -> str:
-        """Resolve the R2 endpoint URL from env vars.
+        """Resolve the R2 endpoint URL from injected config or env vars.
 
         Raises:
-            UploadError: If neither R2_ENDPOINT nor R2_ACCOUNT_ID is set.
+            UploadError: If neither endpoint_url nor R2_ENDPOINT/R2_ACCOUNT_ID is set.
         """
+        injected = str(self._config.get("endpoint_url", "")).strip()
+        if injected:
+            return injected
         endpoint = os.environ.get("R2_ENDPOINT")
         if endpoint:
             return endpoint
@@ -176,11 +185,17 @@ class R2Uploader(BaseUploader):
         except ImportError as exc:
             raise UploadError("boto3 is not installed; install ezcompiler[r2]") from exc
 
+        access_key = str(self._config.get("access_key_id", "")).strip() or (
+            self._require_env("R2_ACCESS_KEY_ID")
+        )
+        secret_key = str(self._config.get("secret_access_key", "")).strip() or (
+            self._require_env("R2_SECRET_ACCESS_KEY")
+        )
         return boto3.client(
             "s3",
             endpoint_url=self._endpoint,
-            aws_access_key_id=self._require_env("R2_ACCESS_KEY_ID"),
-            aws_secret_access_key=self._require_env("R2_SECRET_ACCESS_KEY"),
+            aws_access_key_id=access_key,
+            aws_secret_access_key=secret_key,
             region_name="auto",
         )
 

@@ -17,6 +17,18 @@ from __future__ import annotations
 # IMPORTS
 # ///////////////////////////////////////////////////////////////
 # Local imports
+from ._auth_models import (
+    AUTH_PROVIDERS,
+    DEFAULT_ACCOUNT,
+    DEFAULT_AUTH_HOSTS,
+    AuthIndexEntry,
+    AuthMethod,
+    AuthStatusEntry,
+    BackendHealth,
+    CredentialScope,
+    DeviceCodePrompt,
+    ResolvedCredentials,
+)
 from ._compilation_result import CompilationResult
 from ._compiler_config import COMPILER_SECTION_KEYS, CompilerConfig
 from ._installer_config import InstallerConfig
@@ -24,9 +36,18 @@ from ._release_preflight import ReleasePreflight
 from ._target_config import TargetConfig
 from ._tuf_status import DEFAULT_TUF_EXPIRATION_DAYS, TufStatus, TufVersion
 from .exceptions import (
+    AuthError,
     CompilationError,
     ConfigurationError,
+    CredentialProtectionError,
+    CredentialValidationError,
     EzCompilerError,
+    HttpHostError,
+    HttpRedirectError,
+    HttpRequestError,
+    HttpStatusError,
+    KeyringLockedError,
+    KeyringUnavailableError,
     ReleaseError,
     TemplateError,
     UpdaterConfigError,
@@ -49,7 +70,17 @@ FileOperationError = FileError
 # ///////////////////////////////////////////////////////////////
 
 __all__ = [
-    # Configuration
+    # Authentication models
+    "AUTH_PROVIDERS",
+    "DEFAULT_ACCOUNT",
+    "DEFAULT_AUTH_HOSTS",
+    "AuthMethod",
+    "CredentialScope",
+    "BackendHealth",
+    "ResolvedCredentials",
+    "AuthIndexEntry",
+    "AuthStatusEntry",
+    "DeviceCodePrompt",
     # Result types
     "CompilationResult",
     # Configuration
@@ -65,6 +96,17 @@ __all__ = [
     "TufVersion",
     # Base exception
     "EzCompilerError",
+    # Auth exceptions
+    "AuthError",
+    "KeyringUnavailableError",
+    "KeyringLockedError",
+    "CredentialValidationError",
+    "CredentialProtectionError",
+    # HTTP exceptions
+    "HttpRequestError",
+    "HttpHostError",
+    "HttpRedirectError",
+    "HttpStatusError",
     # Service exceptions
     "CompilationError",
     "ConfigurationError",

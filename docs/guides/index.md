@@ -6,6 +6,12 @@ Task-oriented guides for configuring and extending **EzCompiler**.
 
 <div class="grid cards" markdown>
 
+- :material-key-chain: **[Authentication and security](authentication.md)**
+
+    ---
+
+    Manage credentials with `ezcompiler auth`, OAuth Device Flow, environment variables, and OS keychains.
+
 - :material-tune: **[How to configure a compiler](configuration.md)**
 
     ---
@@ -30,7 +36,13 @@ Task-oriented guides for configuring and extending **EzCompiler**.
 
     Integrate eztuf for signed TUF-compliant update repositories.
 
-- :material-arrow-up-bold-circle: **[How to upgrade to ezcompiler 5](upgrade-to-v5.md)**
+- :material-arrow-up-bold-circle: **[How to upgrade to ezcompiler 6](upgrade-to-v6.md)**
+
+    ---
+
+    Migrate from 5.x to native REST publishers, `ezcompiler auth`, and tag safety.
+
+- :material-arrow-up-bold-circle-outline: **[How to upgrade to ezcompiler 5](upgrade-to-v5.md)**
 
     ---
 

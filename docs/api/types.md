@@ -85,12 +85,30 @@ Backend that receives the TUF update tree (`repo_destination`, `ezcompiler publi
 ### ReleaseDestination
 
 ```python
-type ReleaseDestination = Literal["disk", "server", "r2", "github", "gitlab"]
+type ReleaseDestination = Literal[
+    "disk", "server", "r2", "github", "gitlab", "bitbucket"
+]
 ```
 
 Destination of the release assets (`release_destination`, `ezcompiler publish release`).
-`github` creates a GitHub Release through the `gh` CLI; `gitlab` is reserved and
-rejected for now.
+`github`, `gitlab` (cloud and self-hosted), and `bitbucket` publish directly through
+their native HTTPS REST APIs with no external CLI required.
+
+### AuthProvider
+
+```python
+type AuthProvider = Literal["github", "gitlab", "bitbucket", "r2", "server"]
+```
+
+Authentication provider managed by `AuthService` and `ezcompiler auth`.
+
+### CredentialSource
+
+```python
+type CredentialSource = Literal["env", "keyring"]
+```
+
+Origin of resolved credentials (`env` always takes precedence over `keyring`).
 
 ```python
 from ezcompiler import CompilerConfig, ReleaseDestination

@@ -42,8 +42,11 @@ for professional and industrial Python applications.
 from __future__ import annotations
 
 from ._types import (
+    AuthProvider,
     CompilerName,
     CompilerPort,
+    CredentialSource,
+    CredentialStorePort,
     FilePath,
     IncludeFiles,
     JsonMap,
@@ -61,6 +64,7 @@ from ._types import (
 from ._version import __version__
 from .interfaces import EzCompiler
 from .shared import (
+    AuthError,
     CompilationError,
     CompilerConfig,
     ConfigurationError,
@@ -108,6 +112,8 @@ __all__ = [
     "CompilerName",
     "RepoDestination",
     "ReleaseDestination",
+    "AuthProvider",
+    "CredentialSource",
     "IncludeFiles",
     "JsonMap",
     # Type aliases
@@ -116,8 +122,10 @@ __all__ = [
     "CompilerPort",
     "UploaderPort",
     "ReleaserPort",
+    "CredentialStorePort",
     # Exceptions
     "EzCompilerError",
+    "AuthError",
     "CompilationError",
     "ConfigurationError",
     "ReleaseError",

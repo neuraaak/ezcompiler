@@ -34,9 +34,15 @@ from packaging.version import InvalidVersion, Version
 # Local imports
 from ..adapters import UploaderFactory
 from ..shared._constants import RELEASE_SUBDIR, TUF_PUBLIC_DIRS, UPDATE_SUBDIR
-from ..shared.exceptions import UploadError
+from ..shared.exceptions import (
+    AuthError,
+    CredentialValidationError,
+    KeyringLockedError,
+    UploadError,
+)
 from ..utils import expand_env_vars
 from ..utils.validators import validate_upload_structure
+from .auth_service import AuthService
 from .tuf_service import WITHDRAWN_FILE, TufService
 
 if TYPE_CHECKING:
@@ -85,6 +91,60 @@ class UploaderService:
     # ////////////////////////////////////////////////
 
     @staticmethod
+    def _inject_uploader_credentials(
+        upload_type: UploadType,
+        config: dict[str, Any],
+        target: str,
+    ) -> dict[str, Any]:
+        """Resolve credentials via ``AuthService`` for ``r2`` and ``server``."""
+        if upload_type == "r2":
+            if all(
+                config.get(k)
+                for k in ("endpoint_url", "access_key_id", "secret_access_key")
+            ):
+                return config
+            try:
+                creds = AuthService.resolve_credentials("r2")
+            except AuthError as exc:
+                raise UploadError(str(exc)) from exc
+            config["endpoint_url"] = creds.endpoint
+            config["access_key_id"] = creds.access_key_id
+            config["secret_access_key"] = creds.secret
+            return config
+
+        if upload_type == "server":
+            if config.get("api_key") or (
+                config.get("username") and config.get("password")
+            ):
+                return config
+            server_host = UploaderService._extract_server_host(
+                config.get("server_url") or target
+            )
+            try:
+                creds = AuthService.resolve_credentials("server", host=server_host)
+            except (CredentialValidationError, KeyringLockedError) as exc:
+                raise UploadError(str(exc)) from exc
+            except AuthError:
+                return config
+            if creds.auth_method == "bearer":
+                config["api_key"] = creds.secret
+            elif creds.auth_method == "basic":
+                config["username"] = creds.username
+                config["password"] = creds.secret
+        return config
+
+    @staticmethod
+    def _extract_server_host(url: str) -> str | None:
+        """Extract a normalized host for server keyring lookup, or None."""
+        from urllib.parse import urlparse  # noqa: PLC0415
+
+        parsed = urlparse(url.strip())
+        if not parsed.hostname:
+            return None
+        host = parsed.hostname.lower()
+        return f"{host}:{parsed.port}" if parsed.port else host
+
+    @staticmethod
     def upload(
         source_path: Path,
         upload_type: UploadType,
@@ -96,7 +156,7 @@ class UploaderService:
 
         Args:
             source_path: Path to the source file or directory
-            upload_type: Type of upload ("disk" or "server")
+            upload_type: Type of upload ("disk", "server", or "r2")
             destination: Destination path or URL. Environment variables are
                 expanded in a disk path.
             upload_config: Additional uploader configuration options
@@ -126,6 +186,9 @@ class UploaderService:
             elif upload_type == "server":
                 config["server_url"] = destination
             # r2: bucket comes from upload_config, destination = object prefix
+            config = UploaderService._inject_uploader_credentials(
+                upload_type, config, destination
+            )
 
             # Create uploader and perform upload
             uploader: UploaderPort = UploaderFactory.create_uploader(
@@ -156,10 +219,14 @@ class UploaderService:
             UploadError: If the download fails or the type is invalid.
         """
         try:
+            config = dict(upload_config or {})
             if upload_type == "disk":
                 remote_source = expand_env_vars(remote_source)
+            config = UploaderService._inject_uploader_credentials(
+                upload_type, config, remote_source
+            )
             uploader: UploaderPort = UploaderFactory.create_uploader(
-                upload_type, upload_config or {}
+                upload_type, config
             )
             uploader.download(remote_source, destination_local)
         except UploadError:
@@ -272,7 +339,7 @@ class UploaderService:
                 if withdrawn.is_file():
                     shutil.copy2(withdrawn, staging / WITHDRAWN_FILE)
             except OSError as e:
-                raise UploadError(f"Copie de l'arbre TUF impossible : {e}") from e
+                raise UploadError(f"Failed to copy TUF tree: {e}") from e
             yield staging
 
     @staticmethod

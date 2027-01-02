@@ -33,13 +33,19 @@ Running `ezcompiler` without arguments displays the help, just like `ezcompiler 
 | `generate build`    | Generate a `build.py` script from a configuration file                        |
 | `generate iss`      | Generate an editable Inno Setup script from the configuration                 |
 | `generate template` | Generate a template file with optional mockup data                            |
+| `auth login`        | Authenticate against a provider (OAuth Device Flow or PAT/token)              |
+| `auth status`       | Show active credentials and resolution source (`env` or `keyring`)            |
+| `auth list`         | List all accounts stored in the system keyring                                |
+| `auth switch`       | Switch the default account for a provider/host                                |
+| `auth refresh`      | Refresh an OAuth token stored in the keyring                                  |
+| `auth logout`       | Remove stored credentials from the keyring                                    |
+| `auth test`         | Verify credentials against the remote API                                     |
 | `publish update`    | Publish the signed TUF update tree (asks for confirmation)                    |
-| `publish release`   | Publish the installer and ZIP (GitHub: recap + confirmation)                  |
+| `publish release`   | Publish the installer and ZIP (GitHub, GitLab, Bitbucket, R2, server, disk)   |
 | `tuf init`          | Initialize TUF signing keys and repository skeleton                           |
 | `tuf refresh`       | Re-sign TUF metadata to extend expiration without a new release               |
 | `tuf status`        | Show the local TUF tree: versions, flags, expirations, withdrawn versions     |
 | `tuf remove-latest` | Withdraw the latest version from the local tree                               |
-| `upload`            | **Deprecated** — use `publish update` then `publish release`                  |
 | `updater generate`  | Generate client updater files (`update.py`, `settings.py`, `root.json`)       |
 
 ---
@@ -164,7 +170,7 @@ Sources are merged with the following priority (highest first): CLI options >
 | `--tuf-enabled`         | `-te`   | `False` | Enable TUF secure release                                   |
 | `--installer-enabled`   | `-ie`   | `False` | Enable the Inno Setup installer build stage                 |
 | `--repo-destination`    | `-rd`   | —       | TUF repo upload backend: `disk`, `server`, `r2`             |
-| `--release-destination` | `-rld`  | —       | Zip/installer upload backend: `disk`, `server`, `r2`        |
+| `--release-destination` | `-rld`  | —       | Zip/installer destination: `disk`, `server`, `r2`, `github`, `gitlab`, `bitbucket` |
 | `--repo-endpoint`       | `-re`   | —       | Upload endpoint for the TUF repo (path, URL, bucket/prefix) |
 | `--release-endpoint`    | `-rle`  | —       | Upload endpoint for the release zip (path or URL)           |
 | `--repo-public-url`     | `-rpu`  | —       | Public base URL for the TUF repo (required for `r2`/TUF)    |
@@ -262,6 +268,36 @@ ezcompiler generate template --type version --output dist
 | `--filename` | `-N`  | No       | derived from type and format | Filename to write                                                             |
 | `--mockup`   | `-m`  | No       | off                          | Generate mockup values instead of placeholders                                |
 
+---
+
+### `auth`
+
+Manage local credentials stored in the system keyring (with Windows DPAPI protection) and inspect active environment credentials. See [Authentication and security](../guides/authentication.md) for the full guide.
+
+```bash
+ezcompiler auth login github --oauth --client-id <CLIENT_ID>
+ezcompiler auth login gitlab --hostname gitlab.company.com --token-stdin
+ezcompiler auth login bitbucket --email dev@example.com
+ezcompiler auth status
+ezcompiler auth list
+ezcompiler auth switch github --account work-user
+ezcompiler auth refresh github
+ezcompiler auth test github
+ezcompiler auth logout github --account work-user
+```
+
+| Subcommand     | Description                                                                        |
+| :------------- | :--------------------------------------------------------------------------------- |
+| `auth login`   | Store credentials in the OS keyring (`--oauth`, `--token-stdin`, `--hostname`, `--account`, `--client-id`, `--email`, `--access-token`) |
+| `auth status`  | Display active credentials and resolution source (`env` or `keyring`)              |
+| `auth list`    | List all accounts stored in the system keyring                                     |
+| `auth switch`  | Change the default account for a provider/host                                     |
+| `auth refresh` | Refresh an OAuth token stored in the keyring                                       |
+| `auth test`    | Validate credentials against the provider's remote API                             |
+| `auth logout`  | Remove stored credentials from the keyring                                         |
+
+---
+
 ### `publish update`
 
 Publish the signed TUF update tree to `<repo_endpoint>/update/`. For `disk`, [environment variables in the path](../guides/secure-updates.md) are expanded. Before transferring anything, the command prints a recap — backend, destination, the version that becomes current, file count — and asks for confirmation. The version is read from the signed tree (`metadata/targets.json`), not from the config.
@@ -292,67 +328,49 @@ The command fails before the recap, with or without `--yes`, in two cases:
 
 ### `publish release`
 
-Publish the installer `setup.exe` (when `installer.enabled`) and the ZIP. The path depends on `release_destination`:
+Publish the installer `setup.exe` (when `installer.enabled`, together with its `.sha256` sidecar on platform backends) and the ZIP archive. The path depends on `release_destination`:
 
-- **`github`** — creates a GitHub Release through the [`gh` CLI](https://cli.github.com/), with the artifacts attached; the ZIP is attached under its versioned name, `<Project>-<version>.zip`. `release_endpoint` is the `owner/repo`; when empty, `gh` infers the repository from the current git remote, and the recap says so. `--destination` is rejected on this path. When `installer.enabled` is true, a missing `setup.exe` stops the command instead of publishing an incomplete release. Requires `gh` on the `PATH` and an authenticated session (`gh auth login`, or `GH_TOKEN` in the environment). No credential goes through the configuration or the command line. Every check (`gh` installed and authenticated, existing tag, artifacts, notes file) runs before the recap; the release is never overwritten — an existing tag stops the command.
-- **`disk`, `server`, `r2`** — copies the release directory to `<release_endpoint>/release/`, as `ezcompiler upload` did; for `disk`, environment variables in the path are expanded, an empty `release_endpoint` means `release/` in the working directory, and files already in the folder are kept unless `disk_upload_mode` is `replace` (the ZIP keeps its unversioned name, and whatever artifacts exist are copied; `release_latest_alias` adds copies under fixed names and `release_keep` deletes older versions, see the [secure updates guide](../guides/secure-updates.md)), without a recap or confirmation prompt. `--tag`, `--title`, `--notes`, `--notes-file`, `--draft` and `--prerelease` do not apply there; the command warns when they are given. It fails when no artifact was built.
+- **`github`** — creates a draft GitHub Release via the HTTPS REST API, streams each asset, and publishes the release atomically (no `gh` CLI required). `release_endpoint` is `owner/repo` (or inferred from the git remote when empty). Supports `--resume` to recover an interrupted upload.
+- **`gitlab`** — uploads assets to the GitLab Generic Package Registry and creates a GitLab Release linking to them. Supports multi-segment paths (`group/subgroup/project`) and self-hosted instances via `release_host`, `GITLAB_URL`, or `--hostname` / `-H` (precedence: `--hostname > GITLAB_URL > release_host > gitlab.com`).
+- **`bitbucket`** — uploads assets to Bitbucket Repository Downloads (enforcing the 1 GB per-file limit) and publishes `release-<tag>.json` and monotonic `latest.json` manifests. Supports `--resume`.
+- **`disk`, `server`, `r2`** — copies the release directory to `<release_endpoint>/release/`; for `disk`, environment variables in the path are expanded, an empty `release_endpoint` means `release/` in the working directory, and files already in the folder are kept unless `disk_upload_mode` is `replace` (`release_latest_alias` adds copies under fixed names and `release_keep` deletes older versions, see the [secure updates guide](../guides/secure-updates.md)), without a recap or confirmation prompt.
 
-`gitlab` is not supported yet: selecting it fails with an explicit error.
+On platform backends (`github`, `gitlab`, `bitbucket`), every check (credentials, remote tag existence, optional `--expected-commit`, existing release conflict, staged artifacts, SHA-256 pre-hash, notes file) runs before the recap. Missing remote tags are **refused by default**; pass `--create-tag` to create the tag (with an explicit warning and confirmation). Asset SHA-256 digests are re-verified immediately before upload (anti-TOCTOU).
 
-**Server credentials.** The `server` backend (for `publish update` and `publish release`) reads its credentials from the environment, never from the command line: `EZCOMPILER_SERVER_USERNAME` and `EZCOMPILER_SERVER_PASSWORD` (basic auth), or `EZCOMPILER_SERVER_API_KEY` (bearer token). A value set explicitly in the uploader configuration takes precedence.
+See [Authentication and security](../guides/authentication.md) for credential resolution (`env > keyring`) and environment variables.
 
 ```bash
 ezcompiler publish release
 ezcompiler publish release --yes --notes-file CHANGELOG.md
+ezcompiler publish release --release-destination gitlab --hostname gitlab.company.com
+ezcompiler publish release --create-tag --expected-commit abc1234
 ```
 
-| Option                             | Required | Default                  | Description                                                   |
-| :--------------------------------- | :------- | :----------------------- | :------------------------------------------------------------ |
-| `--config`                         | No       | —                        | Config file path (YAML, JSON)                                 |
-| `--pyproject`                      | No       | —                        | Explicit `pyproject.toml` path                                |
-| `--release-destination`            | No       | —                        | `disk`, `server`, `r2`, `github`, `gitlab` (overrides config) |
-| `--destination`                    | No       | —                        | Destination override (file backends)                          |
-| `--tag`                            | No       | `v<version>`             | Release tag                                                   |
-| `--title`                          | No       | `<project> v<version>`   | Release title                                                 |
-| `--notes`                          | No       | generated                | Literal release body (exclusive with `--notes-file`)          |
-| `--notes-file`                     | No       | —                        | File holding the release body (exclusive with `--notes`)      |
-| `--prerelease` / `--no-prerelease` | No       | derived from the version | Force the pre-release flag (`1.2.0rc1` is a pre-release)      |
-| `--draft`                          | No       | off                      | Create the release unpublished                                |
-| `--yes`, `-y`                      | No       | off                      | Skip the confirmation prompt                                  |
-
----
-
-### `upload`
-
-!!! warning "Deprecated"
-    `ezcompiler upload` is deprecated and will be removed in a future major version. Use `ezcompiler publish update` then `ezcompiler publish release`, which ask for confirmation before any irreversible publication (the TUF tree, and GitHub releases). `EzCompiler.upload()` is deprecated likewise.
-
-A non-interactive shortcut: it runs `publish update --yes` when `tuf_enabled` is true, then `publish release --yes`, passing its options through. If the TUF tree fails to publish, the release is not attempted. It refuses a platform release destination (`github`, `gitlab`) and points to `publish release`, so a GitHub release is never created without a confirmation prompt.
-
-Two behaviours changed from the old implementation:
-
-- an `r2` TUF tree no longer skips a `disk` release: both are published;
-- with `tuf_enabled` false, the build goes through `publish release`: the release directory (ZIP + installer) lands in `<release_endpoint>/release/` with the release backend, instead of the bare ZIP in `repo_endpoint` with the repo backend. It fails when nothing was built, instead of publishing an empty directory.
-
-```bash
-ezcompiler upload --config ezcompiler.yaml
-```
-
-| Option                  | Required | Default | Description                                                                  |
-| :---------------------- | :------- | :------ | :--------------------------------------------------------------------------- |
-| `--config`              | No       | —       | Config file path (YAML, JSON)                                                |
-| `--pyproject`           | No       | —       | Explicit `pyproject.toml` path                                               |
-| `--repo-destination`    | No       | —       | Backend for the TUF tree: `disk`, `server`, `r2` (overrides config)          |
-| `--release-destination` | No       | —       | Backend for the release directory: `disk`, `server`, `r2` (overrides config) |
-| `--destination`         | No       | —       | Passed to both `publish update` and `publish release`                        |
+| Option                             | Required | Default                  | Description                                                                   |
+| :--------------------------------- | :------- | :----------------------- | :---------------------------------------------------------------------------- |
+| `--config`                         | No       | —                        | Config file path (YAML, JSON)                                                 |
+| `--pyproject`                      | No       | —                        | Explicit `pyproject.toml` path                                                |
+| `--release-destination`            | No       | —                        | `disk`, `server`, `r2`, `github`, `gitlab`, `bitbucket` (overrides config)    |
+| `--destination`                    | No       | —                        | Destination override (file backends)                                          |
+| `--hostname`, `-H`                 | No       | from config / env        | Platform hostname override (e.g. self-hosted GitLab)                          |
+| `--account`                        | No       | default account          | Stored keyring account name to use                                            |
+| `--no-keyring`                     | No       | off                      | Do not fall back to the OS keyring (environment variables only)               |
+| `--tag`                            | No       | `v<version>`             | Release tag                                                                   |
+| `--title`                          | No       | `<project> v<version>`   | Release title                                                                 |
+| `--notes`                          | No       | generated                | Literal release body (exclusive with `--notes-file`)                          |
+| `--notes-file`                     | No       | —                        | File holding the release body (exclusive with `--notes`)                      |
+| `--prerelease` / `--no-prerelease` | No       | derived from the version | Force the pre-release flag (`1.2.0rc1` is a pre-release)                      |
+| `--draft`                          | No       | off                      | Create the release unpublished (GitHub)                                       |
+| `--create-tag`                     | No       | off                      | Create the remote tag if missing (displays a warning and asks confirmation)   |
+| `--expected-commit`                | No       | —                        | Verify the remote tag points to this commit SHA                               |
+| `--resume`                         | No       | off                      | Resume an interrupted draft/partial upload                                    |
+| `--yes`, `-y`                      | No       | off                      | Skip the confirmation prompt                                                  |
 
 ---
 
 ### `tuf init`
 
 Initialize TUF signing keys and the repository skeleton. Run once per project, before the first `ezcompiler compile` with `tuf_enabled = true`. Safe to re-run: skips silently when keys already exist.
-
-Formerly `ezcompiler release init`, which still works as a hidden, deprecated alias.
 
 ```bash
 ezcompiler tuf init
@@ -367,7 +385,7 @@ ezcompiler tuf init
 
 ### `tuf refresh`
 
-Re-sign the short-lived TUF roles to extend their expiration without publishing a new version. Formerly `ezcompiler release refresh` (hidden, deprecated alias).
+Re-sign the short-lived TUF roles to extend their expiration without publishing a new version.
 
 ```bash
 ezcompiler tuf refresh --role timestamp --days 60

@@ -67,7 +67,7 @@ Five structural contracts that decouple services from concrete adapters:
 | `UploaderPort`  | `upload(source_path, destination)`, `get_uploader_name()`                                                                                                      |
 | `ReleaserPort`  | `release(bundle_dir, app_name, version, repo_dir, *, patch, required)`, `init_keys(...)`, `remove_latest(app_name, repo_dir, keys_dir)`, `migrate_keys(source_dir, target_dir)`, `migrate_config(keys_dir)`, `get_releaser_name()` |
 | `InstallerPort` | `build(bundle_dir, app_name, version, output_dir, *, company_name, icon, main_file)`, `get_installer_name()`                                                   |
-| `PublisherPort` | `exists(tag)`, `publish(assets, *, tag, title, notes, prerelease, draft)`, `get_publisher_name()`                                                              |
+| `PublisherPort` | `exists(tag)`, `get_tag_commit(tag)`, `commit_exists(sha)`, `publish(assets, *, tag, title, notes, prerelease, draft, target_commit, resume)`, `get_publisher_name()` |
 
 `TufService` reads the local TUF tree without eztuf (`status()` returns a
 `TufStatus` of `TufVersion` entries and role expirations, from `metadata/*.json`),
@@ -79,10 +79,9 @@ above every withdrawn version raises `ReleaseError`, from the CLI and the Python
 API alike. `PublishService.publish_update()` calls
 `TufService.ensure_version_in_tree()` first: a config version neither signed nor
 withdrawn is refused unless `allow_stale` is set. The `ezcompiler tuf` group (`init`, `refresh`, `status`, `migrate-keys`,
-`migrate-config`, `remove-latest`) only prints and confirms; `release init` / `release refresh`
-remain as hidden deprecated aliases.
+`migrate-config`, `remove-latest`) only prints and confirms.
 
-Concrete implementations live in `adapters/` with a `_` prefix (`_cx_freeze_compiler.py`, `_disk_uploader.py`, `_eztuf_releaser.py`, `_innosetup_installer.py`). Always go through the factories — never instantiate adapters directly.
+Concrete implementations live in `adapters/` with a `_` prefix (`_cx_freeze_compiler.py`, `_disk_uploader.py`, `_eztuf_releaser.py`, `_innosetup_installer.py`, `_github_publisher.py`, `_gitlab_publisher.py`, `_bitbucket_publisher.py`, `_keyring_store.py`, `_http_client.py`). Always go through the factories — never instantiate adapters directly.
 
 ### Pipeline flow
 
@@ -96,18 +95,17 @@ version → compile → zip → installer → release
 **Publication is not a pipeline stage.** `run_pipeline()` stops after building
 the local TUF tree; publication is a separate, deliberate CLI step:
 `ezcompiler publish update` (TUF tree) and `ezcompiler publish release`
-(installer + zip). `publish update` and a `github` release show a recap and
-ask for confirmation (`--yes` skips it); a release to `disk|server|r2` is
-copied without a prompt, as before. This is pinned by `test_run_pipeline_does_not_upload`, and
-the deprecation message of `release(publish=True)` names that sequence.
-`EzCompiler.upload()` and `ezcompiler upload` still work but are **deprecated**
-(removal in a future major version). `ezcompiler upload` delegates to `publish update` (when
-`tuf_enabled`) then `publish release`, both with an implicit `--yes`, and refuses
-a platform release destination (`test_cli_upload.py`). The publisher/uploader
-routing (`github` → `PublisherPort`, `disk|server|r2` → `UploaderPort`) lives in
-`PublishService` only: `interfaces/` never holds a `PublisherPort`. The CLI calls
-`PublishService.preflight_release()`, which runs every local check (CLI present
-and authenticated, tag free, artifacts staged) and returns a `ReleasePreflight`
+(installer + zip). `publish update` and platform releases (`github`, `gitlab`,
+`bitbucket`) show a recap and ask for confirmation (`--yes` skips it); a release
+to `disk|server|r2` is copied without a prompt. This is pinned by
+`test_run_pipeline_does_not_upload`. The publisher/uploader routing
+(`github|gitlab|bitbucket` → `PublisherPort` via native HTTPS REST APIs,
+`disk|server|r2` → `UploaderPort`) lives in `PublishService` only: `interfaces/`
+never holds a `PublisherPort`. Credentials are resolved centrally by
+`AuthService` (`env > keyring`, with Windows DPAPI envelope and fail-closed
+keyring policy). The CLI calls `PublishService.preflight_release()`, which runs
+every check (credentials, remote tag & optional expected commit, release
+conflict, staged artifacts, SHA-256 digests) and returns a `ReleasePreflight`
 value object to display; `publish_release()` then resolves the publisher itself
 and takes no `publisher` argument. The same capability is exposed on the Python
 API: `EzCompiler.publish_update()`, `preflight_release()` and
@@ -223,8 +221,7 @@ task runner has to be reachable from there.
 - **Dev tooling is in `[dependency-groups]`** (PEP 735), not in
   `[project.optional-dependencies]`: `pip install ezcompiler[dev]` is no longer
   valid and only the product extras (`cx-freeze`, `pyinstaller`, `nuitka`,
-  `all-compilers`, `eztuf`, `r2`, and `tufup` as a deprecated alias of
-  `eztuf` until 6.0) are published. Use `--group dev|test|docs`.
+  `all-compilers`, `eztuf`, `r2`) are published. Use `--group dev|test|docs`.
 - **CI** runs the test matrix on `ubuntu-24.04` **and** `windows-2025` with
   `--all-extras`, and sets `EZCOMPILER_REQUIRE_EXTRAS=1` so a missing optional
   extra fails the collection instead of skipping the TUF/R2 tests silently.
@@ -243,8 +240,7 @@ task runner has to be reachable from there.
   `# noqa` on the subprocess call concerned.
 - **Test markers** available: `slow`, `integration`, `unit`, `cli`, `compiler`,
   `uploader`, `robustness`, `requires_iscc` (needs a real `ISCC.exe` /
-  Inno Setup 6 on the machine), `requires_gh` (needs a real, authenticated
-  `gh` CLI).
+  Inno Setup 6 on the machine).
 - **Test runner wrapper** (`tests/run_tests.py`) provides options: `--type
   unit|integration|robustness|all`, `--coverage`, `--fast`, `--parallel`,
   `--marker <name>`, `--verbose`. Use `pytest` directly for a single file or

@@ -22,6 +22,17 @@ Structure:
 from __future__ import annotations
 
 # ///////////////////////////////////////////////////////////////
+# IMPORTS - Auth exceptions
+# ///////////////////////////////////////////////////////////////
+from ._auth_exceptions import (
+    AuthError,
+    CredentialProtectionError,
+    CredentialValidationError,
+    KeyringLockedError,
+    KeyringUnavailableError,
+)
+
+# ///////////////////////////////////////////////////////////////
 # IMPORTS - Base exception
 # ///////////////////////////////////////////////////////////////
 from ._base import EzCompilerError
@@ -72,6 +83,16 @@ from ._file_exceptions import (
 )
 
 # ///////////////////////////////////////////////////////////////
+# IMPORTS - HTTP exceptions
+# ///////////////////////////////////////////////////////////////
+from ._http_exceptions import (
+    HttpHostError,
+    HttpRedirectError,
+    HttpRequestError,
+    HttpStatusError,
+)
+
+# ///////////////////////////////////////////////////////////////
 # IMPORTS - Installer exceptions
 # ///////////////////////////////////////////////////////////////
 from ._installer_exceptions import (
@@ -88,9 +109,10 @@ from ._installer_exceptions import (
 # ///////////////////////////////////////////////////////////////
 from ._publish_exceptions import (
     PublishAuthError,
-    PublishCliError,
+    PublishConflictError,
     PublishError,
     PublisherTypeError,
+    PublishTagMismatchError,
 )
 
 # ///////////////////////////////////////////////////////////////
@@ -168,6 +190,19 @@ from ._zip_exceptions import (
 __all__ = [
     # Base exception
     "EzCompilerError",
+    # Auth exceptions
+    "AuthError",
+    "KeyringUnavailableError",
+    "KeyringLockedError",
+    "CredentialValidationError",
+    "CredentialProtectionError",
+    "_auth_exceptions",
+    # HTTP exceptions
+    "HttpRequestError",
+    "HttpHostError",
+    "HttpRedirectError",
+    "HttpStatusError",
+    "_http_exceptions",
     # File exceptions
     "FileError",
     "FileNotFoundError",
@@ -196,8 +231,9 @@ __all__ = [
     # Publish exceptions
     "PublishError",
     "PublisherTypeError",
-    "PublishCliError",
     "PublishAuthError",
+    "PublishConflictError",
+    "PublishTagMismatchError",
     "_publish_exceptions",
     # Installer exceptions
     "InstallerError",

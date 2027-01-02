@@ -109,15 +109,12 @@ def test_should_report_version_without_initializing_logging(monkeypatch, flag) -
     [
         ["generate", "build"],
         ["compile"],
-        ["upload"],
         ["publish", "release"],
         ["publish", "update"],
         ["tuf", "init"],
         ["tuf", "refresh"],
         ["tuf", "status"],
         ["tuf", "remove-latest"],
-        ["release", "init"],
-        ["release", "refresh"],
         ["updater", "generate"],
     ],
 )

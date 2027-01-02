@@ -53,6 +53,7 @@ from ..services import (
 )
 from ..shared import COMPILER_SECTION_KEYS
 from ..shared.exceptions import (
+    AuthError,
     CompilationError,
     ConfigError,
     ConfigurationError,
@@ -66,6 +67,7 @@ from ..shared.exceptions import (
     ZipError,
 )
 from ..utils import expand_env_vars, is_prerelease
+from ._auth_cli import auth_app
 
 # ///////////////////////////////////////////////////////////////
 # MODULE-LEVEL LOGGING (lib_mode — passive proxies)
@@ -388,6 +390,8 @@ def _show_release_recap(
     is_pre: bool,
     draft: bool,
     body: str | None,
+    *,
+    resume: bool = False,
 ) -> None:
     """Display the checked release before asking for publication confirmation."""
     printer = _get_printer()
@@ -397,15 +401,44 @@ def _show_release_recap(
     printer.info(
         f"   Repository : {preflight.repo or '(inferred from the current git remote)'}"
     )
-    printer.info(f"   Tag        : {resolved_tag}")
+    if preflight.host:
+        printer.info(f"   Host       : {preflight.host}")
+    if preflight.will_create_tag:
+        target = preflight.target_commit or "default branch HEAD"
+        tag_desc = f"{resolved_tag} (WILL BE CREATED REMOTELY at {target})"
+    elif preflight.tag_commit:
+        tag_desc = f"{resolved_tag} (commit {preflight.tag_commit[:12]})"
+    else:
+        tag_desc = resolved_tag
+    printer.info(f"   Tag        : {tag_desc}")
     printer.info(f"   Title      : {resolved_title}")
     printer.info(f"   Pre-release: {'yes' if is_pre else 'no'}")
     printer.info(f"   Draft      : {'yes' if draft else 'no'}")
+    if resume:
+        printer.info("   Mode       : resume incomplete draft")
     printer.info(f"   Notes      : {'provided' if body else 'generated automatically'}")
     printer.info("   Artifacts  :")
     for asset in assets:
-        printer.info(f"     - {asset.name}   ({_format_size(asset.stat().st_size)})")
+        digest = preflight.asset_digests.get(asset.name)
+        digest_info = f"  sha256={digest[:16]}..." if digest else ""
+        printer.info(
+            f"     - {asset.name}   ({_format_size(asset.stat().st_size)}){digest_info}"
+        )
     printer.info("─" * 60)
+    if preflight.will_create_tag:
+        repo_label = preflight.repo or preflight.destination
+        if preflight.target_commit:
+            printer.warning(
+                f"Remote tag '{resolved_tag}' does not exist on {repo_label}. "
+                f"--create-tag will create it remotely at commit "
+                f"{preflight.target_commit} instead of using a locally pushed tag."
+            )
+        else:
+            printer.warning(
+                f"Remote tag '{resolved_tag}' does not exist on {repo_label}. "
+                "--create-tag will create it remotely on the repository default "
+                "branch HEAD (pass --expected-commit <sha> to pin a specific commit)."
+            )
 
 
 main = typer.Typer(
@@ -459,6 +492,8 @@ def docs_command() -> None:
 
     typer.echo(f"Opened documentation: {url}" if opened else url)
 
+
+main.add_typer(auth_app, name="auth")
 
 generate = typer.Typer(help="Generate files from templates.")
 main.add_typer(generate, name="generate")
@@ -515,9 +550,11 @@ def config(
         typer.Option("--repo-destination", "-rd", help="TUF repo upload backend"),
     ] = None,
     release_destination: Annotated[
-        Literal["disk", "server", "r2"] | None,
+        Literal["disk", "server", "r2", "github", "gitlab", "bitbucket"] | None,
         typer.Option(
-            "--release-destination", "-rld", help="Zip installer upload backend"
+            "--release-destination",
+            "-rld",
+            help="Release publication backend (disk, server, r2, github, gitlab, bitbucket)",
         ),
     ] = None,
     repo_endpoint: Annotated[
@@ -1177,103 +1214,6 @@ def targets_command(
         )
 
 
-@main.command(name="upload")
-def upload_command(
-    config: Annotated[
-        Path | None,
-        typer.Option(
-            "--config", "-c", exists=True, help="Config file path (YAML, JSON)"
-        ),
-    ] = None,
-    pyproject: Annotated[
-        Path | None,
-        typer.Option(
-            "--pyproject", "-p", exists=True, help="Explicit pyproject.toml path"
-        ),
-    ] = None,
-    repo_destination: Annotated[
-        Literal["disk", "server", "r2"] | None,
-        typer.Option(
-            "--repo-destination",
-            "-rd",
-            help="Backend for the TUF tree (overrides config)",
-        ),
-    ] = None,
-    release_destination: Annotated[
-        Literal["disk", "server", "r2"] | None,
-        typer.Option(
-            "--release-destination",
-            "-rld",
-            help="Backend for the installer zip (overrides config)",
-        ),
-    ] = None,
-    destination: Annotated[
-        str | None,
-        typer.Option(
-            "--destination",
-            "-d",
-            help="Shared destination (override for repo and release)",
-        ),
-    ] = None,
-) -> None:
-    """[Deprecated] Use `ezcompiler publish update` / `publish release`.
-
-    Shortcut chaining `publish update` (when tuf_enabled) then
-    `publish release`, without confirmation. Platform publications
-    (github) are refused: use `publish release`, which confirms them.
-
-    Examples:
-
-        ezcompiler upload --config ezcompiler.yaml
-
-        ezcompiler upload --repo-destination r2 --destination uploads/
-    """
-    printer = _get_printer()
-    logger = _get_logger()
-    printer.warning(
-        "`ezcompiler upload` is deprecated and will be removed in v5. "
-        "Use `ezcompiler publish update` then "
-        "`ezcompiler publish release`."
-    )
-    try:
-        cfg = ConfigService.build_compiler_config(
-            config_path=Path(config) if config else None,
-            pyproject_path=Path(pyproject) if pyproject else None,
-        )
-    except ConfigurationError as e:
-        printer.error(str(e))
-        logger.exception("%s", e)
-        sys.exit(1)
-
-    rel_dest = release_destination or cfg.release_destination
-    if rel_dest not in ("disk", "server", "r2"):
-        printer.error(
-            f"`ezcompiler upload` does not publish to {rel_dest}: a platform "
-            "release requires confirmation. Use "
-            "`ezcompiler publish update` then `ezcompiler publish release`."
-        )
-        sys.exit(1)
-
-    # Delegates to the publish commands with an implicit --yes (spec §8):
-    # upload stays non-interactive. A TUF tree failure exits before the
-    # release.
-    if cfg.tuf_enabled:
-        publish_update_command(
-            repo_destination=repo_destination,
-            yes=True,
-            config=config,
-            pyproject=pyproject,
-            destination=destination,
-        )
-    publish_release_command(
-        release_destination=release_destination,
-        yes=True,
-        config=config,
-        pyproject=pyproject,
-        destination=destination,
-    )
-
-
 # ///////////////////////////////////////////////////////////////
 # PUBLISH COMMANDS
 # ///////////////////////////////////////////////////////////////
@@ -1341,7 +1281,7 @@ def publish_release_command(
         ),
     ] = None,
     release_destination: Annotated[
-        Literal["disk", "server", "r2", "github", "gitlab"] | None,
+        Literal["disk", "server", "r2", "github", "gitlab", "bitbucket"] | None,
         typer.Option(
             "--release-destination",
             "-rld",
@@ -1381,14 +1321,54 @@ def publish_release_command(
     draft: Annotated[
         bool, typer.Option("--draft", help="Create the release unpublished")
     ] = False,
+    create_tag: Annotated[
+        bool,
+        typer.Option(
+            "--create-tag",
+            help="Create the remote Git tag if absent (prints a warning and requires confirmation)",
+        ),
+    ] = False,
+    expected_commit: Annotated[
+        str | None,
+        typer.Option(
+            "--expected-commit",
+            help="Expected Git commit SHA (must match existing remote tag, or pushed commit for --create-tag)",
+        ),
+    ] = None,
+    resume: Annotated[
+        bool,
+        typer.Option(
+            "--resume",
+            help="Resume an incomplete draft release upload instead of failing",
+        ),
+    ] = False,
+    hostname: Annotated[
+        str | None,
+        typer.Option(
+            "--hostname",
+            "-H",
+            help="Self-hosted GitLab hostname override (e.g. gitgud.io)",
+        ),
+    ] = None,
+    account: Annotated[
+        str | None,
+        typer.Option("--account", help="Keyring account profile label"),
+    ] = None,
+    no_keyring: Annotated[
+        bool,
+        typer.Option(
+            "--no-keyring",
+            help="Ignore OS keyring and read credentials from environment variables only",
+        ),
+    ] = False,
     yes: Annotated[
         bool, typer.Option("--yes", "-y", help="Do not ask for confirmation")
     ] = False,
 ) -> None:
     """Publish the installer and the zip as a release.
 
-    On github, creates a Release attaching the artifacts. On disk, server
-    or r2, copies the files to the configured destination.
+    On github or gitlab, creates a Release attaching the artifacts. On disk,
+    server or r2, copies the files to the configured destination.
 
     Examples:
 
@@ -1416,7 +1396,14 @@ def publish_release_command(
         # Routing and the port lifecycle live in PublishService: the CLI
         # only shows the recap and asks for confirmation.
         preflight = PublishService.preflight_release(
-            cfg, tag=resolved_tag, release_destination=release_destination
+            cfg,
+            tag=resolved_tag,
+            release_destination=release_destination,
+            create_tag=create_tag,
+            expected_commit=expected_commit,
+            hostname=hostname,
+            account=account,
+            no_keyring=no_keyring,
         )
 
         # File path (disk/server/r2): historical behavior, without
@@ -1432,6 +1419,10 @@ def publish_release_command(
                     ("--notes-file", notes_file),
                     ("--draft", draft),
                     ("--prerelease/--no-prerelease", prerelease is not None),
+                    ("--create-tag", create_tag),
+                    ("--expected-commit", expected_commit),
+                    ("--resume", resume),
+                    ("--hostname", hostname),
                 )
                 if given
             ]
@@ -1463,8 +1454,25 @@ def publish_release_command(
         assets = list(preflight.assets)
 
         _show_release_recap(
-            preflight, resolved_tag, resolved_title, is_pre, draft, body
+            preflight,
+            resolved_tag,
+            resolved_title,
+            is_pre,
+            draft,
+            body,
+            resume=resume,
         )
+
+        if (
+            preflight.will_create_tag
+            and not yes
+            and not typer.confirm(
+                f"Remote tag '{resolved_tag}' does not exist. Create it remotely?",
+                default=False,
+            )
+        ):
+            printer.info(_CANCELLED_MESSAGE)
+            sys.exit(1)
 
         if not yes and not typer.confirm("Publish this release?", default=False):
             printer.info(_CANCELLED_MESSAGE)
@@ -1479,11 +1487,23 @@ def publish_release_command(
             prerelease=is_pre,
             draft=draft,
             release_destination=release_destination,
+            expected_digests=preflight.asset_digests,
+            target_commit=preflight.target_commit,
+            resume=resume,
+            hostname=hostname,
+            account=account,
+            no_keyring=no_keyring,
         )
         printer.success(f"Release {resolved_tag} published: {url}")
         logger.info("Release %s published: %s", resolved_tag, url)
 
-    except (ConfigurationError, PublishError, UploadError, ReleaseError) as e:
+    except (
+        AuthError,
+        ConfigurationError,
+        PublishError,
+        UploadError,
+        ReleaseError,
+    ) as e:
         printer.error(str(e))
         logger.exception("%s", e)
         sys.exit(1)
@@ -2125,42 +2145,6 @@ def tuf_remove_latest(
         printer.error(str(e))
         logger.exception("%s", e)
         sys.exit(1)
-
-
-release = typer.Typer(help="[Deprecated] Use `ezcompiler tuf` instead.")
-main.add_typer(release, name="release", hidden=True)
-
-
-@release.command("init")
-def _release_init(
-    config: Annotated[Path | None, typer.Option("--config", "-c", exists=True)] = None,
-    pyproject: Annotated[
-        Path | None, typer.Option("--pyproject", "-p", exists=True)
-    ] = None,
-) -> None:
-    """[Deprecated] Alias of `ezcompiler tuf init`."""
-    _get_printer().warning(
-        "`ezcompiler release init` is deprecated and will be removed in v5. "
-        "Use `ezcompiler tuf init`."
-    )
-    tuf_init(config, pyproject)
-
-
-@release.command("refresh")
-def _release_refresh(
-    config: Annotated[Path | None, typer.Option("--config", "-c", exists=True)] = None,
-    pyproject: Annotated[
-        Path | None, typer.Option("--pyproject", "-p", exists=True)
-    ] = None,
-    roles: Annotated[list[str] | None, typer.Option("--role")] = None,
-    days: Annotated[int | None, typer.Option("--days")] = None,
-) -> None:
-    """[Deprecated] Alias of `ezcompiler tuf refresh`."""
-    _get_printer().warning(
-        "`ezcompiler release refresh` is deprecated and will be removed in v5. "
-        "Use `ezcompiler tuf refresh`."
-    )
-    tuf_refresh(config, pyproject, roles, days)
 
 
 updater = typer.Typer(help="Updater client generation (eztuf).")

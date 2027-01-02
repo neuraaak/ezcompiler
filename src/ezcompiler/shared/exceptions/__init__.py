@@ -28,13 +28,19 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 from . import services
 from .services import (
+    AuthError,
     CompilationError,
     CompilerServiceError,
     ConfigurationError,
+    CredentialProtectionError,
+    CredentialValidationError,
+    KeyringLockedError,
+    KeyringUnavailableError,
     PublishAuthError,
-    PublishCliError,
+    PublishConflictError,
     PublishError,
     PublisherTypeError,
+    PublishTagMismatchError,
     ReleaseError,
     TemplateError,
     TemplateServiceError,
@@ -48,10 +54,12 @@ from .services import (
 # IMPORTS - Exception modules from utils
 # ///////////////////////////////////////////////////////////////
 from .utils import (
+    _auth_exceptions,
     _base,
     _compiler_exceptions,
     _config_exceptions,
     _file_exceptions,
+    _http_exceptions,
     _template_exceptions,
     _uploader_exceptions,
     _validation_exceptions,
@@ -63,6 +71,12 @@ from .utils import (
 # ///////////////////////////////////////////////////////////////
 from .utils._base import EzCompilerError
 from .utils._config_exceptions import ConfigError
+from .utils._http_exceptions import (
+    HttpHostError,
+    HttpRedirectError,
+    HttpRequestError,
+    HttpStatusError,
+)
 from .utils._installer_exceptions import (
     InstallerBuildError,
     InstallerConfigError,
@@ -90,6 +104,7 @@ from .utils._zip_exceptions import ZipError
 __all__ = [
     # Exception modules
     "services",
+    "_auth_exceptions",
     "_base",
     "_compiler_exceptions",
     "_config_exceptions",
@@ -100,6 +115,18 @@ __all__ = [
     "_zip_exceptions",
     # Base exception (re-exported for convenience)
     "EzCompilerError",
+    # Auth exceptions
+    "AuthError",
+    "KeyringUnavailableError",
+    "KeyringLockedError",
+    "CredentialValidationError",
+    "CredentialProtectionError",
+    # HTTP exceptions
+    "HttpRequestError",
+    "HttpHostError",
+    "HttpRedirectError",
+    "HttpStatusError",
+    "_http_exceptions",
     # Service exceptions (re-exported for convenience)
     "CompilerServiceError",
     "CompilationError",
@@ -118,8 +145,9 @@ __all__ = [
     # Publish exceptions
     "PublishError",
     "PublisherTypeError",
-    "PublishCliError",
     "PublishAuthError",
+    "PublishConflictError",
+    "PublishTagMismatchError",
     # Installer exceptions
     "InstallerError",
     "InstallerTypeError",

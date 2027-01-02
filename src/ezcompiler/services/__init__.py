@@ -23,6 +23,7 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # Local imports
 from ..shared import CompilationResult, CompilerConfig
+from .auth_service import AuthService
 from .compiler_service import CompilerService
 from .config_service import ConfigService
 from .installer_service import InstallerService
@@ -40,6 +41,7 @@ from .uploader_service import UploaderService
 
 __all__ = [
     # Services
+    "AuthService",
     "CompilerService",
     "CompilerConfig",
     "ConfigService",
