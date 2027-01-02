@@ -22,6 +22,7 @@ from __future__ import annotations
 # ///////////////////////////////////////////////////////////////
 # Standard library imports
 import logging
+import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -31,7 +32,7 @@ from typing import TYPE_CHECKING, Any
 from .._types import AuthProvider, PublisherPort
 from ..adapters import PublisherFactory
 from ..shared import ReleasePreflight
-from ..shared._compiler_config import _OWNER_REPO_RE
+from ..shared._compiler_config import _GITLAB_PROJECT_PATH_RE, _OWNER_REPO_RE
 from ..shared.exceptions import (
     AuthError,
     PublishConflictError,
@@ -98,6 +99,7 @@ class PublishService:
         release_destination: str | None = None,
         *,
         auth_service: AuthService | None = None,
+        hostname: str | None = None,
         account: str | None = None,
         no_keyring: bool = False,
     ) -> PublisherPort | None:
@@ -107,6 +109,7 @@ class PublishService:
             config: Current configuration.
             release_destination: Override for ``config.release_destination``.
             auth_service: Optional ``AuthService`` override (testing seam).
+            hostname: Optional self-hosted hostname override (GitLab only).
             account: Optional keyring account label.
             no_keyring: Disable OS keyring lookup (environment variables only).
 
@@ -116,28 +119,56 @@ class PublishService:
 
         Raises:
             PublisherTypeError: If the platform is not supported.
-            PublishError: If ``release_endpoint`` is not an ``owner/repo``.
+            PublishError: If ``release_endpoint`` or ``hostname`` is invalid.
         """
         dest = (release_destination or config.release_destination).lower()
         if dest not in _PLATFORMS:
             return None
 
         endpoint = config.release_endpoint.strip()
-        # The config only validates the owner/repo form when
-        # release_destination already names a platform: an override
-        # (-rld github) on a disk/r2 config would bring a path or a bucket
-        # through as repo.
-        if endpoint and not _OWNER_REPO_RE.fullmatch(endpoint):
-            raise PublishError(
-                f"release_endpoint '{endpoint}' is not an 'owner/repo' "
-                f"repository usable for '{dest}' publication."
+        if dest == "gitlab":
+            if endpoint:
+                segments = endpoint.split("/")
+                if not _GITLAB_PROJECT_PATH_RE.fullmatch(endpoint) or any(
+                    seg in (".", "..") for seg in segments
+                ):
+                    raise PublishError(
+                        f"release_endpoint '{endpoint}' is not a valid GitLab "
+                        "project path ('namespace/project' or 'group/subgroup/project')."
+                    )
+            raw_host = (
+                (hostname or "").strip()
+                or os.environ.get("GITLAB_URL", "").strip()
+                or config.release_host.strip()
+                or None
             )
-
-        host = "github.com" if dest == "github" else "gitlab.com"
-        if not endpoint and dest == "github":
-            inferred = infer_repo_from_git(host)
-            if inferred and _OWNER_REPO_RE.fullmatch(inferred):
-                endpoint = inferred
+            try:
+                host = AuthService.normalize_host("gitlab", raw_host)
+            except AuthError as exc:
+                raise PublishError(str(exc)) from exc
+            if not endpoint:
+                inferred = infer_repo_from_git(host)
+                if inferred and _GITLAB_PROJECT_PATH_RE.fullmatch(inferred):
+                    endpoint = inferred
+        else:
+            if hostname and hostname.strip():
+                raise PublishError(
+                    f"--hostname is not supported for '{dest}' releases."
+                )
+            # The config only validates the owner/repo form when
+            # release_destination already names a platform: an override
+            # (-rld github) on a disk/r2 config would bring a path or a bucket
+            # through as repo.
+            if endpoint and not _OWNER_REPO_RE.fullmatch(endpoint):
+                raise PublishError(
+                    f"release_endpoint '{endpoint}' is not an 'owner/repo' "
+                    f"repository usable for '{dest}' publication."
+                )
+            host = "github.com"
+            if not endpoint and dest == "github":
+                inferred = infer_repo_from_git(host)
+                if inferred and _OWNER_REPO_RE.fullmatch(inferred):
+                    endpoint = inferred
 
         pub_config: dict[str, Any] = {"host": host}
         if endpoint:
@@ -173,6 +204,7 @@ class PublishService:
         release_destination: str | None = None,
         create_tag: bool = False,
         expected_commit: str | None = None,
+        hostname: str | None = None,
         account: str | None = None,
         no_keyring: bool = False,
         auth_service: AuthService | None = None,
@@ -191,6 +223,7 @@ class PublishService:
             create_tag: Allow creating ``tag`` remotely if it does not exist.
             expected_commit: Optional commit SHA that must match the remote tag
                 (or exist remotely when creating a new tag).
+            hostname: Optional self-hosted hostname override (GitLab only).
             account: Optional keyring account label.
             no_keyring: Disable OS keyring lookup (environment variables only).
             auth_service: Optional ``AuthService`` override (testing seam).
@@ -214,6 +247,7 @@ class PublishService:
             config,
             release_destination,
             auth_service=auth_service,
+            hostname=hostname,
             account=account,
             no_keyring=no_keyring,
         )
@@ -342,6 +376,7 @@ class PublishService:
         expected_digests: Mapping[str, str] | None = None,
         target_commit: str | None = None,
         resume: bool = False,
+        hostname: str | None = None,
         account: str | None = None,
         no_keyring: bool = False,
         auth_service: AuthService | None = None,
@@ -365,6 +400,7 @@ class PublishService:
                 (anti-TOCTOU).
             target_commit: Optional commit SHA when creating a new tag.
             resume: Resume an incomplete draft release instead of failing.
+            hostname: Optional self-hosted hostname override (GitLab only).
             account: Optional keyring account label.
             no_keyring: Disable OS keyring lookup (environment variables only).
             auth_service: Optional ``AuthService`` override (testing seam).
@@ -384,6 +420,7 @@ class PublishService:
             config,
             release_destination,
             auth_service=auth_service,
+            hostname=hostname,
             account=account,
             no_keyring=no_keyring,
         )

@@ -1437,6 +1437,14 @@ def publish_release_command(
             help="Resume an incomplete draft release upload instead of failing",
         ),
     ] = False,
+    hostname: Annotated[
+        str | None,
+        typer.Option(
+            "--hostname",
+            "-H",
+            help="Self-hosted GitLab hostname override (e.g. gitgud.io)",
+        ),
+    ] = None,
     account: Annotated[
         str | None,
         typer.Option("--account", help="Keyring account profile label"),
@@ -1454,8 +1462,8 @@ def publish_release_command(
 ) -> None:
     """Publish the installer and the zip as a release.
 
-    On github, creates a Release attaching the artifacts. On disk, server
-    or r2, copies the files to the configured destination.
+    On github or gitlab, creates a Release attaching the artifacts. On disk,
+    server or r2, copies the files to the configured destination.
 
     Examples:
 
@@ -1488,6 +1496,7 @@ def publish_release_command(
             release_destination=release_destination,
             create_tag=create_tag,
             expected_commit=expected_commit,
+            hostname=hostname,
             account=account,
             no_keyring=no_keyring,
         )
@@ -1508,6 +1517,7 @@ def publish_release_command(
                     ("--create-tag", create_tag),
                     ("--expected-commit", expected_commit),
                     ("--resume", resume),
+                    ("--hostname", hostname),
                 )
                 if given
             ]
@@ -1575,6 +1585,7 @@ def publish_release_command(
             expected_digests=preflight.asset_digests,
             target_commit=preflight.target_commit,
             resume=resume,
+            hostname=hostname,
             account=account,
             no_keyring=no_keyring,
         )
