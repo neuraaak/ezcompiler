@@ -110,8 +110,10 @@ from ._installer_exceptions import (
 from ._publish_exceptions import (
     PublishAuthError,
     PublishCliError,
+    PublishConflictError,
     PublishError,
     PublisherTypeError,
+    PublishTagMismatchError,
 )
 
 # ///////////////////////////////////////////////////////////////
@@ -232,6 +234,8 @@ __all__ = [
     "PublisherTypeError",
     "PublishCliError",
     "PublishAuthError",
+    "PublishConflictError",
+    "PublishTagMismatchError",
     "_publish_exceptions",
     # Installer exceptions
     "InstallerError",

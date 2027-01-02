@@ -1,5 +1,5 @@
 # ///////////////////////////////////////////////////////////////
-# PUBLISH_EXCEPTIONS - Release publication (gh/glab) exceptions
+# PUBLISH_EXCEPTIONS - Release publication exceptions
 # Project: ezcompiler
 # ///////////////////////////////////////////////////////////////
 
@@ -26,8 +26,16 @@ class PublisherTypeError(PublishError):
 
 
 class PublishCliError(PublishError):
-    """Raised when the external CLI is missing or exits non-zero."""
+    """Deprecated compatibility exception from external CLI publishers (removed in 6.0 cleanup)."""
 
 
 class PublishAuthError(PublishError):
-    """Raised when the external CLI is not authenticated."""
+    """Raised when release publication authentication fails or is missing."""
+
+
+class PublishConflictError(PublishError):
+    """Raised when a release, draft, or versioned asset already exists remotely."""
+
+
+class PublishTagMismatchError(PublishError):
+    """Raised when a remote Git tag is missing or points to an unexpected commit."""
